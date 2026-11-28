@@ -59,10 +59,10 @@ it('keys snapshots by cfg.bench for multi-board parsers (epoch)', async () => {
     bench: 'epoch-gpqa',
     benchmark: 'GPQA diamond',
   });
-  await leaderboardHtmlProvider({ parser: 'epoch', bench: 'epoch-hle', benchmark: 'HLE' });
+  await leaderboardHtmlProvider({ parser: 'epoch', bench: 'epoch-other', benchmark: 'Other' });
   const keys = base.saveSnapshot.mock.calls.map((c) => c[0]);
   expect(keys).toContain('epoch-gpqa');
-  expect(keys).toContain('epoch-hle');
+  expect(keys).toContain('epoch-other');
 });
 
 // cfg.snapshot re-bases a board whose upstream (or ranked subset) was replaced:
