@@ -119,7 +119,7 @@ export function filterSeenItems(data, ledger, reportDate) {
 // Same three-way reader as seen-repos.js: { status: 'ok', raw } | 'absent' (the
 // ref exists and holds no ledger — a genuine cold start) | 'error' (ref missing
 // or git failed — prior state unknowable, NOT known-empty).
-function gitShowBranchFile(ledgerPath) {
+export function gitShowBranchFile(ledgerPath) {
   try {
     const raw = execFileSync('git', ['show', `${DATA_BRANCH_REF}:${ledgerPath}`], {
       encoding: 'utf8',

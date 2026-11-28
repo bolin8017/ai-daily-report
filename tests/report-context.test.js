@@ -15,7 +15,6 @@ async function fixtureRoot() {
   const wikiRoot = path.join(root, 'wiki');
   await mkdir(curatedDir, { recursive: true });
   await mkdir(path.join(wikiRoot, 'tracking'), { recursive: true });
-  await mkdir(path.join(wikiRoot, 'predictions'), { recursive: true });
   await mkdir(path.join(wikiRoot, 'report-context'), { recursive: true });
   await writeFile(path.join(root, '.keep'), '', 'utf8');
   await writeFile(path.join(wikiRoot, 'index.md'), '# Wiki Index\n', 'utf8');
@@ -29,11 +28,46 @@ async function fixtureRoot() {
     '# Tracking Candidates\n\n## candidate-agent-tooling\n\n- thesis: Agent tooling may consolidate.\n',
     'utf8',
   );
-  await writeFile(
-    path.join(wikiRoot, 'predictions', 'open.md'),
-    '# Open Predictions\n\n## pred-local-mode\n\n- resolution_date: 2026-07-15\n- text: Two apps ship explicit local/offline inference mode.\n',
-    'utf8',
-  );
+  // The prediction ledger is injected, so no test reads data/ or invokes git.
+  // Fourteen are due on 2026-06-03 inside the 14-day judging window (more than
+  // the per-day cap of 12), one is past the window, one is not yet due and one
+  // is already resolved.
+  const entry = (n, resolution_date, extra = {}) => ({
+    id: `2026-03-0${n}:pred-${n}`,
+    issued: `2026-03-0${n}`,
+    source_report: `2026-03-0${n}`,
+    text: `Prediction number ${n} happens.`,
+    resolution_date,
+    status: 'pending',
+    resolved_on: null,
+    note: null,
+    unclear_on: [],
+    ...extra,
+  });
+  const ledgerPath = path.join(root, 'predictions.json');
+  await writeJson(ledgerPath, {
+    updated: '2026-06-02',
+    predictions: [
+      entry(1, '2026-05-27'),
+      entry(2, '2026-05-26'),
+      entry(3, '2026-05-25'),
+      entry(4, '2026-05-24'),
+      entry(5, '2026-05-23'),
+      entry(6, '2026-05-22'),
+      entry(7, '2026-05-21'),
+      { ...entry(1, '2026-05-30'), id: '2026-03-01:extra-a' },
+      { ...entry(1, '2026-05-31'), id: '2026-03-01:extra-b' },
+      { ...entry(1, '2026-06-01'), id: '2026-03-01:extra-c' },
+      { ...entry(1, '2026-06-02'), id: '2026-03-01:extra-d' },
+      { ...entry(1, '2026-06-02'), id: '2026-03-01:extra-e' },
+      { ...entry(1, '2026-06-03'), id: '2026-03-01:extra-f' },
+      { ...entry(1, '2026-06-03'), id: '2026-03-01:extra-g' },
+      { ...entry(1, '2026-05-19'), id: '2026-03-01:too-old' },
+      entry(8, '2026-07-15'),
+      entry(9, '2026-04-01', { status: 'hit', resolved_on: '2026-04-02', note: 'done' }),
+    ],
+  });
+  const predictions = { ledgerPath, branchRead: () => ({ status: 'absent' }) };
 
   await writeJson(path.join(curatedDir, 'discoveries.json'), {
     rising: [
@@ -81,14 +115,19 @@ async function fixtureRoot() {
     'tech.models.0:tiny-model': 3,
   });
 
-  return { root, stagingDir, wikiRoot };
+  return { root, stagingDir, wikiRoot, predictions };
 }
 
 describe('build-report-context', () => {
   it('builds bounded markdown from curated items plus local-only Wiki tracking', async () => {
-    const { stagingDir, wikiRoot } = await fixtureRoot();
+    const { stagingDir, wikiRoot, predictions } = await fixtureRoot();
 
-    const markdown = await buildReportContext({ date: '2026-06-03', stagingDir, wikiRoot });
+    const markdown = await buildReportContext({
+      date: '2026-06-03',
+      stagingDir,
+      wikiRoot,
+      predictions,
+    });
 
     expect(markdown).toContain('# Report Context for 2026-06-03');
     expect(markdown).toContain('## Curated evidence snapshot');
@@ -97,15 +136,67 @@ describe('build-report-context', () => {
     expect(markdown).toContain('## Selected tracking items');
     expect(markdown).toContain('track-local-inference');
     expect(markdown).toContain('Local inference is becoming a product constraint');
-    expect(markdown).toContain('## Open predictions due or relevant today');
-    expect(markdown).toContain('pred-local-mode');
     expect(markdown.length).toBeLessThan(12_000);
   });
 
-  it('writes data/staging/report-context.md and archives a copy in the Wiki', async () => {
-    const { stagingDir, wikiRoot } = await fixtureRoot();
+  it('lists the due predictions from the ledger: oldest first, capped at 12, nothing else', async () => {
+    const { stagingDir, wikiRoot, predictions } = await fixtureRoot();
 
-    const result = await writeReportContext({ date: '2026-06-03', stagingDir, wikiRoot });
+    const markdown = await buildReportContext({
+      date: '2026-06-03',
+      stagingDir,
+      wikiRoot,
+      predictions,
+    });
+
+    const section = markdown.split('## Predictions due for resolution')[1].split('\n## ')[0];
+    const lines = section.split('\n').filter((l) => l.startsWith('- '));
+    expect(lines.map((l) => l.match(/`([^`]+)`/)[1])).toEqual([
+      '2026-03-07:pred-7',
+      '2026-03-06:pred-6',
+      '2026-03-05:pred-5',
+      '2026-03-04:pred-4',
+      '2026-03-03:pred-3',
+      '2026-03-02:pred-2',
+      '2026-03-01:pred-1',
+      '2026-03-01:extra-a',
+      '2026-03-01:extra-b',
+      '2026-03-01:extra-c',
+      '2026-03-01:extra-d',
+      '2026-03-01:extra-e',
+    ]);
+    expect(markdown).not.toContain('extra-f'); // due, but past the cap
+    expect(markdown).not.toContain('too-old'); // past the judging window
+    expect(lines[0]).toBe(
+      '- `2026-03-07:pred-7` (issued 2026-03-07; due 2026-05-21) — Prediction number 7 happens.',
+    );
+    expect(markdown).not.toContain('pred-8'); // not yet due
+    expect(markdown).not.toContain('pred-9'); // already resolved
+  });
+
+  it('says so instead of failing when the ledger cannot be read', async () => {
+    const { stagingDir, wikiRoot } = await fixtureRoot();
+    const markdown = await buildReportContext({
+      date: '2026-06-03',
+      stagingDir,
+      wikiRoot,
+      predictions: {
+        ledgerPath: path.join(stagingDir, 'none.json'),
+        branchRead: () => ({ status: 'error', detail: 'no ref' }),
+      },
+    });
+    expect(markdown).toContain('- none (prediction ledger unavailable)');
+  });
+
+  it('writes data/staging/report-context.md and archives a copy in the Wiki', async () => {
+    const { stagingDir, wikiRoot, predictions } = await fixtureRoot();
+
+    const result = await writeReportContext({
+      date: '2026-06-03',
+      stagingDir,
+      wikiRoot,
+      predictions,
+    });
 
     expect(result.outputPath).toBe(path.join(stagingDir, 'report-context.md'));
     expect(result.archivePath).toBe(path.join(wikiRoot, 'report-context', '2026-06-03.md'));
@@ -118,10 +209,10 @@ describe('build-report-context', () => {
   });
 
   it('uses staging metadata date when date is omitted', async () => {
-    const { stagingDir, wikiRoot } = await fixtureRoot();
+    const { stagingDir, wikiRoot, predictions } = await fixtureRoot();
     await writeJson(path.join(stagingDir, 'metadata.json'), { date: '2026-06-04' });
 
-    const result = await writeReportContext({ stagingDir, wikiRoot });
+    const result = await writeReportContext({ stagingDir, wikiRoot, predictions });
 
     expect(result.archivePath).toBe(path.join(wikiRoot, 'report-context', '2026-06-04.md'));
     await expect(readFile(result.archivePath, 'utf8')).resolves.toContain(

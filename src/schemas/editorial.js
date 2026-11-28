@@ -9,14 +9,14 @@
 // in the composed report) to make file-level type checks unambiguous.
 
 import { z } from 'zod';
-import { PredictionItem, SignalItem } from './items.js';
+import { PredictionItem, PredictionUpdate, SignalItem } from './items.js';
 
 const SignalsBlock = z.object({
   focus: z.array(SignalItem),
   sleeper: SignalItem.optional(),
   contrarian: SignalItem.optional(),
   predictions: z.array(PredictionItem),
-  prediction_updates: z.array(PredictionItem).optional(),
+  prediction_updates: z.array(PredictionUpdate).optional(),
 });
 
 export const EditorialSchema = z

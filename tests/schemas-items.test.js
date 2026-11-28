@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ItemSchemas } from '../src/schemas/items/index.js';
-import { ProjectItem, ShippedItem } from '../src/schemas/items.js';
+import { PredictionUpdate, ProjectItem, ShippedItem } from '../src/schemas/items.js';
 
 describe('ItemSchemas registry', () => {
   it('exposes all 7 itemTypes', () => {
@@ -110,5 +110,23 @@ describe('ShippedItem.stars_today', () => {
   });
   it('rejects a non-numeric stars_today', () => {
     expect(() => ShippedItem.parse({ id: 'x', name: 'a/b', stars_today: 'lots' })).toThrow();
+  });
+});
+
+// The verdict the synthesizer returns on a past prediction (Stage 3 →
+// signals.prediction_updates). Strict on purpose: the status decides a
+// published score, so anything outside the three verdicts must not validate.
+describe('PredictionUpdate', () => {
+  const ok = { id: '2026-09-20:pred-x', status: 'unclear', note: '今天的輸入沒有提到。' };
+  it('accepts {id, status, note} with a hit / miss / unclear status', () => {
+    for (const status of ['hit', 'miss', 'unclear']) {
+      expect(PredictionUpdate.parse({ ...ok, status })).toEqual({ ...ok, status });
+    }
+  });
+  it('rejects the retired PredictionItem statuses and a missing id or note', () => {
+    expect(() => PredictionUpdate.parse({ ...ok, status: 'resolved-yes' })).toThrow();
+    expect(() => PredictionUpdate.parse({ ...ok, status: 'pending' })).toThrow();
+    expect(() => PredictionUpdate.parse({ status: 'hit', note: 'n' })).toThrow();
+    expect(() => PredictionUpdate.parse({ id: 'a', status: 'hit' })).toThrow();
   });
 });

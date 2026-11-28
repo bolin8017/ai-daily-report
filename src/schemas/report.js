@@ -80,7 +80,32 @@ const SignalsSection = z.object({
   sleeper: SignalItem.optional(),
   contrarian: SignalItem.optional(),
   predictions: z.array(PredictionItem),
-  prediction_updates: z.array(PredictionItem).optional(),
+  // Written by Stage 4 from the prediction ledger (src/lib/predictions.js), not
+  // by the LLM: the predictions this report closed, and the ledger's running
+  // score as of this report (stored so an old page never changes afterwards).
+  prediction_updates: z
+    .array(
+      z
+        .object({
+          id: z.string(),
+          text: z.string(),
+          status: z.enum(['hit', 'miss', 'unclear']),
+          note: z.string().nullable().optional(),
+          issued: z.string().optional(),
+          resolution_date: z.string().optional(),
+        })
+        .passthrough(),
+    )
+    .optional(),
+  prediction_scoreboard: z
+    .object({
+      hit: z.number().int().nonnegative(),
+      miss: z.number().int().nonnegative(),
+      unclear: z.number().int().nonnegative(), // judged unclear only
+      expired: z.number().int().nonnegative().optional(), // closed without a verdict
+      pending: z.number().int().nonnegative(),
+    })
+    .optional(),
 });
 
 const ShippedSection = z.object({

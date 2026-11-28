@@ -171,6 +171,7 @@ describe('run.sh publish decision', () => {
       const { log } = runRun(args);
       const promote = log.findIndex((l) => l.includes('leaderboard-snapshots.js promote'));
       expect(promote).toBeGreaterThan(-1);
+      expect(log[promote - 1]).toMatch(new RegExp(`predictions\\.js promote ${DATE}`));
       expect(log[promote + 1]).toMatch(/src\/lib\/commit\.js/);
       expect(log.some((l) => l.includes('leaderboard-snapshots.js rollback'))).toBe(false);
     }
@@ -188,6 +189,7 @@ describe('run.sh publish decision', () => {
       const { log } = runRun(args, env);
       expect(log.length).toBeGreaterThan(0);
       expect(log.some((l) => l.includes('leaderboard-snapshots.js'))).toBe(false);
+      expect(log.some((l) => l.includes('predictions.js'))).toBe(false);
     }
   });
 
@@ -195,6 +197,7 @@ describe('run.sh publish decision', () => {
     const r = runRun(['--full'], { STUB_FAIL: 'src/lib/commit.js' });
     expect(r.status).not.toBe(0);
     expect(r.log.at(-1)).toMatch(/leaderboard-snapshots\.js rollback/);
+    expect(r.log.at(-2)).toMatch(/predictions\.js rollback/);
   });
 
   // The ledger is one output among several: failing to promote it must not
