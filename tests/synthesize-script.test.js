@@ -11,7 +11,7 @@
 // inherits the caller's cwd from run.sh. The sandbox reproduces that by
 // spawning with cwd set to the sandbox root.
 
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -218,5 +218,31 @@ describe('synthesize.sh', () => {
     expect(call).toContain('"Read(**/.env)"');
     expect(call).toContain('"Read(~/.claude/**)"');
     expect(call).toContain('"blockReadsOutsideWorkingDirectories":true');
+  });
+
+  // The operator's ~/.claude/settings.json is for interactive use; the
+  // pipeline pins its own effort instead of inheriting effortLevel from it.
+  it('pins the effort level on the claude call', () => {
+    run('synthesize.sh', { MOCK_EDITORIAL: VALID_EDITORIAL });
+    const call = fs
+      .readFileSync(sb.log, 'utf8')
+      .split('\n')
+      .find((l) => l.startsWith('claude '));
+    expect(call).toContain('--effort high');
+  });
+
+  // An advisorModel in the operator's settings tripled the run's cost on
+  // 2026-11-29; the shared settings script switches the advisor off and drops
+  // an effort override that would outrank --effort.
+  it('disables the advisor and clears an inherited effort override', () => {
+    const out = execFileSync(
+      'bash',
+      [
+        '-c',
+        'source scripts/llm-settings.sh; echo "adv=$(printenv CLAUDE_CODE_DISABLE_ADVISOR_TOOL) eff=$(printenv CLAUDE_CODE_EFFORT_LEVEL || echo unset)"',
+      ],
+      { encoding: 'utf8', env: { ...process.env, CLAUDE_CODE_EFFORT_LEVEL: 'max' } },
+    );
+    expect(out.trim()).toBe('adv=1 eff=unset');
   });
 });
