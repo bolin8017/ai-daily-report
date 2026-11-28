@@ -19,6 +19,7 @@ import {
   decideNotice,
   deliveryPathUp,
   dispatchPages,
+  failedRunMissingDays,
   parseArgs,
   renderFailure,
   renderOrphan,
@@ -740,5 +741,223 @@ describe('auth deadline in notices', () => {
       stages: { synthesize: { status: 'failed', error: 'API error 529 overloaded' } },
     });
     expect(text).not.toMatch(/login/);
+  });
+});
+
+// 2026-11-21 → 11-28: eight failed runs in a row on an expired login. Each day
+// produced one notice headed `FAILED`, at ~07:46, structurally identical to the
+// day before's, and then 23 hours of silence.
+describe('expired login — the failure notice', () => {
+  const AUTH_ERROR = 'Failed to authenticate: OAuth session expired and could not be refreshed';
+  const BARE_HEADLINE =
+    '[ai-daily-report production] ACTION REQUIRED: claude login expired — run /login on the host';
+  const authFailed = (extra = {}) => ({
+    status: 'failed',
+    run_id: '20261124230000',
+    report_date: '2026-11-25',
+    started_at: '2026-11-24T23:00:00.000Z', // 2026-11-25 07:00 Asia/Taipei
+    rc: { final: 1, run: 1 },
+    log_file: '/var/log/x.log',
+    state_dir: '/srv/state/cron-production',
+    wiki_root: '/srv/wiki',
+    stages: {
+      'curate.discoveries': { status: 'failed', error: AUTH_ERROR },
+      'curate.pulse': { status: 'failed', error: AUTH_ERROR },
+      synthesize: { status: 'blocked', error: 'required dep curate.discoveries is failed' },
+    },
+    ...extra,
+  });
+  const plainFailed = () =>
+    authFailed({ stages: { synthesize: { status: 'failed', error: 'API error 529' } } });
+  const headline = (text) => text.split('\n')[0];
+  const at = (taipeiTime) => Date.parse(`2026-11-25T${taipeiTime}:00+08:00`);
+
+  it('leads with the action instead of FAILED', () => {
+    expect(headline(renderFailure(authFailed()))).toBe(BARE_HEADLINE);
+  });
+
+  it('counts the run of days already lost, up to yesterday', () => {
+    const text = renderFailure(
+      authFailed({
+        publish: {
+          // 11-15 is an older, unrelated hole: not part of the streak.
+          missing_days: ['2026-11-15', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24'],
+        },
+      }),
+    );
+    expect(headline(text)).toBe(`${BARE_HEADLINE} (day 5, 4 reports lost)`);
+  });
+
+  it('claims no count when the gap scan is unknown or yesterday has a report', () => {
+    expect(headline(renderFailure(authFailed({ publish: { missing_days: null } })))).toBe(
+      BARE_HEADLINE,
+    );
+    expect(headline(renderFailure(authFailed({ publish: { missing_days: ['2026-11-15'] } })))).toBe(
+      BARE_HEADLINE,
+    );
+  });
+
+  it('prints a remedy command that can be pasted: the real state dir and wiki root', () => {
+    const text = renderFailure(authFailed());
+    expect(text).toContain('--state-dir /srv/state/cron-production');
+    expect(text).toContain('--wiki-root /srv/wiki');
+    expect(text).not.toMatch(/<state-dir>|<wiki>/);
+  });
+
+  it('drops --wiki-root from the remedy when the run was given none', () => {
+    const text = renderFailure(authFailed({ wiki_root: null }));
+    expect(text).toContain('--state-dir /srv/state/cron-production');
+    expect(text).not.toMatch(/--wiki-root/);
+  });
+
+  it('keeps an ordinary failure headed FAILED', () => {
+    expect(headline(renderFailure(plainFailed()))).toBe('[ai-daily-report production] FAILED');
+  });
+
+  it('repeats every 4 hours through the day while the same day can still be recovered', () => {
+    const first = decideNotice(authFailed(), { nowMs: at('07:15'), delivered: {} });
+    expect(first.marker).toBe('failed-auth-2026-11-25-04');
+    expect(headline(first.text)).toBe(BARE_HEADLINE);
+    // Same bucket: already told.
+    const told = { [first.marker]: true };
+    expect(decideNotice(authFailed(), { nowMs: at('07:45'), delivered: told })).toBeNull();
+    // Next bucket: say it again.
+    expect(decideNotice(authFailed(), { nowMs: at('08:00'), delivered: told }).marker).toBe(
+      'failed-auth-2026-11-25-08',
+    );
+    expect(decideNotice(authFailed(), { nowMs: at('20:15'), delivered: told }).marker).toBe(
+      'failed-auth-2026-11-25-20',
+    );
+  });
+
+  it('falls back to a single notice once the report day is over', () => {
+    const nextDay = Date.parse('2026-11-26T00:15:00+08:00');
+    expect(decideNotice(authFailed(), { nowMs: nextDay, delivered: {} }).marker).toBe('failed');
+    expect(decideNotice(authFailed(), { nowMs: nextDay, delivered: { failed: true } })).toBeNull();
+  });
+
+  it('leaves an ordinary failure at one notice a day', () => {
+    expect(decideNotice(plainFailed(), { nowMs: at('07:45'), delivered: {} }).marker).toBe(
+      'failed',
+    );
+    expect(
+      decideNotice(plainFailed(), { nowMs: at('12:00'), delivered: { failed: true } }),
+    ).toBeNull();
+  });
+
+  it('cmdMonitor records the bucket marker, so a tick inside the bucket stays quiet', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'monitor-'));
+    // Started now, so the run is neither stale nor on a past report day.
+    const tz = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
+    const latest = authFailed({
+      started_at: new Date().toISOString(),
+      report_date: new Date().toLocaleDateString('sv-SE', { timeZone: tz }),
+    });
+    writeFileSync(join(d, 'latest.json'), JSON.stringify(latest));
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      await cmdMonitor({ stateDir: d, probe: async () => true });
+      await cmdMonitor({ stateDir: d, probe: async () => true });
+      // One notice per marker: two ticks print once, unless they happened to
+      // straddle a 4-hour boundary.
+      const markers = readdirSync(join(d, 'notices'));
+      expect(markers.length).toBeGreaterThan(0);
+      expect(markers.every((m) => m.startsWith('20261124230000-failed-auth-'))).toBe(true);
+      expect(out.mock.calls).toHaveLength(markers.length);
+    } finally {
+      out.mockRestore();
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('failedRunMissingDays — the gap scan a failed run gets too', () => {
+  const listing = (dates) => dates.map((d) => `data/reports/${d}.json`).join('\n');
+
+  it('reports the days with no report, never today itself', () => {
+    const present = [];
+    for (let d = 11; d <= 22; d++) present.push(`2026-11-${d}`);
+    const missing = failedRunMissingDays({
+      today: '2026-11-25',
+      listFn: () => listing(present),
+    });
+    // Today has no report either, but the same-day recovery can still make one.
+    expect(missing).toEqual(['2026-11-23', '2026-11-24']);
+  });
+
+  it('returns null, not a full window, when the listing could not be produced', () => {
+    expect(failedRunMissingDays({ today: '2026-11-25', listFn: () => null })).toBeNull();
+  });
+
+  it('never throws: a git or network error must not mask the original failure', () => {
+    const listFn = () => {
+      throw new Error('getaddrinfo EAI_AGAIN github.com');
+    };
+    expect(failedRunMissingDays({ today: '2026-11-25', listFn })).toBeNull();
+  });
+});
+
+// Run states for 2026-11-13 → 11-20 recorded days_left 7 → 0, and each day the
+// warning was one line near the bottom of a message headed "completed
+// successfully".
+describe('expiring login — a notice of its own', () => {
+  const succeeded = (days_left, extra = {}) => ({
+    status: 'succeeded',
+    run_id: '20261119230000',
+    report_date: '2026-11-20',
+    started_at: '2026-11-19T23:00:00.000Z',
+    duration_ms: 19 * 60_000,
+    stages: {},
+    auth: { refresh_expires_at: '2026-11-21T06:00:00.000Z', days_left },
+    ...extra,
+  });
+  const nowMs = Date.parse('2026-11-20T07:45:00+08:00');
+
+  it('follows the success notice with a standalone warning headed by the action', () => {
+    expect(decideNotice(succeeded(1), { nowMs, delivered: {} }).marker).toBe('success');
+    const n = decideNotice(succeeded(1), { nowMs, delivered: { success: true } });
+    expect(n.marker).toBe('auth-2026-11-20');
+    expect(n.text.split('\n')[0]).toMatch(
+      /^\[ai-daily-report production\] ACTION REQUIRED: claude login expires in 1 days \(2026-11-21\) — run \/login on the host/,
+    );
+  });
+
+  it('says it once per day', () => {
+    const delivered = { success: true, 'auth-2026-11-20': true };
+    expect(decideNotice(succeeded(1), { nowMs, delivered })).toBeNull();
+  });
+
+  it('starts at 7 days left and stays quiet before that', () => {
+    const delivered = { success: true };
+    expect(decideNotice(succeeded(7), { nowMs, delivered }).marker).toBe('auth-2026-11-20');
+    expect(decideNotice(succeeded(8), { nowMs, delivered })).toBeNull();
+    expect(decideNotice(succeeded(8, { auth: null }), { nowMs, delivered })).toBeNull();
+  });
+
+  it('keeps the line inside the success notice as well', () => {
+    expect(renderSuccess(succeeded(1))).toMatch(/claude login expires in 1 days \(2026-11-21\)/);
+  });
+
+  it('cmdMonitor delivers it on the tick after the success notice, then goes quiet', async () => {
+    const d = mkdtempSync(join(tmpdir(), 'monitor-'));
+    const latest = succeeded(1, { started_at: new Date().toISOString() });
+    writeFileSync(join(d, 'latest.json'), JSON.stringify(latest));
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      for (let tick = 0; tick < 3; tick++) {
+        await cmdMonitor({ stateDir: d, probe: async () => true });
+      }
+      expect(readdirSync(join(d, 'notices')).sort()).toEqual([
+        '20261119230000-auth-2026-11-20',
+        '20261119230000-success',
+      ]);
+      expect(out.mock.calls.map((c) => String(c[0]).split('\n')[0])).toEqual([
+        '[ai-daily-report production] completed successfully',
+        expect.stringMatching(/ACTION REQUIRED: claude login expires in 1 days/),
+      ]);
+    } finally {
+      out.mockRestore();
+      rmSync(d, { recursive: true, force: true });
+    }
   });
 });

@@ -3,6 +3,7 @@ import {
   allStageIds,
   CURATE_SECTIONS,
   getStage,
+  isAuthExpiredError,
   isRetryable,
   retriesImmediately,
   STAGES,
@@ -43,6 +44,17 @@ describe('stage registry', () => {
     expect(retriesImmediately('synthesize', 1)).toBe(false); // claude -p failed: may be 529
     expect(retriesImmediately('synthesize', undefined)).toBe(false);
     expect(retriesImmediately('curate.market', 2)).toBe(false);
+  });
+
+  it('recognises an expired claude login, which no retry can fix', () => {
+    expect(
+      isAuthExpiredError(
+        'Failed to authenticate: OAuth session expired and could not be refreshed',
+      ),
+    ).toBe(true);
+    expect(isAuthExpiredError('API error 529 overloaded')).toBe(false);
+    expect(isAuthExpiredError('exit 1')).toBe(false);
+    expect(isAuthExpiredError(null)).toBe(false);
   });
 
   it('each curate.<section> command passes its section to curate.sh', () => {
