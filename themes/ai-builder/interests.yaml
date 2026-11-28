@@ -8,7 +8,8 @@
 #
 # To subscribe/unsubscribe a topic, edit its `level:`
 #   core     = every day (always fetched / searched / keyword-locked)
-#   rotating = sampled — `rotation.rotating_per_day` of them per day
+#   rotating = round-robin — `rotation.rotating_per_day` of them per day, in
+#              turn, so each is searched equally often (see rotation below)
 #   off      = ignored entirely
 #
 # Each topic may drive:
@@ -25,9 +26,16 @@
 # as rotating — the operator wants a newly-released video-gen technique to reach
 # the next morning's brief.
 
+# How many rotating interests (those with `github:` terms) are searched per
+# day. This is the only place the number lives; the code reads it. The picks
+# are a date-indexed round-robin over the rotating ids in sorted order, so with
+# R such interests each one is searched exactly `rotating_per_day` days in
+# every R, and never waits more than ceil(R / rotating_per_day) days (8 of 21
+# → 8 days in every 21, at most 3 days apart). Adding, removing or renaming a
+# rotating interest re-phases the rotation from that day on; coverage stays
+# even. Reordering this file changes nothing.
 rotation:
-  rotating_per_day: 3
-  seed_field: date
+  rotating_per_day: 8
 
 interests:
   # ── Agents  (PRIMARY focus — current main work) → CORE ────────────────
@@ -48,7 +56,8 @@ interests:
   # ── 影片生成  (2026-09-09) → CORE ──────────────────────────────────────
   # The operator wants a newly-released video-gen technique in the next
   # morning's brief. `core` (not rotating) is the requirement: a rotating
-  # interest is searched on ~1 day in 12, which cannot meet a next-morning bar.
+  # interest is searched 8 days in every 21 and can wait up to 3 days between
+  # searches, which cannot meet a next-morning bar.
   video-generation:   { level: core,     label: "影片生成 (video diffusion)", github: [video-generation, text-to-video, image-to-video, video-diffusion], arxiv: ["video generation", "video diffusion", "text-to-video", "image-to-video", "temporal consistency", "video acceleration"] }
 
   # ── 本地 diffusion 執行環境 (ComfyUI / sdcpp) → ROTATING ───────────────

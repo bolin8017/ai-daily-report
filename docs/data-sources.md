@@ -206,7 +206,7 @@ topic:<TOPIC> stars:>100 created:>30daysAgo
 
 每個 topic 上限 10 筆（fetcher 內硬碼），結果用於 `shipped` 的 discovery picks（每日 3–5 個）。
 
-Topics 由 `themes/ai-builder/interests.yaml`（interest-subscription registry）管理，每個 topic 設定 `level: core | rotating | off` 及對應的 `github:` 搜尋詞。`core` topics 每天全數查詢；`rotating` topics 每天依日期種子取樣（`rotation.rotating_per_day`）輪替，避免每日 query 量過大又能維持新鮮度覆蓋。請直接查閱該檔取得完整的 topic 清單。
+Topics 由 `themes/ai-builder/interests.yaml`（interest-subscription registry）管理，每個 topic 設定 `level: core | rotating | off` 及對應的 `github:` 搜尋詞。`core` topics 每天全數查詢；`rotating` topics 依日期輪流（round-robin，每天 `rotation.rotating_per_day` 個，每個 topic 被查到的天數相同），避免每日 query 量過大又能維持新鮮度覆蓋。請直接查閱該檔取得完整的 topic 清單。
 
 ---
 

@@ -9,11 +9,8 @@ const TopicSchema = z.object({
 });
 
 export const InterestsSchema = z.object({
-  rotation: z
-    .object({
-      rotating_per_day: z.number().int().positive().default(3),
-      seed_field: z.string().default('date'),
-    })
-    .default({ rotating_per_day: 3, seed_field: 'date' }),
+  // Required, no default: interests.yaml is the single place that says how
+  // many rotating interests are searched per day.
+  rotation: z.object({ rotating_per_day: z.number().int().positive() }),
   interests: z.record(z.string(), TopicSchema),
 });

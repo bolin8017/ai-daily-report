@@ -9,7 +9,7 @@ const README_BATCH_SIZE = 5;
 
 export async function resolveSearchTopics(dateString, theme) {
   const reg = await loadInterests(theme);
-  return githubTopicsForDate(reg, dateString, 8);
+  return githubTopicsForDate(reg, dateString);
 }
 
 function todayInTz() {

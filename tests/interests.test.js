@@ -4,7 +4,7 @@ import { InterestsSchema } from '../src/schemas/interests.js';
 
 describe('InterestsSchema', () => {
   const ok = {
-    rotation: { rotating_per_day: 3, seed_field: 'date' },
+    rotation: { rotating_per_day: 3 },
     interests: {
       agent: {
         level: 'core',
@@ -38,6 +38,13 @@ describe('InterestsSchema', () => {
     expect(() => InterestsSchema.parse(bad)).toThrow();
   });
 
+  it('requires rotation.rotating_per_day (no schema default to drift from the yaml)', () => {
+    const bad = structuredClone(ok);
+    delete bad.rotation;
+    expect(() => InterestsSchema.parse(bad)).toThrow();
+    expect(() => InterestsSchema.parse({ ...ok, rotation: {} })).toThrow();
+  });
+
   it('defaults github/arxiv to empty arrays', () => {
     const parsed = InterestsSchema.parse(ok);
     expect(parsed.interests.vend.github).toEqual([]);
@@ -46,7 +53,7 @@ describe('InterestsSchema', () => {
 });
 
 const reg = {
-  rotation: { rotating_per_day: 2, seed_field: 'date' },
+  rotation: { rotating_per_day: 2 },
   interests: {
     agent: { level: 'core', label: 'A', github: ['agent', 'ai-agent'], arxiv: ['LLM agent'] },
     rag: { level: 'core', label: 'R', github: ['rag'], arxiv: ['retrieval'] },
@@ -56,11 +63,11 @@ const reg = {
   },
 };
 
-// ≥3 rotating interests, rotating_per_day=1 — forces a real sampling decision
+// ≥3 rotating interests, rotating_per_day=1 — forces a real rotation decision
 // (the `reg` fixture above has exactly 2 rotating-with-github, so it never
 // actually exercises the picker).
 const rotReg = {
-  rotation: { rotating_per_day: 1, seed_field: 'date' },
+  rotation: { rotating_per_day: 1 },
   interests: {
     core1: { level: 'core', label: 'C', github: ['core-term'], arxiv: [] },
     r1: { level: 'rotating', label: 'R1', github: ['rot-a'], arxiv: [] },
@@ -70,7 +77,7 @@ const rotReg = {
 };
 
 describe('interests projections', () => {
-  it('githubTopicsForDate: all core terms + N sampled rotating, deduped, no off', () => {
+  it('githubTopicsForDate: all core terms + N rotating, deduped, no off', () => {
     const t = githubTopicsForDate(reg, '2026-06-05');
     expect(t).toEqual(expect.arrayContaining(['agent', 'ai-agent', 'rag']));
     expect(t).not.toContain('voice-cloning');

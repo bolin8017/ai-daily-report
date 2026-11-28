@@ -15,41 +15,63 @@ export async function loadInterests(theme = ACTIVE_THEME) {
   return InterestsSchema.parse(parsed);
 }
 
-function hashDate(s) {
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
+const DAY_MS = 86_400_000;
 
-function pickRotating(pool, n, seed) {
-  const out = [];
-  const seen = new Set();
-  let s = seed;
-  while (seen.size < Math.min(n, pool.length)) {
-    s = (Math.imul(s, 1103515245) + 12345) >>> 0;
-    const idx = s % pool.length;
-    if (!seen.has(idx)) {
-      seen.add(idx);
-      out.push(pool[idx]);
-    }
+// Whole days since the Unix epoch for a YYYY-MM-DD calendar date.
+function dayIndex(dateString) {
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(dateString)
+    ? Date.parse(`${dateString}T00:00:00Z`)
+    : Number.NaN;
+  if (!Number.isFinite(ms)) {
+    throw new Error(`interests: cannot index date "${dateString}" (expected YYYY-MM-DD)`);
   }
-  return out;
+  return Math.floor(ms / DAY_MS);
 }
 
-// Core interests' github terms (every day) + a seeded daily sample of
-// rotating interests' github terms. Deduped; `off` excluded.
-export function githubTopicsForDate(
-  reg,
-  dateString,
-  rotatingPerDay = reg.rotation.rotating_per_day,
-) {
-  const entries = Object.values(reg.interests);
-  const core = entries.filter((e) => e.level === 'core');
-  // Rotating entries with no github terms are pre-filtered from the pool so a
-  // pick is never wasted on one; core entries with empty github resolve
-  // harmlessly in the flatMap below (they contribute nothing).
-  const rotating = entries.filter((e) => e.level === 'rotating' && (e.github?.length ?? 0) > 0);
-  const picks = pickRotating(rotating, rotatingPerDay, hashDate(dateString));
+// Date-indexed round-robin: the ids form a ring in sorted order, and day N
+// takes the `perDay` ids that follow where day N-1 stopped, wrapping.
+//
+// Guarantees, for a ring of L ids:
+//   - pure function of (ids, perDay, date): re-running a day gives the same set
+//   - every id is taken exactly `perDay` times in any L consecutive days
+//   - an id waits at most ceil(L / perDay) days between appearances
+// The date-hash sampler this replaced was an independent draw per day, which
+// has neither bound: over 70 days at 8-of-21 the counts ranged 17..43 around
+// an expectation of 26.7.
+//
+// The ring is sorted by id, not by yaml position, so reordering or regrouping
+// interests.yaml changes nothing. Adding, removing or renaming an id (or
+// changing `perDay`) changes the ring, which re-phases the rotation from that
+// day on: coverage stays even under the new ring, but the sets for later dates
+// differ from what the old ring would have produced, and across the switch an
+// id can once wait longer than the usual gap.
+export function rotatingForDate(ids, perDay, dateString) {
+  const ring = [...ids].sort();
+  const n = Math.min(perDay, ring.length);
+  if (n === 0) return [];
+  // dayIndex * n stays far below 2^53 (about 2e4 days times a small count).
+  const start = (dayIndex(dateString) * n) % ring.length;
+  return Array.from({ length: n }, (_, i) => ring[(start + i) % ring.length]);
+}
+
+// Core interests' github terms (every day) + that day's round-robin share of
+// the rotating interests' github terms. Deduped; `off` excluded. How many
+// rotate in per day is `rotation.rotating_per_day` in interests.yaml, the only
+// place that number lives.
+export function githubTopicsForDate(reg, dateString) {
+  const all = Object.entries(reg.interests);
+  const core = all.filter(([, e]) => e.level === 'core').map(([, e]) => e);
+  // Rotating entries with no github terms are left out of the ring so a slot
+  // is never spent on one; core entries with empty github resolve harmlessly
+  // in the flatMap below (they contribute nothing).
+  const rotating = new Map(
+    all.filter(([, e]) => e.level === 'rotating' && (e.github?.length ?? 0) > 0),
+  );
+  const picks = rotatingForDate(
+    [...rotating.keys()],
+    reg.rotation.rotating_per_day,
+    dateString,
+  ).map((id) => rotating.get(id));
   const terms = [...core, ...picks].flatMap((e) => e.github ?? []);
   return [...new Set(terms)];
 }
