@@ -562,7 +562,12 @@ export default [
     category: 'leaderboard',
     itemType: 'leaderboard-entry',
     threshold: 0,
-    chain: [{ provider: 'leaderboard-html', config: { parser: 'lmarena' } }],
+    // snapshot: re-based 2026-11-28 from a third-party mirror onto the official
+    // HF dataset, whose model ids differ ("Gemini 4 Argon (High)" vs
+    // "gemini-4-argon-high") — see cfg.snapshot in leaderboard-html.js.
+    chain: [
+      { provider: 'leaderboard-html', config: { parser: 'lmarena', snapshot: 'lmarena-hf' } },
+    ],
   },
   {
     id: 'leaderboard-livebench',

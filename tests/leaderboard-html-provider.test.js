@@ -65,6 +65,28 @@ it('keys snapshots by cfg.bench for multi-board parsers (epoch)', async () => {
   expect(keys).toContain('epoch-hle');
 });
 
+// cfg.snapshot re-bases a board whose upstream (or ranked subset) was replaced:
+// the old ledger entry is not comparable, and the first ranking under the new
+// key is a baseline, not news.
+it('reads and writes cfg.snapshot, and stays silent on its cold start', async () => {
+  base.loadPrevSnapshot.mockResolvedValue(null);
+  const r = await leaderboardHtmlProvider({ parser: 'bfcl', snapshot: 'bfcl-v2' });
+  expect(base.loadPrevSnapshot).toHaveBeenCalledWith('bfcl-v2');
+  expect(base.saveSnapshot.mock.calls[0][0]).toBe('bfcl-v2');
+  expect(r).toEqual({ ok: true, items: [] });
+});
+
+it('diffs a re-based board normally once its baseline exists, under the bench name', async () => {
+  base.loadPrevSnapshot.mockResolvedValue([
+    { model_id: 'B', rank: 1, score: 95 },
+    { model_id: 'A', rank: 2, score: 80 },
+  ]);
+  const r = await leaderboardHtmlProvider({ parser: 'bfcl', snapshot: 'bfcl-v2' });
+  expect(r.items).toHaveLength(1);
+  expect(r.items[0].bench).toBe('bfcl');
+  expect(r.items[0].url).toBe('https://gorilla.cs.berkeley.edu/leaderboard.html');
+});
+
 // A board that cannot run for want of an optional key is not a failure: ok:true
 // keeps it out of metadata.degraded (run-all lists only !ok chains there).
 it('reports a skipped board as ok with no items and no snapshot write', async () => {
