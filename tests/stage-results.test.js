@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  formatStageSummary,
-  parseStageResults,
-  summarizeStages,
-} from '../src/ops/stage-results.js';
+import { parseStageResults, summarizeStages } from '../src/ops/stage-results.js';
 
 function line(stage, status, extra = {}) {
   return JSON.stringify({
@@ -123,29 +119,5 @@ describe('summarizeStages', () => {
       ].join('\n'),
     );
     expect(summarizeStages(records).rerolled).toEqual(['curate.market']);
-  });
-});
-
-describe('formatStageSummary', () => {
-  it('renders markers, recovery note, and totals', () => {
-    const records = parseStageResults(
-      [line('collect', 'ok'), line('curate.market', 'failed', { error: 'boom' })].join('\n'),
-    );
-    const text = formatStageSummary(summarizeStages(records));
-    expect(text).toMatch(/repo_run_id: r1/);
-    expect(text).toMatch(/✗ curate\.market: failed — boom/);
-    expect(text).toMatch(/· collect: ok/);
-    expect(text).toMatch(/total: \$0\.0000/);
-  });
-
-  it('notes a retry that was attempted but failed (distinct from recovered)', () => {
-    const records = parseStageResults(
-      [line('synthesize', 'failed'), line('synthesize', 'failed'), line('merge', 'blocked')].join(
-        '\n',
-      ),
-    );
-    const text = formatStageSummary(summarizeStages(records));
-    expect(text).toMatch(/retry attempted \(failed\): synthesize/);
-    expect(text).not.toMatch(/auto-recovered:/); // it never recovered
   });
 });

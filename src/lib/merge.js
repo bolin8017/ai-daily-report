@@ -41,26 +41,6 @@ function sourceLinkBlocks(editorial) {
 }
 
 /**
- * Walk every signals item in editorial.json and yield each
- * source_links entry. Used both for dangling detection and for generating
- * helpful warning messages.
- *
- * @param {object} editorial
- * @returns {Generator<{path: string, id: string}>}
- */
-function* iterSourceLinks(editorial) {
-  for (const [pathBase, items] of sourceLinkBlocks(editorial)) {
-    for (let idx = 0; idx < items.length; idx++) {
-      const item = items[idx];
-      const links = item.source_links ?? [];
-      for (const id of links) {
-        yield { path: `${pathBase}[${idx}].source_links`, id };
-      }
-    }
-  }
-}
-
-/**
  * Walk all curated sections + sub-groups and collect every item id into a Set.
  *
  * @param {object} curated  { discoveries: {...}, pulse: {...}, market: {...}, tech: {...} }
@@ -94,30 +74,6 @@ export function extractIdSpace(curated) {
 export function idPrefix(id) {
   const colon = id.indexOf(':');
   return colon === -1 ? id : id.slice(0, colon);
-}
-
-/**
- * Return a list of "<path>: <id>" strings, one per source_link in editorial
- * that doesn't resolve to any curated item id. Empty list means clean.
- * Matching is on the "group.subgroup.index" prefix (see idPrefix), so a
- * reference resolves whether or not it carries the curated ":slug" suffix.
- *
- * @param {object} editorial
- * @param {Set<string>} idSpace
- * @returns {string[]}
- */
-export function findDanglingSourceLinks(editorial, idSpace) {
-  const prefixSpace = new Set();
-  for (const id of idSpace) {
-    prefixSpace.add(idPrefix(id));
-  }
-  const dangling = [];
-  for (const { path, id } of iterSourceLinks(editorial)) {
-    if (!prefixSpace.has(idPrefix(id))) {
-      dangling.push(`${path}: ${id}`);
-    }
-  }
-  return dangling;
 }
 
 /**

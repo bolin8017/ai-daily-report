@@ -9,7 +9,7 @@ import {
   validateCuratedOutput,
 } from '../src/curators/_base.js';
 import { getPrompt as discoveriesPrompt } from '../src/curators/discoveries.js';
-import { ShippedCuratedSchema } from '../src/schemas/curated.js';
+import { PulseCuratedSchema } from '../src/schemas/curated.js';
 
 describe('stableId', () => {
   it('builds GitHub repo id', () => {
@@ -87,19 +87,17 @@ describe('stableId', () => {
 describe('validateCuratedOutput', () => {
   it('returns parsed object for valid input', () => {
     const valid = {
-      trending: [{ id: 'shipped.trending.0:foo/bar', name: 'bar' }],
-      topic_discovery: [],
-      dev_watch_taiwan: [],
-      dev_watch_global: [],
+      hn: [{ id: 'pulse.hn.0:foo', title: 'bar' }],
+      lobsters: [],
+      chinese_community: [],
+      ai_bloggers: [],
     };
-    const parsed = validateCuratedOutput(ShippedCuratedSchema, valid);
-    expect(parsed.trending).toHaveLength(1);
+    const parsed = validateCuratedOutput(PulseCuratedSchema, valid);
+    expect(parsed.hn).toHaveLength(1);
   });
 
   it('throws with descriptive message on invalid input', () => {
-    expect(() => validateCuratedOutput(ShippedCuratedSchema, { trending: 'not-an-array' })).toThrow(
-      /trending/,
-    );
+    expect(() => validateCuratedOutput(PulseCuratedSchema, { hn: 'not-an-array' })).toThrow(/hn/);
   });
 });
 

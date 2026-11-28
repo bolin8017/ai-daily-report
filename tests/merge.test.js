@@ -8,7 +8,6 @@ import {
   composeReport,
   dedupeAcrossSections,
   extractIdSpace,
-  findDanglingSourceLinks,
   idPrefix,
   stripDanglingSourceLinks,
 } from '../src/lib/merge.js';
@@ -71,81 +70,6 @@ describe('extractIdSpace', () => {
     expect(ids.has('discoveries.rising.0:foo/bar')).toBe(true);
     expect(ids.has('pulse.hn.0:hn-1')).toBe(true);
     expect(ids.size).toBe(2);
-  });
-});
-
-describe('findDanglingSourceLinks', () => {
-  it('returns empty when all source_links resolve', () => {
-    const editorial = fixtureEditorial();
-    const idSpace = extractIdSpace(fixtureCurated());
-    expect(findDanglingSourceLinks(editorial, idSpace)).toEqual([]);
-  });
-
-  it('lists each dangling link with the editorial field path', () => {
-    const editorial = fixtureEditorial({
-      signals: {
-        focus: [
-          {
-            id: 'sig.focus.0',
-            title: 's',
-            body: 'b',
-            audience: 'general',
-            source_links: ['nonexistent.id'],
-          },
-        ],
-        predictions: [],
-      },
-    });
-    const idSpace = extractIdSpace(fixtureCurated());
-    const dangling = findDanglingSourceLinks(editorial, idSpace);
-    expect(dangling).toHaveLength(1);
-    expect(dangling[0]).toMatch(/nonexistent\.id/);
-  });
-
-  // Regression: the 2026-05-28 run aborted because the synthesizer wrote
-  // source_links as the bare "group.subgroup.index" prefix, dropping the
-  // ":slug" suffix curators append to each item id. The prefix is already
-  // unique, so a prefix-only reference must still resolve to its item.
-  it('resolves a source_link that omits the curated id :slug suffix', () => {
-    const editorial = fixtureEditorial({
-      signals: {
-        focus: [
-          {
-            id: 'sig.focus.0',
-            title: 's',
-            body: 'b',
-            audience: 'general',
-            source_links: ['discoveries.rising.0'],
-          },
-        ],
-        predictions: [],
-      },
-    });
-    const idSpace = extractIdSpace(fixtureCurated());
-    expect(findDanglingSourceLinks(editorial, idSpace)).toEqual([]);
-  });
-
-  // Prefix tolerance must not resolve references to indices that do not
-  // exist — a wrong index is still a genuine dangling link.
-  it('still flags a prefix that points to no curated item', () => {
-    const editorial = fixtureEditorial({
-      signals: {
-        focus: [
-          {
-            id: 'sig.focus.0',
-            title: 's',
-            body: 'b',
-            audience: 'general',
-            source_links: ['discoveries.rising.9'],
-          },
-        ],
-        predictions: [],
-      },
-    });
-    const idSpace = extractIdSpace(fixtureCurated());
-    const dangling = findDanglingSourceLinks(editorial, idSpace);
-    expect(dangling).toHaveLength(1);
-    expect(dangling[0]).toMatch(/discoveries\.rising\.9/);
   });
 });
 
