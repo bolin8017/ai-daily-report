@@ -531,14 +531,6 @@ export default [
     ],
   },
   {
-    id: 'leaderboard-livebench',
-    label: 'LiveBench',
-    category: 'leaderboard',
-    itemType: 'leaderboard-entry',
-    threshold: 0,
-    chain: [{ provider: 'leaderboard-html', config: { parser: 'livebench' } }],
-  },
-  {
     id: 'leaderboard-swebench-live',
     label: 'SWE-bench-Live',
     category: 'leaderboard',

@@ -90,7 +90,6 @@ Source: leaderboards.json (per-bench snapshots + diff fields: `new_top_5`, `rank
 - **Active benchmarks — the COMPLETE list (no others are valid):**
   - `BFCL` — function calling / tool-use accuracy
   - `LMArena` — overall LLM capability (human-preference Elo)
-  - `LiveBench` — overall, contamination-free
   - `SWE-bench-Live` — coding agent (live GitHub issues)
   - `GPQA Diamond (Epoch)` — hard science reasoning
   - `tau2-bench` — agent tool-use

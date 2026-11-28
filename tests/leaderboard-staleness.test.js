@@ -22,7 +22,6 @@ import { leaderboardHtmlProvider } from '../src/fetchers/providers/leaderboard-h
 import * as base from '../src/fetchers/providers/leaderboards-parsers/_base.js';
 import { fetchBfcl } from '../src/fetchers/providers/leaderboards-parsers/bfcl.js';
 import { parseEpoch } from '../src/fetchers/providers/leaderboards-parsers/epoch.js';
-import { livebenchTableDate } from '../src/fetchers/providers/leaderboards-parsers/livebench.js';
 import { rankLmarena } from '../src/fetchers/providers/leaderboards-parsers/lmarena.js';
 import { parseSwebenchLive } from '../src/fetchers/providers/leaderboards-parsers/swebench-live.js';
 
@@ -50,10 +49,6 @@ describe('withUpstreamDate', () => {
 });
 
 describe('parser upstream dates', () => {
-  it('livebench: the date in the newest table filename', () => {
-    expect(livebenchTableDate('table_2026_06_25.csv')).toBe('2026-06-25');
-  });
-
   it('lmarena: the newest leaderboard_publish_date of the overall category', () => {
     const out = rankLmarena([
       {
@@ -140,7 +135,7 @@ describe('leaderboardHtmlProvider meta.upstream_date', () => {
 
 describe('leaderboardStalenessNote', () => {
   const sources = [
-    { id: 'leaderboard-livebench', itemType: 'leaderboard-entry' },
+    { id: 'leaderboard-alpha', itemType: 'leaderboard-entry' },
     { id: 'leaderboard-swebench-live', itemType: 'leaderboard-entry' },
     { id: 'leaderboard-lmarena', itemType: 'leaderboard-entry' },
     { id: 'leaderboard-bfcl', itemType: 'leaderboard-entry' },
@@ -156,7 +151,7 @@ describe('leaderboardStalenessNote', () => {
   it('names stale boards with their age, oldest first, over the boards that gave a date', () => {
     const note = leaderboardStalenessNote(
       {
-        'leaderboard-livebench': board('2026-06-25'),
+        'leaderboard-alpha': board('2026-06-25'),
         'leaderboard-swebench-live': board('2026-09-01'),
         'leaderboard-lmarena': board('2026-11-22'),
         // no upstream date: not assessed, not counted
@@ -167,15 +162,15 @@ describe('leaderboardStalenessNote', () => {
       sources,
       TODAY,
     );
-    expect(note).toBe('leaderboards (2/3 stale: livebench 156d, swebench-live 88d)');
+    expect(note).toBe('leaderboards (2/3 stale: alpha 156d, swebench-live 88d)');
   });
 
   it('is stale only past the threshold, not at it', () => {
-    const at = { 'leaderboard-livebench': board('2026-09-29') }; // exactly 60 days
-    const past = { 'leaderboard-livebench': board('2026-09-28') }; // 61 days
+    const at = { 'leaderboard-alpha': board('2026-09-29') }; // exactly 60 days
+    const past = { 'leaderboard-alpha': board('2026-09-28') }; // 61 days
     expect(leaderboardStalenessNote(at, sources, TODAY)).toBeNull();
     expect(leaderboardStalenessNote(past, sources, TODAY)).toBe(
-      'leaderboards (1/1 stale: livebench 61d)',
+      'leaderboards (1/1 stale: alpha 61d)',
     );
   });
 
@@ -188,7 +183,7 @@ describe('leaderboardStalenessNote', () => {
 
   it('does not assess a board whose chain failed', () => {
     const results = {
-      'leaderboard-livebench': { ok: false, items: [], meta: { upstream_date: '2026-06-25' } },
+      'leaderboard-alpha': { ok: false, items: [], meta: { upstream_date: '2026-06-25' } },
     };
     expect(leaderboardStalenessNote(results, sources, TODAY)).toBeNull();
   });

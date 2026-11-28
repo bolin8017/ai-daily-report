@@ -144,7 +144,7 @@ const STALE_NOTE_MAX = 5;
 
 /**
  * One bounded `metadata.degraded` note naming the boards whose upstream
- * stopped updating, e.g. `leaderboards (2/4 stale: livebench 156d, bfcl 70d)`.
+ * stopped updating, e.g. `leaderboards (2/4 stale: swebench-live 156d, bfcl 70d)`.
  * The denominator is the boards that reported an upstream date this run —
  * boards whose parser has no cheap date, and boards that failed, are not
  * assessed and not counted. Returns null when nothing is stale.

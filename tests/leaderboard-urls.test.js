@@ -93,7 +93,6 @@ describe('benchOf', () => {
       'bfcl',
       'epoch-gpqa',
       'gaia',
-      'livebench',
       'lmarena',
       'swebench-live',
       'tau2',
