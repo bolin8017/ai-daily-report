@@ -109,7 +109,6 @@ hard-reject dotfiles, config repos, templates, and toys.
 - `name` — the `full_name` (e.g. `"huggingface/smollm"`)
 - `url` — copied from staging
 - `stars` — copied from staging (may be null)
-- `language` — copied from staging (may be null)
 - `audience` — `both` if topic touches KV-cache / on-device LLM / inference / hardware AI memory / MCP;
   `work` if narrow builder tooling; `general` otherwise
 - `novelty_strength` — coarse band based on novelty:
