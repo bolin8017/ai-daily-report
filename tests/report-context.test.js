@@ -29,8 +29,9 @@ async function fixtureRoot() {
     'utf8',
   );
   // The prediction ledger is injected, so no test reads data/ or invokes git.
-  // Ten are due on 2026-06-03 (more than the per-day cap of 8), one is not yet
-  // due and one is already resolved.
+  // Fourteen are due on 2026-06-03 inside the 14-day judging window (more than
+  // the per-day cap of 12), one is past the window, one is not yet due and one
+  // is already resolved.
   const entry = (n, resolution_date, extra = {}) => ({
     id: `2026-03-0${n}:pred-${n}`,
     issued: `2026-03-0${n}`,
@@ -47,16 +48,21 @@ async function fixtureRoot() {
   await writeJson(ledgerPath, {
     updated: '2026-06-02',
     predictions: [
-      entry(1, '2026-05-07'),
-      entry(2, '2026-05-06'),
-      entry(3, '2026-05-05'),
-      entry(4, '2026-05-04'),
-      entry(5, '2026-05-03'),
-      entry(6, '2026-05-02'),
-      entry(7, '2026-05-01'),
-      { ...entry(1, '2026-05-10'), id: '2026-03-01:extra-a' },
-      { ...entry(1, '2026-05-11'), id: '2026-03-01:extra-b' },
-      { ...entry(1, '2026-05-12'), id: '2026-03-01:extra-c' },
+      entry(1, '2026-05-27'),
+      entry(2, '2026-05-26'),
+      entry(3, '2026-05-25'),
+      entry(4, '2026-05-24'),
+      entry(5, '2026-05-23'),
+      entry(6, '2026-05-22'),
+      entry(7, '2026-05-21'),
+      { ...entry(1, '2026-05-30'), id: '2026-03-01:extra-a' },
+      { ...entry(1, '2026-05-31'), id: '2026-03-01:extra-b' },
+      { ...entry(1, '2026-06-01'), id: '2026-03-01:extra-c' },
+      { ...entry(1, '2026-06-02'), id: '2026-03-01:extra-d' },
+      { ...entry(1, '2026-06-02'), id: '2026-03-01:extra-e' },
+      { ...entry(1, '2026-06-03'), id: '2026-03-01:extra-f' },
+      { ...entry(1, '2026-06-03'), id: '2026-03-01:extra-g' },
+      { ...entry(1, '2026-05-19'), id: '2026-03-01:too-old' },
       entry(8, '2026-07-15'),
       entry(9, '2026-04-01', { status: 'hit', resolved_on: '2026-04-02', note: 'done' }),
     ],
@@ -133,7 +139,7 @@ describe('build-report-context', () => {
     expect(markdown.length).toBeLessThan(12_000);
   });
 
-  it('lists the due predictions from the ledger: oldest first, capped at 8, nothing else', async () => {
+  it('lists the due predictions from the ledger: oldest first, capped at 12, nothing else', async () => {
     const { stagingDir, wikiRoot, predictions } = await fixtureRoot();
 
     const markdown = await buildReportContext({
@@ -154,10 +160,15 @@ describe('build-report-context', () => {
       '2026-03-02:pred-2',
       '2026-03-01:pred-1',
       '2026-03-01:extra-a',
+      '2026-03-01:extra-b',
+      '2026-03-01:extra-c',
+      '2026-03-01:extra-d',
+      '2026-03-01:extra-e',
     ]);
-    expect(markdown).not.toContain('extra-b'); // due, but past the cap
+    expect(markdown).not.toContain('extra-f'); // due, but past the cap
+    expect(markdown).not.toContain('too-old'); // past the judging window
     expect(lines[0]).toBe(
-      '- `2026-03-07:pred-7` (issued 2026-03-07; due 2026-05-01) — Prediction number 7 happens.',
+      '- `2026-03-07:pred-7` (issued 2026-03-07; due 2026-05-21) — Prediction number 7 happens.',
     );
     expect(markdown).not.toContain('pred-8'); // not yet due
     expect(markdown).not.toContain('pred-9'); // already resolved

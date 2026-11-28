@@ -17,8 +17,7 @@ import {
   promotePredictions,
   rewindDay,
   rollbackPredictions,
-  SEED_STALE_DAYS,
-  SEED_STALE_NOTE,
+  STALE_AFTER_DAYS,
   selectDue,
   stagePredictionDay,
   UNCLEAR_LIMIT,
@@ -98,7 +97,8 @@ describe('selectDue', () => {
       entry('2026-01-01', 'future', '2026-09-01'),
       entry('2026-01-01', 'done', '2026-02-01', { status: 'hit', resolved_on: '2026-02-02' }),
       entry('2026-01-01', 'today', '2026-03-01'),
-      entry('2026-01-02', 'early', '2026-02-10'),
+      entry('2026-01-02', 'early', '2026-02-16'),
+      entry('2026-01-01', 'past-window', '2026-02-14'), // expires unjudged instead
       entry('2026-01-01', 'not-a-date', 'Q3 2026'),
     ];
     expect(selectDue(entries, '2026-03-01').map((e) => e.id)).toEqual([
@@ -111,16 +111,16 @@ describe('selectDue', () => {
 
   it('caps at MAX_DUE_PER_DAY by default', () => {
     const entries = Array.from({ length: 12 }, (_, i) =>
-      entry('2026-01-01', `p${i}`, '2026-02-01'),
+      entry('2026-01-01', `p${i}`, '2026-02-20'),
     );
-    expect(MAX_DUE_PER_DAY).toBe(8);
-    expect(selectDue(entries, '2026-03-01')).toHaveLength(8);
+    expect(MAX_DUE_PER_DAY).toBe(12);
+    expect(selectDue([...entries, ...entries], '2026-03-01')).toHaveLength(12);
   });
 
   it('sends a prediction answered unclear to the back of the backlog', () => {
     const entries = [
-      entry('2026-01-01', 'asked', '2026-02-01', { unclear_on: ['2026-03-01'] }),
-      entry('2026-01-01', 'waiting', '2026-02-15'),
+      entry('2026-01-01', 'asked', '2026-02-20', { unclear_on: ['2026-03-01'] }),
+      entry('2026-01-01', 'waiting', '2026-02-25'),
     ];
     expect(selectDue(entries, '2026-03-02').map((e) => e.id)).toEqual([
       '2026-01-01:waiting',
@@ -131,8 +131,8 @@ describe('selectDue', () => {
 
 describe('applyDay', () => {
   const base = () => [
-    entry('2026-01-01', 'a', '2026-02-01'),
-    entry('2026-01-01', 'b', '2026-02-02'),
+    entry('2026-01-01', 'a', '2026-02-20'),
+    entry('2026-01-01', 'b', '2026-02-21'),
     entry('2026-01-01', 'far', '2026-12-31'),
   ];
   const signals = (updates, predictions = []) => ({ predictions, prediction_updates: updates });
@@ -148,10 +148,15 @@ describe('applyDay', () => {
       '2026-03-01',
     );
     const a = day.entries.find((e) => e.id === '2026-01-01:a');
-    expect(a).toMatchObject({ status: 'hit', resolved_on: '2026-03-01', note: 'it shipped' });
+    expect(a).toMatchObject({
+      status: 'hit',
+      resolved_on: '2026-03-01',
+      note: 'it shipped',
+      closed_reason: 'judged',
+    });
     expect(day.resolved.map((e) => e.id)).toEqual(['2026-01-01:a']);
     expect(day.entries.at(-1).id).toBe('2026-03-01:new');
-    expect(day.scoreboard).toEqual({ hit: 1, miss: 0, unclear: 0, pending: 3 });
+    expect(day.scoreboard).toEqual({ hit: 1, miss: 0, unclear: 0, expired: 0, pending: 3 });
     expect(day.dropped).toEqual([]);
     expect(before[0].status).toBe('pending'); // input not mutated
   });
@@ -194,8 +199,9 @@ describe('applyDay', () => {
       status: 'unclear',
       resolved_on: '2026-03-03',
       note: 'no data yet',
+      closed_reason: 'judged',
     });
-    expect(last.scoreboard.unclear).toBe(1);
+    expect(last.scoreboard).toMatchObject({ unclear: 1, expired: 0 });
   });
 
   it('counts unclear answers per day, not per merge', () => {
@@ -219,6 +225,80 @@ describe('applyDay', () => {
     const s2 = signals([{ id: '2026-01-01:b', status: 'miss', note: 'm' }], [pred('other', 'x')]);
     const redo = applyDay(once.entries, s2, '2026-03-01');
     expect(redo.entries).toEqual(applyDay(base(), s2, '2026-03-01').entries);
+  });
+
+  // The queue is bounded by design: what the daily cap cannot reach inside the
+  // judging window expires instead of blocking newer predictions.
+  it('expires a pending prediction more than STALE_AFTER_DAYS past its date, unlisted', () => {
+    expect(STALE_AFTER_DAYS).toBe(14);
+    const entries = [
+      entry('2026-01-01', 'day-15', '2026-02-14'),
+      entry('2026-01-01', 'day-14', '2026-02-15'),
+      entry('2026-01-01', 'asked', '2026-02-10', { unclear_on: ['2026-02-20', '2026-02-22'] }),
+      entry('2026-01-01', 'undated', 'Q3 2026'),
+    ];
+    const day = applyDay(
+      entries,
+      signals([
+        { id: '2026-01-01:day-15', status: 'hit', note: 'too late to judge' },
+        { id: '2026-01-01:day-14', status: 'miss', note: 'm' },
+      ]),
+      '2026-03-01',
+    );
+    const byId = Object.fromEntries(day.entries.map((e) => [e.id.slice(11), e]));
+    for (const id of ['day-15', 'asked']) {
+      expect(byId[id]).toMatchObject({
+        status: 'unclear',
+        resolved_on: '2026-03-01',
+        closed_reason: 'expired_unjudged',
+      });
+    }
+    expect(byId['day-14']).toMatchObject({ status: 'miss', closed_reason: 'judged' });
+    expect(byId.undated.status).toBe('pending');
+    // The verdict on an expired id is dropped; expiries are not "resolved today".
+    expect(day.dropped).toEqual(['2026-01-01:day-15']);
+    expect(day.resolved.map((e) => e.id)).toEqual(['2026-01-01:day-14']);
+    expect(day.expired).toBe(2);
+    expect(day.scoreboard).toEqual({ hit: 0, miss: 1, unclear: 0, expired: 2, pending: 1 });
+  });
+
+  it('expires idempotently on a same-day re-merge', () => {
+    const entries = [
+      entry('2026-01-01', 'old', '2026-02-01'),
+      entry('2026-01-01', 'a', '2026-02-20'),
+    ];
+    const once = applyDay(entries, signals([]), '2026-03-01');
+    const twice = applyDay(once.entries, signals([]), '2026-03-01');
+    expect(JSON.stringify(twice.entries)).toBe(JSON.stringify(once.entries));
+    expect(twice.expired).toBe(1);
+    // A later day leaves an earlier day's expiry alone.
+    const later = applyDay(once.entries, signals([]), '2026-03-02');
+    expect(later.entries[0]).toMatchObject({ resolved_on: '2026-03-01' });
+    expect(later.expired).toBe(0);
+  });
+
+  it('works a lump oldest-first and lets the unreachable rest expire', () => {
+    const lump = Array.from({ length: 30 }, (_, i) =>
+      entry('2026-01-01', `lump${String(i).padStart(2, '0')}`, '2026-02-28'),
+    );
+    const newer = entry('2026-01-01', 'newer', '2026-03-10');
+    let entries = [...lump, newer];
+    let judged = 0;
+    for (let d = 1; d <= 20; d++) {
+      const date = `2026-03-${String(d).padStart(2, '0')}`;
+      const offered = selectDue(rewindDay(entries, date), date, 1);
+      const updates = offered.map((e) => ({ id: e.id, status: 'hit', note: 'n' }));
+      // cap of 1 a day for the test: pass the offered one back as the verdict
+      const day = applyDay(entries, signals(updates.slice(0, 1)), date);
+      judged += day.resolved.length;
+      entries = day.entries;
+    }
+    const board = applyDay(entries, signals([]), '2026-03-20').scoreboard;
+    // 14 window days of the lump judged (03-01..03-14), the other 16 expired on
+    // 03-15, and the newer prediction was reached right after.
+    expect(board).toEqual({ hit: 15, miss: 0, unclear: 0, expired: 16, pending: 0 });
+    expect(judged).toBe(15);
+    expect(entries.find((e) => e.id === '2026-01-01:newer').status).toBe('hit');
   });
 
   it('keeps at most MAX_NEW_PREDICTIONS new predictions', () => {
@@ -267,8 +347,7 @@ describe('loadPredictions', () => {
   // A prediction can only be judged from material near its resolution date.
   // One that fell due long before the ledger existed is closed at the seed
   // instead of being queued for three unclear rounds.
-  it('closes predictions that fell due more than SEED_STALE_DAYS before the seed', () => {
-    expect(SEED_STALE_DAYS).toBe(14);
+  it('closes predictions that fell due more than STALE_AFTER_DAYS before the seed', () => {
     writeReport('2026-01-10', [
       pred('long-gone', '2026-02-01'),
       pred('day-15', '2026-02-14'), // 15 days before 2026-03-01
@@ -283,7 +362,7 @@ describe('loadPredictions', () => {
       expect(byId[id]).toMatchObject({
         status: 'unclear',
         resolved_on: '2026-03-01',
-        note: SEED_STALE_NOTE,
+        closed_reason: 'seed_stale',
       });
     }
     for (const id of ['day-14', 'recent', 'future', 'undated']) {
@@ -342,7 +421,8 @@ describe('stage → promote → rollback', () => {
     const day = stagePredictionDay(signals, '2026-03-01', opts);
     // Only the verdict of the day is "resolved in this report".
     expect(day.resolved.map((e) => e.id)).toEqual(['2026-01-10:a']);
-    expect(day.scoreboard).toEqual({ hit: 0, miss: 1, unclear: 1, pending: 1 });
+    expect(day.scoreboard).toEqual({ hit: 0, miss: 1, unclear: 0, expired: 1, pending: 1 });
+    expect(day.expired).toBe(0); // closed by the seed, not by this day
     expect(day.dropped).toEqual([]);
 
     // Published, then merged again the same day from the local ledger: the
@@ -353,17 +433,6 @@ describe('stage → promote → rollback', () => {
     expect(again.scoreboard).toEqual(day.scoreboard);
     expect(again.resolved.map((e) => e.id)).toEqual(['2026-01-10:a']);
     expect(fs.readFileSync(nextFile(), 'utf8')).toBe(fs.readFileSync(opts.ledgerPath, 'utf8'));
-  });
-
-  it('never bulk-closes once a ledger exists, however overdue an entry is', () => {
-    const old = entry('2025-06-01', 'ancient', '2025-07-01');
-    fs.writeFileSync(
-      opts.ledgerPath,
-      JSON.stringify({ updated: '2026-02-28', predictions: [old] }),
-    );
-    const day = stagePredictionDay({ predictions: [] }, '2026-03-01', opts);
-    expect(day.scoreboard).toEqual({ hit: 0, miss: 0, unclear: 0, pending: 1 });
-    expect(selectDue(readJson(nextFile()).predictions, '2026-03-02')).toHaveLength(1);
   });
 
   it('promotes the staged ledger, and a re-merge after publish stages the same bytes', () => {

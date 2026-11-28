@@ -117,7 +117,7 @@ try {
   } else {
     for (const id of predictionDay.dropped) console.error("[merge-report] WARN: dropped prediction_update for an id not due today: " + id);
     const b = predictionDay.scoreboard;
-    console.log("[merge-report] predictions (" + predictionDay.provenance + ") +" + predictionDay.added + " new, " + predictionDay.resolved.length + " resolved (total " + predictionDay.total + ": hit " + b.hit + " / miss " + b.miss + " / unclear " + b.unclear + " / pending " + b.pending + ")");
+    console.log("[merge-report] predictions (" + predictionDay.provenance + ") +" + predictionDay.added + " new, " + predictionDay.resolved.length + " resolved, " + predictionDay.expired + " expired unjudged (total " + predictionDay.total + ": hit " + b.hit + " / miss " + b.miss + " / unclear " + b.unclear + " / expired " + b.expired + " / pending " + b.pending + ")");
   }
 } catch (e) {
   console.error("[merge-report] WARN: prediction ledger update failed (report still written): " + e.message);

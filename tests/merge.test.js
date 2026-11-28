@@ -565,7 +565,7 @@ describe('composeReport — predictions', () => {
         unclear_on: [],
       },
     ];
-    const scoreboard = { hit: 1, miss: 0, unclear: 0, pending: 4 };
+    const scoreboard = { hit: 1, miss: 0, unclear: 0, expired: 2, pending: 4 };
     const report = await composeReport({
       editorial: editorialWith({
         prediction_updates: [

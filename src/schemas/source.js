@@ -15,6 +15,8 @@ export const SourceSchema = z.object({
   chain: z.array(ChainEntrySchema).min(1),
   enrich: z.array(z.string()).optional(),
   enabled: z.boolean().default(true),
+  // Opt-in to the Stage 1 headline pre-filter (src/lib/headline-filter.js).
+  headlineFilter: z.boolean().optional(),
 });
 
 export const RegistrySchema = z.array(SourceSchema);

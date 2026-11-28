@@ -30,25 +30,24 @@ import { gitShowBranchFile } from './seen-items.js';
 export const DEFAULT_LEDGER_PATH = 'data/predictions.json';
 export const DEFAULT_REPORTS_DIR = 'data/reports';
 export const DEFAULT_STAGING_DIR = 'data/staging';
-// Due predictions offered to the synthesizer per day; a backlog drains at this
-// rate instead of flooding one prompt. Why 8: reports issued ~6 predictions a
-// day until the cap of 3, and those keep falling due for about 2.5 more months.
-// Measured on the production host's reports on 2026-11-28, 610 pending
-// predictions fall due within 90 days = 6.8 a day, above the earlier 5 and
-// below 8 (720 slots). That holds only if most are settled on the first offer
-// (each `unclear` costs another slot), and the due dates are lumpy — 98 on
-// 2026-11-30, 380 on 2026-12-31 — so the queue will run weeks behind after a
-// month end. Revisit with real hit / unclear rates.
-export const MAX_DUE_PER_DAY = 8;
-// Cold start only: a seeded prediction that fell due more than this many days
-// before the seed date is closed as `unclear` on the spot. A prediction can
-// only be judged from material near its resolution date, so one that fell due
-// long before the ledger existed would just burn UNCLEAR_LIMIT rounds of the
-// daily cap. Never applied to an entry added after the ledger exists.
-export const SEED_STALE_DAYS = 14;
-// Also the marker rewindDay uses to tell a seed closure from a day's verdict.
-// Never rendered: seed closures are not in a report's `prediction_updates`.
-export const SEED_STALE_NOTE = 'Fell due before resolution tracking existed; not judged.';
+// A prediction can only be judged from material near its resolution date. One
+// still without a hit / miss verdict this many days after it is closed as
+// `unclear` unjudged: at merge (`expired_unjudged`), and at cold start for
+// everything that fell due before the ledger existed (`seed_stale`). This is
+// what bounds the queue — due dates are lumpy (the model favours month ends: 98
+// on 2026-11-30, 380 on 2026-12-31 in the production host's reports), so no
+// daily cap sized for a smooth inflow would hold.
+export const STALE_AFTER_DAYS = 14;
+// Due predictions offered to the synthesizer per day. With the 14-day judging
+// window that is 12 × 14 = 168 offers per lump: the 98 due on 2026-11-30 fit,
+// about 168 of the 380 due on 2026-12-31 get judged and the rest expire.
+export const MAX_DUE_PER_DAY = 12;
+// Fixed notes of the two unjudged closures. Never rendered: these entries are
+// not in a report's `prediction_updates`, only in its scoreboard.
+const UNJUDGED_NOTE = {
+  seed_stale: 'Fell due before resolution tracking existed; not judged.',
+  expired_unjudged: `Not judged within ${STALE_AFTER_DAYS} days of its resolution date.`,
+};
 // New predictions a report may issue per day; the rest are dropped at merge.
 export const MAX_NEW_PREDICTIONS = 3;
 // A due prediction answered `unclear` stays open and is offered again, but
@@ -68,6 +67,9 @@ export const PredictionEntry = z.object({
   resolved_on: isoDate.nullable(),
   note: z.string().nullable(),
   unclear_on: z.array(isoDate).default([]), // days it was answered `unclear`
+  // Why a closed entry is closed: `judged` — the synthesizer's verdict (an
+  // `unclear` here took UNCLEAR_LIMIT answers); the other two were never judged.
+  closed_reason: z.enum(['judged', 'seed_stale', 'expired_unjudged']).optional(),
 });
 
 export const PredictionLedgerSchema = z.object({
@@ -111,34 +113,59 @@ export function entriesFromSignals(signals, date) {
 export function rewindDay(entries, date) {
   return entries
     .filter((e) => e.issued !== date)
-    .map((e) => ({
-      ...e,
-      ...(e.resolved_on === date && e.note !== SEED_STALE_NOTE
-        ? { status: 'pending', resolved_on: null, note: null }
-        : {}),
-      unclear_on: e.unclear_on.filter((d) => d !== date),
-    }));
+    .map(({ closed_reason, ...e }) => {
+      const unclear_on = e.unclear_on.filter((d) => d !== date);
+      // A seed closure carries the seed day's date but is not that day's doing.
+      return e.resolved_on === date && closed_reason !== 'seed_stale'
+        ? { ...e, status: 'pending', resolved_on: null, note: null, unclear_on }
+        : { ...e, unclear_on, ...(closed_reason ? { closed_reason } : {}) };
+    });
 }
 
+// The last resolution date still inside the judging window on `date`.
+function windowStart(date) {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - STALE_AFTER_DAYS);
+  return d.toISOString().slice(0, 10);
+}
+const isPastWindow = (e, date) =>
+  DATE_RE.test(e.resolution_date) && e.resolution_date < windowStart(date);
+const closeUnjudged = (e, date, closed_reason) =>
+  Object.assign(e, {
+    status: 'unclear',
+    resolved_on: date,
+    note: UNJUDGED_NOTE[closed_reason],
+    closed_reason,
+  });
+
 /**
- * Pending predictions whose resolution date has arrived, longest-waiting
- * first, capped. One answered `unclear` waits from that answer's date, so it
- * goes to the back of the backlog instead of being re-asked the next morning.
+ * Pending predictions whose resolution date has arrived and is still inside
+ * the judging window, earliest resolution date first — the ones closest to
+ * expiring unjudged — capped. One answered `unclear` waits from that answer's
+ * date, so it goes to the back instead of being re-asked the next morning.
  * @param {object[]} entries already rewound to `date`
  */
 export function selectDue(entries, date, cap = MAX_DUE_PER_DAY) {
   const since = (e) => e.unclear_on.at(-1) ?? e.resolution_date;
   return entries
     .filter(
-      (e) => e.status === 'pending' && DATE_RE.test(e.resolution_date) && e.resolution_date <= date,
+      (e) =>
+        e.status === 'pending' &&
+        DATE_RE.test(e.resolution_date) &&
+        e.resolution_date <= date &&
+        !isPastWindow(e, date),
     )
     .sort((a, b) => (since(a) + a.id < since(b) + b.id ? -1 : 1))
     .slice(0, cap);
 }
 
+/** `unclear` counts judged verdicts only; `expired` is everything never judged. */
 export function scoreboardOf(entries) {
-  const board = { hit: 0, miss: 0, unclear: 0, pending: 0 };
-  for (const e of entries) board[e.status]++;
+  const board = { hit: 0, miss: 0, unclear: 0, expired: 0, pending: 0 };
+  for (const e of entries) {
+    const unjudged = e.closed_reason === 'seed_stale' || e.closed_reason === 'expired_unjudged';
+    board[unjudged ? 'expired' : e.status]++;
+  }
   return board;
 }
 
@@ -149,8 +176,9 @@ export function scoreboardOf(entries) {
  * @param {object[]} entries ledger entries (not mutated)
  * @param {object} signals the day's editorial `signals`
  * @param {string} date YYYY-MM-DD
- * @returns {{entries: object[], resolved: object[], scoreboard: object, dropped: string[]}}
- *   `resolved` — the entries this day closed, for the report page.
+ * @returns {{entries: object[], resolved: object[], scoreboard: object, dropped: string[],
+ *   expired: number}} `resolved` — the entries this day's verdicts closed, for
+ *   the report page; `expired` — how many it closed unjudged (score only).
  */
 export function applyDay(entries, signals, date) {
   const next = rewindDay(entries, date);
@@ -166,21 +194,31 @@ export function applyDay(entries, signals, date) {
     due.delete(e.id);
     if (u.status === 'unclear') e.unclear_on.push(date);
     if (u.status !== 'unclear' || e.unclear_on.length >= UNCLEAR_LIMIT) {
-      Object.assign(e, { status: u.status, resolved_on: date, note: String(u.note ?? '') });
+      Object.assign(e, {
+        status: u.status,
+        resolved_on: date,
+        note: String(u.note ?? ''),
+        closed_reason: 'judged',
+      });
       resolved.push(e);
     }
   }
+  const expiring = next.filter((e) => e.status === 'pending' && isPastWindow(e, date));
+  for (const e of expiring) closeUnjudged(e, date, 'expired_unjudged');
   next.push(...entriesFromSignals(signals, date).slice(0, MAX_NEW_PREDICTIONS));
-  return { entries: next, resolved, scoreboard: scoreboardOf(next), dropped };
+  return {
+    entries: next,
+    resolved,
+    scoreboard: scoreboardOf(next),
+    dropped,
+    expired: expiring.length,
+  };
 }
 
 // Cold-start seed: every prediction the local reports dated before `date`
-// issued — pending, except those long overdue (SEED_STALE_DAYS), which are
-// closed. An unreadable report is skipped (best-effort).
+// issued — pending, except those already past the judging window, which are
+// closed as `seed_stale`. An unreadable report is skipped (best-effort).
 function seedFromReports(reportsDir, date) {
-  const staleBefore = new Date(`${date}T00:00:00Z`);
-  staleBefore.setUTCDate(staleBefore.getUTCDate() - SEED_STALE_DAYS);
-  const cutoff = staleBefore.toISOString().slice(0, 10);
   const predictions = [];
   let updated = null;
   let files = [];
@@ -193,10 +231,7 @@ function seedFromReports(reportsDir, date) {
     try {
       const report = JSON.parse(readFileSync(join(reportsDir, file), 'utf8'));
       for (const e of entriesFromSignals(report.signals, day)) {
-        const stale = DATE_RE.test(e.resolution_date) && e.resolution_date < cutoff;
-        predictions.push(
-          stale ? { ...e, status: 'unclear', resolved_on: date, note: SEED_STALE_NOTE } : e,
-        );
+        predictions.push(isPastWindow(e, date) ? closeUnjudged(e, date, 'seed_stale') : e);
       }
       updated = day;
     } catch (err) {
