@@ -217,7 +217,7 @@ describe('merge-report.sh', () => {
     expect(r.status).toBe(0);
     expect(r.stderr).toMatch(/dropped prediction_update for an id not due today: pred-invented/);
     expect(r.stdout).toMatch(
-      /predictions \(local\) \+1 new, 1 resolved \(total 3: hit 0 \/ miss 1 \/ unclear 0 \/ pending 2\)/,
+      /predictions \(local\) \+1 new, 1 resolved, 0 expired unjudged \(total 3: hit 0 \/ miss 1 \/ unclear 0 \/ expired 0 \/ pending 2\)/,
     );
 
     const { signals } = readReport();
@@ -229,7 +229,13 @@ describe('merge-report.sh', () => {
       note: '到期日前沒有發布。',
       resolved_on: DATE,
     });
-    expect(signals.prediction_scoreboard).toEqual({ hit: 0, miss: 1, unclear: 0, pending: 2 });
+    expect(signals.prediction_scoreboard).toEqual({
+      hit: 0,
+      miss: 1,
+      unclear: 0,
+      expired: 0,
+      pending: 2,
+    });
 
     expect(fs.readFileSync(sb.predictions, 'utf8')).toBe(published);
     const staged = fs.readFileSync(sb.predictionsNext, 'utf8');

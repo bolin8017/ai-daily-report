@@ -101,7 +101,8 @@ const SignalsSection = z.object({
     .object({
       hit: z.number().int().nonnegative(),
       miss: z.number().int().nonnegative(),
-      unclear: z.number().int().nonnegative(),
+      unclear: z.number().int().nonnegative(), // judged unclear only
+      expired: z.number().int().nonnegative().optional(), // closed without a verdict
       pending: z.number().int().nonnegative(),
     })
     .optional(),
