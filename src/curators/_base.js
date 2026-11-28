@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { ACTIVE_THEME } from '../lib/config.js';
 import { FILTERED_INPUTS, filterSeenItems, loadSeenItems } from '../lib/seen-items.js';
 import { loadSection } from '../lib/theme.js';
+import { wordingPath } from '../lib/wording.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -57,8 +58,9 @@ export function stableId(opts) {
 }
 
 /**
- * Read and concatenate the shared voice rules + a per-section curator
- * prompt from the active theme bundle.
+ * Read and concatenate the shared voice rules, the theme's wording block
+ * (themes/<theme>/wording.md — the same file the synthesizer prompt carries)
+ * and a per-section curator prompt from the active theme bundle.
  *
  * @param {string} section 'discoveries' | 'pulse' | 'market' | 'tech'
  * @returns {Promise<string>}
@@ -68,8 +70,9 @@ export async function mergePrompts(section) {
   const sectionPath = sec.paths.curator_prompt;
   const sharedPath = join(dirname(sectionPath), '..', '_shared.md');
   const shared = await readFile(sharedPath, 'utf8');
+  const wording = await readFile(wordingPath(ACTIVE_THEME), 'utf8');
   const sectionPrompt = await readFile(sectionPath, 'utf8');
-  return `${shared}\n\n---\n\n${sectionPrompt}`;
+  return `${shared}\n\n---\n\n${wording.trim()}\n\n---\n\n${sectionPrompt}`;
 }
 
 /**
