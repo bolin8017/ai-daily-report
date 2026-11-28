@@ -165,11 +165,25 @@ export async function loadCurated({ stagingDir, sections = DEFAULT_SECTIONS }) {
   return { docs, items };
 }
 
+/**
+ * The Hermes Wiki namespace directory comes from AI_DAILY_REPORT_WIKI_ROOT (or
+ * --wiki-root). There is deliberately no machine-specific default: a missing
+ * value fails loudly instead of reading or writing some other host's path.
+ */
+function requireWikiRoot() {
+  const root = process.env.AI_DAILY_REPORT_WIKI_ROOT;
+  if (!root) {
+    throw new Error(
+      'wiki root not set: pass --wiki-root PATH or set AI_DAILY_REPORT_WIKI_ROOT to the Hermes Wiki namespace directory',
+    );
+  }
+  return root;
+}
+
 export async function buildReportContext({
   date,
   stagingDir = 'data/staging',
-  wikiRoot = process.env.AI_DAILY_REPORT_WIKI_ROOT ??
-    '/home/bolin8017/Documents/Hermes/Wiki/ai-daily-report',
+  wikiRoot = requireWikiRoot(),
   maxChars = DEFAULT_MAX_CHARS,
 } = {}) {
   date = await resolveDate(date, stagingDir);
@@ -221,8 +235,7 @@ export async function buildReportContext({
 export async function writeReportContext({
   date,
   stagingDir = 'data/staging',
-  wikiRoot = process.env.AI_DAILY_REPORT_WIKI_ROOT ??
-    '/home/bolin8017/Documents/Hermes/Wiki/ai-daily-report',
+  wikiRoot = requireWikiRoot(),
 } = {}) {
   date = await resolveDate(date, stagingDir);
   const markdown = await buildReportContext({ date, stagingDir, wikiRoot });
