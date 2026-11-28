@@ -583,7 +583,15 @@ export default [
     category: 'leaderboard',
     itemType: 'leaderboard-entry',
     threshold: 0,
-    chain: [{ provider: 'leaderboard-html', config: { parser: 'swebench-live' } }],
+    // snapshot: re-based 2026-11-28 — the stored ranking was the 2-row verified
+    // set, the parser now ranks the live lite set (see cfg.snapshot in
+    // leaderboard-html.js).
+    chain: [
+      {
+        provider: 'leaderboard-html',
+        config: { parser: 'swebench-live', snapshot: 'swebench-live-v2' },
+      },
+    ],
   },
   {
     id: 'leaderboard-tau2',
