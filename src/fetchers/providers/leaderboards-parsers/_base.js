@@ -9,13 +9,19 @@ export async function saveSnapshot(bench, snapshot) {
 }
 
 export function diffSnapshots(prev, curr) {
+  // A board can list one model_id twice (e.g. two tau2 submissions); keep the
+  // first (best-ranked) row so a duplicate never counts twice or flips a rank.
+  const seenCurr = new Set();
+  curr = curr.filter((e) => !seenCurr.has(e.model_id) && seenCurr.add(e.model_id));
   const top5 = curr.slice(0, 5).map((e) => e.model_id);
 
   if (!prev || !Array.isArray(prev) || prev.length === 0) {
     return { new_top_5: top5, rank_changes: [], top_5_today: top5 };
   }
 
-  const prevById = new Map(prev.map((e) => [e.model_id, e.rank]));
+  // First-wins: an old stored snapshot may still hold a duplicate id.
+  const prevById = new Map();
+  for (const e of prev) if (!prevById.has(e.model_id)) prevById.set(e.model_id, e.rank);
 
   const new_top_5 = top5.filter((m) => {
     const prevRank = prevById.get(m);

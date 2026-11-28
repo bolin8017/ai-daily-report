@@ -46,3 +46,40 @@ describe('diffSnapshots', () => {
     expect(d.rank_changes).toEqual([]);
   });
 });
+
+describe('diffSnapshots with duplicate model_id', () => {
+  const dup = [
+    { model_id: 'a', rank: 1, score: 90 },
+    { model_id: 'b', rank: 2, score: 88 },
+    { model_id: 'dup', rank: 3, score: 85 },
+    { model_id: 'd', rank: 4, score: 80 },
+    { model_id: 'e', rank: 5, score: 78 },
+    { model_id: 'f', rank: 6, score: 70 },
+    { model_id: 'g', rank: 7, score: 69 },
+    { model_id: 'h', rank: 8, score: 68 },
+    { model_id: 'i', rank: 9, score: 67 },
+    { model_id: 'j', rank: 10, score: 66 },
+    { model_id: 'dup', rank: 11, score: 60 },
+  ];
+
+  it('reports nothing when identical data contains a duplicate id', () => {
+    const d = diffSnapshots(dup, dup);
+    expect(d.rank_changes).toEqual([]);
+    expect(d.new_top_5).toEqual([]);
+  });
+
+  it('does not double-count a duplicate id in the current ranking', () => {
+    const curr = [
+      { model_id: 'a', rank: 1, score: 90 },
+      { model_id: 'a', rank: 2, score: 89 },
+      { model_id: 'b', rank: 3, score: 88 },
+    ];
+    const prevRows = [
+      { model_id: 'a', rank: 1, score: 90 },
+      { model_id: 'b', rank: 2, score: 88 },
+    ];
+    const d = diffSnapshots(prevRows, curr);
+    expect(d.top_5_today).toEqual(['a', 'b']);
+    expect(d.rank_changes).toEqual(['b: #2 → #3 ↓']);
+  });
+});
