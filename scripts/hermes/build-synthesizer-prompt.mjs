@@ -138,13 +138,14 @@ Produce exactly ONE artifact: the editorial layer. Your reply is saved verbatim 
     "sleeper": { /* SignalItem */ },         // optional
     "contrarian": { /* SignalItem */ },      // optional
     "predictions": [ /* PredictionItem */ ],
-    "prediction_updates": [ /* PredictionItem */ ]  // optional
+    "prediction_updates": [ /* PredictionUpdate */ ]  // one per due prediction
   }
 }
 </shape>
-Keys marked optional (\`sleeper\`, \`contrarian\`, \`prediction_updates\`) appear only when the
-day's evidence genuinely supports them — never an empty placeholder to fill a slot. \`status\`
-is one of the four allowed enum values. See the per-section specs above.
+Keys marked optional (\`sleeper\`, \`contrarian\`) appear only when the day's evidence genuinely
+supports them — never an empty placeholder to fill a slot. \`prediction_updates\` carries one
+entry per prediction listed under "Predictions due for resolution" in the report context, and
+is omitted when that list is empty. See the per-section specs above.
 
 <exclude>
 Do NOT put \`discoveries\`, \`pulse\`, \`market\`, or \`tech\` in this file — a later mechanical step

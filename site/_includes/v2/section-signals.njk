@@ -27,7 +27,7 @@
     {% if report.signals.focus and (report.signals.focus | length) %}<button type="button" class="section-chip" role="radio" aria-checked="false" data-filter="focus">今日焦點</button>{% endif %}
     {% if report.signals.sleeper %}<button type="button" class="section-chip" role="radio" aria-checked="false" data-filter="sleeper">潛力股</button>{% endif %}
     {% if report.signals.contrarian %}<button type="button" class="section-chip" role="radio" aria-checked="false" data-filter="contrarian">唱反調</button>{% endif %}
-    {% if report.signals.predictions and (report.signals.predictions | length) %}<button type="button" class="section-chip" role="radio" aria-checked="false" data-filter="predictions">預測追蹤</button>{% endif %}
+    {% if (report.signals.predictions and (report.signals.predictions | length)) or (report.signals.prediction_updates and (report.signals.prediction_updates | length)) %}<button type="button" class="section-chip" role="radio" aria-checked="false" data-filter="predictions">預測追蹤</button>{% endif %}
   </div>
 
   {% if report.signals.focus and (report.signals.focus | length) %}
@@ -77,14 +77,47 @@
   </div>
   {% endif %}
 
-  {% if report.signals.predictions and (report.signals.predictions | length) %}
+  {#- Past predictions this report resolved and the running score both come from
+     the prediction ledger as Stage 4 stored it in this report, so an archive
+     page never changes after the fact. 無法判定 counts only predictions the
+     synthesizer judged unclear; 逾期未判 counts those closed without ever
+     being judged (past the judging window, or due before the ledger existed). Reports from before the ledger carry
+     neither key and render exactly as they did. #}
+  {%- set board = report.signals.prediction_scoreboard %}
+  {%- set resolvedPreds = report.signals.prediction_updates %}
+
+  {% if (report.signals.predictions and (report.signals.predictions | length)) or (resolvedPreds and (resolvedPreds | length)) %}
   <div class="sub-section" data-subsection="predictions">
     <h3 class="sub-section-title"><span class="sub-title-text">預測追蹤</span><span class="sub-count">{{ report.signals.predictions | length }} 項</span></h3>
+    {%- if board %}
+    <p class="prediction-scoreboard">
+      <span class="pred-status-text pred-status-text--resolved-yes">命中 {{ board.hit }}</span>
+      <span class="pred-status-text pred-status-text--resolved-no">落空 {{ board.miss }}</span>
+      <span class="pred-status-text pred-status-text--unverifiable">無法判定 {{ board.unclear }}</span>
+      {% if board.expired is defined %}<span class="pred-status-text">逾期未判 {{ board.expired }}</span>{% endif %}
+      <span class="pred-status-text pred-status-text--pending">待驗證 {{ board.pending }}</span>
+    </p>
+    {%- endif %}
+    {%- if resolvedPreds and (resolvedPreds | length) %}
+    <ol class="prediction-list">
+      {%- set verdictClass = { 'hit': 'resolved-yes', 'miss': 'resolved-no', 'unclear': 'unverifiable' } %}
+      {%- set verdictLabel = { 'hit': '命中', 'miss': '落空', 'unclear': '無法判定' } %}
+      {%- for r in resolvedPreds %}
+      <li class="prediction-card status-{{ verdictClass[r.status] }}">
+        <span class="pred-status-text pred-status-text--{{ verdictClass[r.status] }}">{{ verdictLabel[r.status] }}</span>
+        <strong>{{ r.text }}</strong>
+        <span class="resolution-date">{% if r.issued %}{{ r.issued }} 提出，{% endif %}截止 {{ r.resolution_date }}</span>
+        {% if r.note %}<p>{{ r.note }}</p>{% endif %}
+      </li>
+      {%- endfor %}
+    </ol>
+    {%- endif %}
+    {%- if report.signals.predictions | length %}
     <ol class="prediction-list">
       {%- for p in report.signals.predictions %}
       {%- set status = p.status | default('pending') %}
       {%- set statusLabel = {
-        'pending': '待解',
+        'pending': '待驗證' if board else '待解',
         'resolved-yes': '已驗證',
         'resolved-no': '未實現',
         'unverifiable': '無法驗證'
@@ -97,6 +130,7 @@
       </li>
       {%- endfor %}
     </ol>
+    {%- endif %}
   </div>
   {% endif %}
 </section>
