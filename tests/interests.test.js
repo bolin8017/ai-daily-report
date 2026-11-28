@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { arxivKeywords, githubTopicsForDate, loadInterests } from '../src/lib/interests.js';
-import { InterestsSchema } from '../src/schemas/interests.js';
+import YAML from 'yaml';
+import { arxivKeywordGroups, githubTopicsForDate, loadInterests } from '../src/lib/interests.js';
+import { ARXIV_DOMAINS, InterestsSchema } from '../src/schemas/interests.js';
 
 describe('InterestsSchema', () => {
   const ok = {
@@ -43,6 +45,15 @@ describe('InterestsSchema', () => {
     delete bad.rotation;
     expect(() => InterestsSchema.parse(bad)).toThrow();
     expect(() => InterestsSchema.parse({ ...ok, rotation: {} })).toThrow();
+  });
+
+  it('defaults domain to agents and rejects an unknown one', () => {
+    expect(InterestsSchema.parse(ok).interests.kv.domain).toBe('agents');
+    const withDomain = structuredClone(ok);
+    withDomain.interests.kv.domain = 'storage';
+    expect(InterestsSchema.parse(withDomain).interests.kv.domain).toBe('storage');
+    withDomain.interests.kv.domain = 'hardware';
+    expect(() => InterestsSchema.parse(withDomain)).toThrow();
   });
 
   it('defaults github/arxiv to empty arrays', () => {
@@ -108,17 +119,76 @@ describe('interests projections', () => {
     expect(seen.size).toBeGreaterThanOrEqual(2); // proves it rotates, not flaky
   });
 
-  it('arxivKeywords: union across non-off topics, deduped', () => {
-    const k = arxivKeywords(reg);
-    expect(k).toEqual(
-      expect.arrayContaining(['LLM agent', 'retrieval', 'kv cache', 'mixture of experts']),
-    );
-    expect(k).not.toContain('tts');
-    expect(new Set(k).size).toBe(k.length);
+  it('arxivKeywordGroups: groups non-off keywords by domain, in ARXIV_DOMAINS order', () => {
+    const grouped = {
+      rotation: { rotating_per_day: 1 },
+      interests: {
+        kv: {
+          level: 'rotating',
+          label: 'K',
+          arxiv: ['kv cache', 'paged attention'],
+          domain: 'storage',
+        },
+        agent: { level: 'core', label: 'A', arxiv: ['LLM agent', 'tool use'], domain: 'agents' },
+        rag: { level: 'core', label: 'R', arxiv: ['retrieval', 'tool use'] }, // no domain → agents
+        dit: { level: 'core', label: 'D', arxiv: ['diffusion'], domain: 'generation' },
+        attn: { level: 'rotating', label: 'T', arxiv: ['paged attention'], domain: 'efficiency' },
+        vc: { level: 'off', label: 'V', arxiv: ['tts'], domain: 'generation' },
+        feeds: { level: 'rotating', label: 'F', note: 'source-backed', domain: 'storage' },
+      },
+    };
+    expect(arxivKeywordGroups(InterestsSchema.parse(grouped))).toEqual([
+      { domain: 'generation', keywords: ['diffusion'] },
+      { domain: 'efficiency', keywords: ['paged attention'] },
+      { domain: 'agents', keywords: ['LLM agent', 'tool use', 'retrieval'] },
+      { domain: 'storage', keywords: ['kv cache', 'paged attention'] },
+    ]);
+  });
+
+  it('arxivKeywordGroups: a domain with no keywords is left out', () => {
+    const groups = arxivKeywordGroups(InterestsSchema.parse(reg));
+    expect(groups.map((g) => g.domain)).toEqual(['agents']);
+    expect(groups[0].keywords).not.toContain('tts');
   });
 
   it('loadInterests reads + validates the ai-builder registry', async () => {
     const reg2 = await loadInterests('ai-builder');
     expect(reg2.interests.agent.level).toBe('core');
+  });
+});
+
+describe('arXiv domains in the shipped registry', () => {
+  const raw = YAML.parse(readFileSync('themes/ai-builder/interests.yaml', 'utf8')).interests;
+
+  it('every non-off interest with arxiv keywords declares its domain', () => {
+    const missing = Object.entries(raw)
+      .filter(([, e]) => e.level !== 'off' && (e.arxiv ?? []).length > 0 && !e.domain)
+      .map(([id]) => id);
+    expect(missing).toEqual([]);
+  });
+
+  it('all four domains carry keywords, and none is lost in the grouping', async () => {
+    const groups = arxivKeywordGroups(await loadInterests('ai-builder'));
+    expect(groups.map((g) => g.domain)).toEqual(ARXIV_DOMAINS);
+    const union = new Set(
+      Object.values(raw)
+        .filter((e) => e.level !== 'off')
+        .flatMap((e) => e.arxiv ?? []),
+    );
+    expect(new Set(groups.flatMap((g) => g.keywords))).toEqual(union);
+  });
+
+  it('routes the reader-critical keywords to their domain', async () => {
+    const by = Object.fromEntries(
+      arxivKeywordGroups(await loadInterests('ai-builder')).map((g) => [g.domain, g.keywords]),
+    );
+    expect(by.generation).toEqual(
+      expect.arrayContaining(['diffusion transformer', 'video diffusion']),
+    );
+    expect(by.efficiency).toEqual(expect.arrayContaining(['quantization', 'LoRA', 'on-device']));
+    expect(by.agents).toEqual(
+      expect.arrayContaining(['LLM agent', 'RAG', 'model context protocol']),
+    );
+    expect(by.storage).toEqual(expect.arrayContaining(['CXL', 'HBM', 'kv cache offload']));
   });
 });

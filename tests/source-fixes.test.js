@@ -155,7 +155,7 @@ Subjects:Machine Learning (cs.LG); Computation and Language (cs.CL); Information
         return parsed;
       });
       const res = await arxivRssProvider(
-        { keywords: ['kv cache'], maxResults: 5 },
+        { groups: [{ domain: 'agents', keywords: ['kv cache'] }] },
         { _fetchFeed: fakeFetch, _sleep: () => Promise.resolve() },
       );
       expect(res.ok).toBe(true);
@@ -167,7 +167,7 @@ Subjects:Machine Learning (cs.LG); Computation and Language (cs.CL); Information
         throw new Error('Status code 429');
       });
       const res = await arxivRssProvider(
-        { keywords: ['kv cache'] },
+        { groups: [{ domain: 'agents', keywords: ['kv cache'] }] },
         { _fetchFeed: fakeFetch, _sleep: () => Promise.resolve() },
       );
       expect(res.ok).toBe(false);
@@ -180,7 +180,7 @@ Subjects:Machine Learning (cs.LG); Computation and Language (cs.CL); Information
         throw new Error('ENOTFOUND export.arxiv.org');
       });
       const res = await arxivRssProvider(
-        { keywords: ['kv cache'] },
+        { groups: [{ domain: 'agents', keywords: ['kv cache'] }] },
         { _fetchFeed: fakeFetch, _sleep: () => Promise.resolve() },
       );
       expect(res.ok).toBe(false);
