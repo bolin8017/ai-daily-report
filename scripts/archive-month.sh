@@ -5,8 +5,14 @@
 # src/lib/commit.js --remove (which uses git plumbing, never touching main's
 # working tree).
 #
-# Idempotent: if archive-YYYY-MM Release already exists, skip that month.
-# Re-running on the same day is safe.
+# Idempotent and self-healing: if the archive-YYYY-MM Release already has both
+# assets, nothing is re-uploaded. Any of that month's reports still on the data
+# branch (e.g. an earlier run uploaded, then failed at the removal step) are
+# removed on the rerun, but only after the existing tarball is downloaded,
+# checked against its .sha256 and shown to contain EVERY one of those files.
+# A short tarball (some files missing) removes nothing, counts as a partial
+# failure (exit 2) and leaves release and branch untouched; repairing such a
+# release is an operator action. Re-running on the same day is safe.
 #
 # Usage:
 #   bash scripts/archive-month.sh                  # archive based on today's date
@@ -129,6 +135,51 @@ get_release() {
   esac
 }
 
+# Prints the id of the asset named $1 in REL_ASSETS (empty if absent).
+asset_id() {
+  printf '%s\n' "$REL_ASSETS" | awk -F'\t' -v n="$1" '$1 == n { print $2; exit }'
+}
+
+# Downloads release asset id $1 to path $2 through the API (follows the
+# redirect to the storage host; the auth header only goes to the API).
+download_asset() {
+  curl -fsSL \
+    -H "@$AUTH_FILE" \
+    -H "Accept: application/octet-stream" \
+    -o "$2" \
+    "$API_BASE/releases/assets/$1"
+}
+
+# Verifies the already-published tarball of month $1 contains every file in
+# $2 (newline-separated names). Returns 0 only when it is intact (sha256
+# matches) and complete; otherwise logs why and returns 1.
+verify_release_covers() {
+  local ym="$1" files="$2"
+  local tar_name="reports-${ym}.tar.gz" sha_name="reports-${ym}.sha256"
+  local dl="$WORK_DIR/existing-${ym}"
+  local missing total
+  mkdir -p "$dl"
+  if ! download_asset "$(asset_id "$tar_name")" "$dl/$tar_name" \
+    || ! download_asset "$(asset_id "$sha_name")" "$dl/$sha_name"; then
+    echo "[archive-month] cannot download existing $tar_name / $sha_name — leaving $ym untouched" >&2
+    return 1
+  fi
+  if ! (cd "$dl" && sha256sum -c "$sha_name" >/dev/null 2>&1); then
+    echo "[archive-month] existing $tar_name fails its sha256 — leaving $ym untouched" >&2
+    return 1
+  fi
+  if ! tar -tzf "$dl/$tar_name" > "$dl/members.txt" 2>/dev/null; then
+    echo "[archive-month] existing $tar_name is unreadable — leaving $ym untouched" >&2
+    return 1
+  fi
+  total=$(echo "$files" | wc -l)
+  missing=$(comm -23 <(echo "$files" | sort) <(sort "$dl/members.txt") | wc -l)
+  if [ "$missing" -gt 0 ]; then
+    echo "[archive-month] ERROR: release archive-${ym} is short: $missing of $total report(s) still on the data branch are not in its tarball — removing nothing for $ym (repair the release first)" >&2
+    return 1
+  fi
+}
+
 # True if the current REL_ASSETS list contains an asset named $1.
 have_asset() {
   printf '%s\n' "$REL_ASSETS" | cut -f1 | grep -qxF "$1"
@@ -217,7 +268,17 @@ for ym in $MONTHS; do
   fi
   if [ "$REL_RC" -eq 0 ]; then
     if have_asset "reports-${ym}.tar.gz" && have_asset "reports-${ym}.sha256"; then
-      echo "[archive-month] $TAG already archived (both assets present) — skipping"
+      MONTH_FILES=$(echo "$ARCHIVABLE" | grep "^${ym}-")
+      if [ -z "$MONTH_FILES" ]; then continue; fi
+      echo "[archive-month] $TAG already archived (both assets present) — verifying it covers the $(echo "$MONTH_FILES" | wc -l) file(s) still on the data branch"
+      if ! verify_release_covers "$ym" "$MONTH_FILES"; then
+        PARTIAL_FAILURES=$((PARTIAL_FAILURES + 1))
+        continue
+      fi
+      if [ "$DRY_RUN" = "1" ]; then
+        echo "[archive-month] DRY-RUN: would remove $(echo "$MONTH_FILES" | wc -l) already-archived $ym report(s) from the data branch"
+      fi
+      SUCCESSFUL_MONTHS+=("$ym")
       continue
     fi
     echo "[archive-month] $TAG exists but is missing assets — completing it"
