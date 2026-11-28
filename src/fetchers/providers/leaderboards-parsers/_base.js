@@ -4,6 +4,20 @@ export async function loadPrevSnapshot(bench) {
   return getPrev(bench);
 }
 
+// A parser that can read the upstream's own freshness date cheaply (a dated
+// filename, a publish-date column, the newest row) reports it by attaching it
+// to the ranking it returns. Non-enumerable, so the ranking still compares,
+// spreads and serialises as the plain array every consumer expects; the
+// provider wrapper lifts it into meta.upstream_date. Anything that does not
+// start with YYYY-MM-DD is ignored — the board is then simply not assessed.
+export function withUpstreamDate(ranking, date) {
+  const day = typeof date === 'string' ? date.slice(0, 10) : '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+    Object.defineProperty(ranking, 'upstream_date', { value: day, enumerable: false });
+  }
+  return ranking;
+}
+
 export function diffSnapshots(prev, curr) {
   // A board can list one model_id twice (e.g. two tau2 submissions); keep the
   // first (best-ranked) row so a duplicate never counts twice or flips a rank.

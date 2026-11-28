@@ -1,4 +1,4 @@
-import { fetchJson, fetchText } from './_base.js';
+import { fetchJson, fetchText, withUpstreamDate } from './_base.js';
 
 const CONTENTS = 'https://api.github.com/repos/SWE-bench-Live/swe-bench-live.github.io/contents/';
 const RAW = 'https://raw.githubusercontent.com/SWE-bench-Live/swe-bench-live.github.io/main';
@@ -25,11 +25,14 @@ export function parseSwebenchLive(jsonl, preferred = 'verified', fallback = 'lit
       : fallbackRows;
   // Older rows list the resolved instance ids instead of a count.
   const resolvedCount = (r) => (Array.isArray(r.resolved) ? r.resolved.length : r.resolved);
-  return chosen
-    .map((r) => ({ model_id: r.name, score: (resolvedCount(r) / r.total) * 100 }))
-    .filter((e) => e.model_id && Number.isFinite(e.score))
-    .sort((a, b) => b.score - a.score)
-    .map((e, i) => ({ ...e, rank: i + 1 }));
+  return withUpstreamDate(
+    chosen
+      .map((r) => ({ model_id: r.name, score: (resolvedCount(r) / r.total) * 100 }))
+      .filter((e) => e.model_id && Number.isFinite(e.score))
+      .sort((a, b) => b.score - a.score)
+      .map((e, i) => ({ ...e, rank: i + 1 })),
+    newest(chosen),
+  );
 }
 
 export async function fetchSwebenchLive() {

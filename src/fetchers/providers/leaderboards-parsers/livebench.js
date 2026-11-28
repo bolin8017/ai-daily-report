@@ -1,4 +1,4 @@
-import { fetchJson, fetchText, parseCsv } from './_base.js';
+import { fetchJson, fetchText, parseCsv, withUpstreamDate } from './_base.js';
 
 const CONTENTS = 'https://api.github.com/repos/LiveBench/livebench.github.io/contents/public';
 const RAW = 'https://raw.githubusercontent.com/LiveBench/livebench.github.io/main/public';
@@ -19,6 +19,14 @@ export function parseLivebench(csvText) {
     .map((e, i) => ({ ...e, rank: i + 1 }));
 }
 
+// table_2026_06_25.csv → 2026-06-25: the release the table belongs to.
+export function livebenchTableDate(filename) {
+  return filename
+    .match(/^table_(\d{4})_(\d{2})_(\d{2})\.csv$/)
+    ?.slice(1)
+    .join('-');
+}
+
 export async function fetchLivebench() {
   const files = await fetchJson(CONTENTS);
   const newest = (Array.isArray(files) ? files : [])
@@ -27,5 +35,8 @@ export async function fetchLivebench() {
     .sort()
     .pop();
   if (!newest) throw new Error('livebench: no table_*.csv found in public/');
-  return parseLivebench(await fetchText(`${RAW}/${newest}`));
+  return withUpstreamDate(
+    parseLivebench(await fetchText(`${RAW}/${newest}`)),
+    livebenchTableDate(newest),
+  );
 }
