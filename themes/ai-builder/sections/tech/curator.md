@@ -31,6 +31,7 @@ Every `cap N` below is a ceiling, not a quota: feed / model / paper items shown 
 
 Source: feeds items, matched by each item's `source` id: `anthropic-news`, `google-ai-blog`, `openai`, `microsoft-research-ai`, `aws-ml-blog`, `nvidia-developer-blog`, `meta-research`, the accelerator-vendor feeds (`trt-model-optimizer-releases`, `openvino-releases`, `rocm-blog`, `rocm-releases`), plus the image/video-generation feeds (`nvlabs-sana-commits`, `fastvideo-commits`, `nvidia-cosmos-commits`, `comfy-blog`, `comfyui-releases`, `diffusers-releases`, `sdcpp-commits`, `comfyui-discussions`, `sdcpp-discussions`, `sander-dieleman`, `fal-blog`, `stable-diffusion-art`).
 
+- **Discussions feeds** (`comfyui-discussions`, `sdcpp-discussions`): take only a post that reports something a builder can use: a measurement (VRAM, speed, a quality comparison), a working recipe or workflow, or a release or node announcement with specifics. Skip help requests, bug reports without a resolution, and showcase-only posts.
 - **Substance test (include):** post contains model card details, API feature specs with quantitative claims, OSS releases, paper links, OR benchmark numbers.
 - **Marketing-fluff test (exclude):** post is "X enables Y for customers" / "partner X chose us" / pure case study without technical substance.
 - **Audience upgrade:** post touches KV-cache, inference quantization, on-device deployment, hardware AI partnership → `both`.
@@ -39,7 +40,7 @@ For each item: `id`, `title`, `url`, `audience`, `takeaway`.
 
 ### models (cap 6) — 新模型
 
-Source: arxiv.json, whose items carry `source` ∈ {`arxiv-cs-ai` (keyword-query arXiv), `hf-daily-papers` (HF Daily Papers)} + hf_trending.json + model-release posts from the vendor feeds above.
+Source: arxiv.json, whose items carry `source` ∈ {`arxiv-cs-ai` (keyword-query arXiv), `hf-daily-papers` (HF Daily Papers)} + hf_trending.json + model-release posts from the vendor feeds above. An `hf_trending.json` item whose `lists` includes `text-to-image`, `text-to-video` or `image-to-video` is a candidate on the same bar as any other model.
 
 Each `arxiv-cs-ai` item carries a `domain` — the interest area whose keywords matched it: `generation` (image / video generation, diffusion), `efficiency` (quantization, distillation, on-device, fine-tuning), `agents` (agents and LLM systems) or `storage` (SSD, CXL, HBM, KV-cache offload) — and `domains` when it matched more than one. Use it to see what a paper is about at a glance; a keyword match is not by itself a reason to include the paper. `hf-daily-papers` items have no `domain`.
 

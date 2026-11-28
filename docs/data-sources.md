@@ -122,10 +122,21 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 | ComfyUI Releases | `https://github.com/Comfy-Org/ComfyUI/releases.atom` | 10 |
 | ComfyUI Blog | `https://blog.comfy.org/feed` | 10 |
 | stable-diffusion.cpp Commits | `https://github.com/leejet/stable-diffusion.cpp/commits/master.atom` | 20 |
+| ComfyUI Discussions | `https://github.com/Comfy-Org/ComfyUI/discussions.atom?discussions_q=sort%3Adate_created` | 25 |
+| stable-diffusion.cpp Discussions | `https://github.com/leejet/stable-diffusion.cpp/discussions.atom?discussions_q=sort%3Adate_created` | 25 |
+| Sander Dieleman | `https://sander.ai/feed.xml` | 10 |
+| fal Blog | `https://blog.fal.ai/rss/` | 7 |
+| Stable Diffusion Art | `https://stable-diffusion-art.com/feed/` | 10 |
 
 > 2026-07-24 新增：操作者主要工作轉為 diffusion transformer (DiT) 圖像專案，`interests.yaml` 的 `diffusion` interest 同日升為 core。ComfyUI 已遷移至 Comfy-Org 組織，使用新 URL。
 >
 > 2026-09-09 新增 ComfyUI Blog 與 stable-diffusion.cpp：`comfyui-releases` 只帶版本號，敘事層在部落格；sdcpp 是操作者點名的本地 diffusion 執行環境，用 commit feed 而非 release——它以滾動 nightly tag 發 release，標題形如 `master-843-462d675` 且內文為空，實測一天 6 筆零資訊。
+
+> 2026-11-28 新增 5 個 feed，補上 r/StableDiffusion 退場後缺的實作者社群（Reddit 所有端點從這台主機都回 404）。實測皆回 HTTP 200：兩個 GitHub Discussions feed 各 25 筆（Atom 上限），最新一筆分別是 2026-11-27 與 2026-11-28，每天約 0.5 筆新貼文；網址必須帶 `discussions_q=sort%3Adate_created`，否則依最後活動排序而不是開串時間。兩個 feed 同時有求助串和實測串，目前找不到能用來過濾的標題規則，所以不在來源端過濾，改由 tech curator 的 prompt 篩選，只取有可用資訊的貼文（實測數字、可重現的做法、有細節的發布）。
+>
+> Sander Dieleman（10 筆，最新 2026-08-24）、fal Blog（7 筆，最新 2026-10-20）、Stable Diffusion Art（10 筆，最新 2026-11-19）是部落格。前兩者一兩個月才發一篇，時效範圍（只收發布日落在最近幾天內的項目）設為 30 天，否則 4 天的預設值下永遠進不了 curator。Stable Diffusion Art 的 `robots.txt` 從這台主機只拿到 Cloudflare 驗證頁（HTTP 403），讀不到內容，所以沒有查到明確禁止抓取的聲明；feed 本身用預設與 Miniflux 的 user agent 都回 200，因此保留。
+>
+> `hf_trending` 另外抓取 `text-to-image`、`text-to-video`、`image-to-video` 三個 trending 清單：與全站前 20 名的重疊分別是 1、0、1 個模型，三個清單彼此重疊 0 個，各自帶來 29 到 30 個新模型。staging 保留全站 15 個，加上最多 10 個只出現在這三個清單的模型（三個清單輪流取）。
 
 #### 1.3.7b 影片生成（→ `tech.vendor` / `tech.models`）
 
