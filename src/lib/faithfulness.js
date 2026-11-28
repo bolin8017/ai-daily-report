@@ -384,7 +384,7 @@ function locateField(editorial, path) {
  * attach editorial.faithfulness audit. Never throws.
  * @param {object} editorial  mutated in place
  * @param {{temporalFlags?:object[], attributionVerdicts?:object[]}} repairs
- * @param {{reportDate?:string, model?:string, ranJudge?:boolean}} meta
+ * @param {{reportDate?:string, model?:string, ranJudge?:boolean, judgeFailedRc?:number|null}} meta
  * @returns {{editorial:object, audit:object}}
  */
 export function applyRepairs(
@@ -400,6 +400,11 @@ export function applyRepairs(
     flagged: [],
     repaired: 0,
   };
+  // The judge process died: say so, so "judge failed" is not read as "no claims".
+  if (Number.isInteger(meta.judgeFailedRc)) {
+    audit.judge_failed = true;
+    audit.judge_rc = meta.judgeFailedRc;
+  }
 
   for (const flag of temporalFlags) {
     const field = locateField(editorial, flag.path);

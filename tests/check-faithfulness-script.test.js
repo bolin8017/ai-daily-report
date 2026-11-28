@@ -21,6 +21,12 @@ echo "claude $*" >> "$MOCK_DIR/calls.log"
 printf '%s' '{"result":"[]"}'
 `;
 
+// Mock claude whose judge call dies: pins the ops-6 finding.
+const FAILING_CLAUDE = `#!/usr/bin/env bash
+cat > /dev/null
+exit 7
+`;
+
 let sb;
 
 function makeSandbox() {
@@ -138,5 +144,32 @@ describe('check-faithfulness.sh judge gate', () => {
     expect(fs.readFileSync(path.join(sb.mockDir, 'judge-stdin.txt'), 'utf8')).toContain(
       'Sebastian Raschka',
     );
+  });
+
+  // ops-6: a dead judge must leave a trace in the audit, distinct from "no claims".
+  it('records a failed judge in editorial.faithfulness', () => {
+    writeStaging({ editorial: CLAIM_EDITORIAL, curated: CURATED });
+    fs.writeFileSync(path.join(sb.root, 'bin', 'claude'), FAILING_CLAUDE, { mode: 0o755 });
+
+    const r = runScript();
+
+    expect(r.status).toBe(0);
+    const f = JSON.parse(
+      fs.readFileSync(path.join(sb.staging, 'editorial.json'), 'utf8'),
+    ).faithfulness;
+    expect(f.ran_judge).toBe(false);
+    expect(f.judge_failed).toBe(true);
+    expect(f.judge_rc).toBe(7);
+  });
+
+  it('does not mark judge_failed when there was nothing to judge', () => {
+    writeStaging({ editorial: NO_CLAIM_EDITORIAL, curated: CURATED });
+
+    runScript();
+
+    const f = JSON.parse(
+      fs.readFileSync(path.join(sb.staging, 'editorial.json'), 'utf8'),
+    ).faithfulness;
+    expect(f.judge_failed).toBeUndefined();
   });
 });

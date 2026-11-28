@@ -77,6 +77,7 @@ node --input-type=module -e '
 
 # 2. Judge (only if there are attribution claims).
 RAN_JUDGE=false
+JUDGE_RC=""
 if [ -f "$PROMPT_FILE" ]; then
   RAN_JUDGE=true
   (
@@ -98,6 +99,7 @@ if [ -f "$PROMPT_FILE" ]; then
   if [ "$RC" -ne 0 ]; then
     echo "[check-faithfulness.sh] judge claude -p failed rc=$RC — applying temporal-only repairs (never-abort)" >&2
     RAN_JUDGE=false
+    JUDGE_RC="$RC"
     : > "$VERDICTS_FILE.raw"
   fi
 fi
@@ -105,7 +107,7 @@ fi
 # 3. Apply repairs + write editorial.json back + emit audit summary.
 FAITH_EDITORIAL_FILE="$EDITORIAL_FILE" FAITH_CLAIMS_FILE="$CLAIMS_FILE" \
 FAITH_VERDICTS_RAW="$VERDICTS_FILE.raw" FAITH_TODAY="$TODAY" \
-FAITH_MODEL="$MODEL" FAITH_RAN_JUDGE="$RAN_JUDGE" \
+FAITH_MODEL="$MODEL" FAITH_RAN_JUDGE="$RAN_JUDGE" FAITH_JUDGE_RC="$JUDGE_RC" \
 node --input-type=module -e '
   import { readFile, writeFile } from "node:fs/promises";
   import { parseJudgeVerdicts, applyRepairs } from "./src/lib/faithfulness.js";
@@ -122,7 +124,8 @@ node --input-type=module -e '
     } catch {}
     attributionVerdicts = parseJudgeVerdicts(verdictText, claims);
   }
-  const { audit } = applyRepairs(editorial, { temporalFlags, attributionVerdicts }, { reportDate: FAITH_TODAY, model: FAITH_MODEL, ranJudge: RAN_JUDGE });
+  const judgeFailedRc = process.env.FAITH_JUDGE_RC ? Number(process.env.FAITH_JUDGE_RC) : null;
+  const { audit } = applyRepairs(editorial, { temporalFlags, attributionVerdicts }, { reportDate: FAITH_TODAY, model: FAITH_MODEL, ranJudge: RAN_JUDGE, judgeFailedRc });
   await writeFile(FAITH_EDITORIAL_FILE, JSON.stringify(editorial, null, 2));
   console.error("[check-faithfulness.sh] flagged=" + audit.flagged.length + " repaired=" + audit.repaired + " ran_judge=" + audit.ran_judge);
 ' || { echo '[check-faithfulness.sh] apply failed — leaving editorial unchanged (never-abort)' >&2; exit 0; }
