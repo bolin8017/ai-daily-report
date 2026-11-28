@@ -153,7 +153,7 @@ Required:
 Optional:
 - `RSSHUB_URL` — forces a single RSSHub URL and **disables the fallback list**; local debugging only.
 - `REPORT_TIMEZONE` — default `Asia/Taipei`.
-- `CLAUDE_MODEL` — Stage 3 model, default `claude-sonnet-5`. `CURATE_MODEL` — Stage 2 curators, default `claude-haiku-4-5`. `FAITHFULNESS_MODEL` — Stage 3.5 judge, same default as `CLAUDE_MODEL`. The production host overrides the first two in `.env` (`claude-opus-5` / `claude-sonnet-5`), so run-state cost figures reflect that, not these defaults.
+- `CLAUDE_MODEL` — Stage 3 model, default `sonnet`. `CURATE_MODEL` — Stage 2 curators, default `haiku`. `FAITHFULNESS_MODEL` — Stage 3.5 judge, same default as `CLAUDE_MODEL`. These are Claude Code aliases that follow the current model of the family; each stage sidecar and `report.meta.model` record the id the alias resolved to. The production host overrides the first two in `.env` (`opus` / `sonnet`), so run-state cost figures reflect that, not these defaults.
 - `AI_DAILY_REPORT_WIKI_ROOT` — Hermes Wiki directory for Stage 2.5 (same as `--wiki-root`; required, no default).
 - **Pipeline LLM calls ignore the operator's interactive preferences**: `scripts/llm-settings.sh` exports `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` and each stage passes its own `--effort` (curators and judge `medium`, synthesizer `high`), so an `advisorModel` / `effortLevel` in `~/.claude/settings.json` does not change the run's cost or output.
 - `SKIP_PUSH=1` — skip `git push` (also `--skip-push` on `src/collect.js`).
