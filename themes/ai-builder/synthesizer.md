@@ -128,7 +128,7 @@ Falsifiable binary prediction against consensus. Use exactly these `SignalItem` 
 
 ## `signals.predictions` (at most 3 entries)
 
-Binary predictions. Each **must** have `resolution_date` (ISO YYYY-MM-DD) — schema-enforced. Pipeline aborts if missing.
+Binary predictions. Each **must** have `resolution_date` (ISO YYYY-MM-DD) — schema-enforced. Pipeline aborts if missing. The `resolution_date` must be the date on which the outcome is actually expected to be knowable — the scheduled release, filing, earnings call or leaderboard snapshot the prediction turns on — never a default month-end or quarter-end; a prediction that is not judged within two weeks of its date is closed unjudged.
 
 Three is a ceiling, not a target. Every prediction here is checked against the outcome on its `resolution_date` and scored in public as 命中 or 落空, so write only the ones you would stake the score on: a thin day gets one or two, and anything past the third is dropped by the merge step.
 

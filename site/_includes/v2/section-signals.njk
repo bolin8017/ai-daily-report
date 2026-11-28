@@ -79,7 +79,9 @@
 
   {#- Past predictions this report resolved and the running score both come from
      the prediction ledger as Stage 4 stored it in this report, so an archive
-     page never changes after the fact. Reports from before the ledger carry
+     page never changes after the fact. 無法判定 counts only predictions the
+     synthesizer judged unclear; 逾期未判 counts those closed without ever
+     being judged (past the judging window, or due before the ledger existed). Reports from before the ledger carry
      neither key and render exactly as they did. #}
   {%- set board = report.signals.prediction_scoreboard %}
   {%- set resolvedPreds = report.signals.prediction_updates %}
@@ -92,6 +94,7 @@
       <span class="pred-status-text pred-status-text--resolved-yes">命中 {{ board.hit }}</span>
       <span class="pred-status-text pred-status-text--resolved-no">落空 {{ board.miss }}</span>
       <span class="pred-status-text pred-status-text--unverifiable">無法判定 {{ board.unclear }}</span>
+      {% if board.expired is defined %}<span class="pred-status-text">逾期未判 {{ board.expired }}</span>{% endif %}
       <span class="pred-status-text pred-status-text--pending">待驗證 {{ board.pending }}</span>
     </p>
     {%- endif %}
