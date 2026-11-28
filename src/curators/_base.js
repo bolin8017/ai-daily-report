@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ACTIVE_THEME } from '../lib/config.js';
+import { FILTERED_INPUTS, filterSeenItems, loadSeenItems } from '../lib/seen-items.js';
 import { loadSection } from '../lib/theme.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -106,6 +107,46 @@ export async function renderInput(stagingDir, name, transform, label = `data/sta
 }
 
 /**
+ * Cross-day dedup (review finding rpt-1): wrap the transforms of the inputs in
+ * FILTERED_INPUTS so items whose url a published report showed on an earlier
+ * day (last 30 days) never reach the curator. Sections with no such input
+ * (discoveries has its own repo ledger) are untouched and the ledger is not
+ * even loaded. The report date is Stage 1's, from staging metadata — not the
+ * wall clock — so a re-run after midnight still treats its own day as "today".
+ */
+async function seenItemsFilter(section, names, stagingDir, seenLedger) {
+  const passthrough = { wrap: (_name, transform) => transform, report: () => {} };
+  if (!names.some((n) => FILTERED_INPUTS.has(n))) return passthrough;
+  let reportDate;
+  try {
+    reportDate = JSON.parse(await readFile(join(stagingDir, 'metadata.json'), 'utf8')).date;
+  } catch {}
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(reportDate ?? '')) {
+    console.error(`[seen-items] ${section}: no report date in staging metadata — filter skipped`);
+    return passthrough;
+  }
+  const ledger = seenLedger ?? loadSeenItems(reportDate).ledger;
+  const dropped = {};
+  return {
+    wrap(name, transform) {
+      if (!FILTERED_INPUTS.has(name)) return transform;
+      return (data) => {
+        const r = filterSeenItems(data, ledger, reportDate);
+        dropped[name] = r.dropped;
+        return transform ? transform(r.data) : r.data;
+      };
+    },
+    report() {
+      const total = Object.values(dropped).reduce((a, b) => a + b, 0);
+      const detail = Object.entries(dropped).map(([n, c]) => `${n} ${c}`);
+      console.error(
+        `[seen-items] ${section}: dropped ${total} item(s) already shown in the last 30 days (${detail.join(', ')})`,
+      );
+    },
+  };
+}
+
+/**
  * Build the complete single-turn curator prompt: the shared + section rules,
  * every staging input the section manifest declares inlined verbatim, and the
  * execute instruction. The call runs with no tools and the reply text is the
@@ -116,13 +157,19 @@ export async function renderInput(stagingDir, name, transform, label = `data/sta
  * @param {object} [opts]
  * @param {string} [opts.stagingDir] where the inputs are read from
  * @param {Record<string, (data: unknown) => unknown>} [opts.transforms] per-file transform
+ * @param {Record<string, string>} [opts.seenLedger] url -> last-shown date; default: the
+ *   data/seen-items.json ledger (tests inject one so they never read it or invoke git)
  * @returns {Promise<string>}
  */
 export async function buildCuratorPrompt(section, opts = {}) {
   const { stagingDir = 'data/staging', transforms = {} } = opts;
   const sec = await loadSection(ACTIVE_THEME, section);
   const names = [...(sec.inputs.required ?? []), ...(sec.inputs.optional ?? [])];
-  const files = await Promise.all(names.map((n) => renderInput(stagingDir, n, transforms[n])));
+  const seenFilter = await seenItemsFilter(section, names, stagingDir, opts.seenLedger);
+  const files = await Promise.all(
+    names.map((n) => renderInput(stagingDir, n, seenFilter.wrap(n, transforms[n]))),
+  );
+  seenFilter.report();
   const rules = await mergePrompts(section);
   return `${rules}
 
