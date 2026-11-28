@@ -30,9 +30,25 @@ import { gitShowBranchFile } from './seen-items.js';
 export const DEFAULT_LEDGER_PATH = 'data/predictions.json';
 export const DEFAULT_REPORTS_DIR = 'data/reports';
 export const DEFAULT_STAGING_DIR = 'data/staging';
-// Due predictions offered to the synthesizer per day. A backlog drains at this
-// rate instead of flooding one prompt.
-export const MAX_DUE_PER_DAY = 5;
+// Due predictions offered to the synthesizer per day; a backlog drains at this
+// rate instead of flooding one prompt. Why 8: reports issued ~6 predictions a
+// day until the cap of 3, and those keep falling due for about 2.5 more months.
+// Measured on the production host's reports on 2026-11-28, 610 pending
+// predictions fall due within 90 days = 6.8 a day, above the earlier 5 and
+// below 8 (720 slots). That holds only if most are settled on the first offer
+// (each `unclear` costs another slot), and the due dates are lumpy — 98 on
+// 2026-11-30, 380 on 2026-12-31 — so the queue will run weeks behind after a
+// month end. Revisit with real hit / unclear rates.
+export const MAX_DUE_PER_DAY = 8;
+// Cold start only: a seeded prediction that fell due more than this many days
+// before the seed date is closed as `unclear` on the spot. A prediction can
+// only be judged from material near its resolution date, so one that fell due
+// long before the ledger existed would just burn UNCLEAR_LIMIT rounds of the
+// daily cap. Never applied to an entry added after the ledger exists.
+export const SEED_STALE_DAYS = 14;
+// Also the marker rewindDay uses to tell a seed closure from a day's verdict.
+// Never rendered: seed closures are not in a report's `prediction_updates`.
+export const SEED_STALE_NOTE = 'Fell due before resolution tracking existed; not judged.';
 // New predictions a report may issue per day; the rest are dropped at merge.
 export const MAX_NEW_PREDICTIONS = 3;
 // A due prediction answered `unclear` stays open and is offered again, but
@@ -97,7 +113,9 @@ export function rewindDay(entries, date) {
     .filter((e) => e.issued !== date)
     .map((e) => ({
       ...e,
-      ...(e.resolved_on === date ? { status: 'pending', resolved_on: null, note: null } : {}),
+      ...(e.resolved_on === date && e.note !== SEED_STALE_NOTE
+        ? { status: 'pending', resolved_on: null, note: null }
+        : {}),
       unclear_on: e.unclear_on.filter((d) => d !== date),
     }));
 }
@@ -157,8 +175,12 @@ export function applyDay(entries, signals, date) {
 }
 
 // Cold-start seed: every prediction the local reports dated before `date`
-// issued, all pending. An unreadable report is skipped (best-effort).
+// issued — pending, except those long overdue (SEED_STALE_DAYS), which are
+// closed. An unreadable report is skipped (best-effort).
 function seedFromReports(reportsDir, date) {
+  const staleBefore = new Date(`${date}T00:00:00Z`);
+  staleBefore.setUTCDate(staleBefore.getUTCDate() - SEED_STALE_DAYS);
+  const cutoff = staleBefore.toISOString().slice(0, 10);
   const predictions = [];
   let updated = null;
   let files = [];
@@ -170,7 +192,12 @@ function seedFromReports(reportsDir, date) {
     if (!file.endsWith('.json') || !DATE_RE.test(day) || day >= date) continue;
     try {
       const report = JSON.parse(readFileSync(join(reportsDir, file), 'utf8'));
-      predictions.push(...entriesFromSignals(report.signals, day));
+      for (const e of entriesFromSignals(report.signals, day)) {
+        const stale = DATE_RE.test(e.resolution_date) && e.resolution_date < cutoff;
+        predictions.push(
+          stale ? { ...e, status: 'unclear', resolved_on: date, note: SEED_STALE_NOTE } : e,
+        );
+      }
       updated = day;
     } catch (err) {
       console.error(`[predictions] seed: skipping unreadable ${file} (${err.message})`);

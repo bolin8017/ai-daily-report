@@ -17,6 +17,8 @@ import {
   promotePredictions,
   rewindDay,
   rollbackPredictions,
+  SEED_STALE_DAYS,
+  SEED_STALE_NOTE,
   selectDue,
   stagePredictionDay,
   UNCLEAR_LIMIT,
@@ -108,9 +110,11 @@ describe('selectDue', () => {
   });
 
   it('caps at MAX_DUE_PER_DAY by default', () => {
-    const entries = Array.from({ length: 9 }, (_, i) => entry('2026-01-01', `p${i}`, '2026-02-01'));
-    expect(MAX_DUE_PER_DAY).toBe(5);
-    expect(selectDue(entries, '2026-03-01')).toHaveLength(5);
+    const entries = Array.from({ length: 12 }, (_, i) =>
+      entry('2026-01-01', `p${i}`, '2026-02-01'),
+    );
+    expect(MAX_DUE_PER_DAY).toBe(8);
+    expect(selectDue(entries, '2026-03-01')).toHaveLength(8);
   });
 
   it('sends a prediction answered unclear to the back of the backlog', () => {
@@ -260,6 +264,37 @@ describe('loadPredictions', () => {
     expect(() => PredictionLedgerSchema.parse(ledger)).not.toThrow();
   });
 
+  // A prediction can only be judged from material near its resolution date.
+  // One that fell due long before the ledger existed is closed at the seed
+  // instead of being queued for three unclear rounds.
+  it('closes predictions that fell due more than SEED_STALE_DAYS before the seed', () => {
+    expect(SEED_STALE_DAYS).toBe(14);
+    writeReport('2026-01-10', [
+      pred('long-gone', '2026-02-01'),
+      pred('day-15', '2026-02-14'), // 15 days before 2026-03-01
+      pred('day-14', '2026-02-15'), // exactly 14 days: still judged
+      pred('recent', '2026-02-27'),
+      pred('future', '2026-06-01'),
+      pred('undated', 'Q3 2026'),
+    ]);
+    const { ledger } = loadPredictions('2026-03-01', opts);
+    const byId = Object.fromEntries(ledger.predictions.map((e) => [e.id.slice(11), e]));
+    for (const id of ['long-gone', 'day-15']) {
+      expect(byId[id]).toMatchObject({
+        status: 'unclear',
+        resolved_on: '2026-03-01',
+        note: SEED_STALE_NOTE,
+      });
+    }
+    for (const id of ['day-14', 'recent', 'future', 'undated']) {
+      expect(byId[id]).toMatchObject({ status: 'pending', resolved_on: null, note: null });
+    }
+    expect(selectDue(ledger.predictions, '2026-03-01').map((e) => e.id)).toEqual([
+      '2026-01-10:day-14',
+      '2026-01-10:recent',
+    ]);
+  });
+
   it('prefers the local file, then the data branch', () => {
     const ledger = { updated: '2026-01-10', predictions: [entry('2026-01-10', 'a', '2026-02-01')] };
     const branchRead = () => ({ status: 'ok', raw: JSON.stringify(ledger) });
@@ -289,7 +324,7 @@ describe('stage → promote → rollback', () => {
   };
 
   it('stages the next ledger without touching the published one', () => {
-    writeReport('2026-01-10', [pred('a', '2026-02-01')]);
+    writeReport('2026-01-10', [pred('a', '2026-02-27')]);
     const day = stagePredictionDay(signals, '2026-03-01', opts);
     expect(day).toMatchObject({ added: 1, total: 2, provenance: 'seeded', dropped: [] });
     expect(day.resolved).toHaveLength(1);
@@ -302,8 +337,37 @@ describe('stage → promote → rollback', () => {
     ]);
   });
 
+  it('counts seed-closed predictions in the score only, and keeps them closed on re-merge', () => {
+    writeReport('2026-01-10', [pred('a', '2026-02-27'), pred('stale', '2026-01-20')]);
+    const day = stagePredictionDay(signals, '2026-03-01', opts);
+    // Only the verdict of the day is "resolved in this report".
+    expect(day.resolved.map((e) => e.id)).toEqual(['2026-01-10:a']);
+    expect(day.scoreboard).toEqual({ hit: 0, miss: 1, unclear: 1, pending: 1 });
+    expect(day.dropped).toEqual([]);
+
+    // Published, then merged again the same day from the local ledger: the
+    // seed closure shares the day's resolved_on but is not the day's doing.
+    promotePredictions('2026-03-01', opts);
+    const again = stagePredictionDay(signals, '2026-03-01', opts);
+    expect(again.provenance).toBe('local');
+    expect(again.scoreboard).toEqual(day.scoreboard);
+    expect(again.resolved.map((e) => e.id)).toEqual(['2026-01-10:a']);
+    expect(fs.readFileSync(nextFile(), 'utf8')).toBe(fs.readFileSync(opts.ledgerPath, 'utf8'));
+  });
+
+  it('never bulk-closes once a ledger exists, however overdue an entry is', () => {
+    const old = entry('2025-06-01', 'ancient', '2025-07-01');
+    fs.writeFileSync(
+      opts.ledgerPath,
+      JSON.stringify({ updated: '2026-02-28', predictions: [old] }),
+    );
+    const day = stagePredictionDay({ predictions: [] }, '2026-03-01', opts);
+    expect(day.scoreboard).toEqual({ hit: 0, miss: 0, unclear: 0, pending: 1 });
+    expect(selectDue(readJson(nextFile()).predictions, '2026-03-02')).toHaveLength(1);
+  });
+
   it('promotes the staged ledger, and a re-merge after publish stages the same bytes', () => {
-    writeReport('2026-01-10', [pred('a', '2026-02-01')]);
+    writeReport('2026-01-10', [pred('a', '2026-02-27')]);
     stagePredictionDay(signals, '2026-03-01', opts);
     expect(promotePredictions('2026-03-01', opts)).toEqual({ promoted: true });
     const published = fs.readFileSync(opts.ledgerPath, 'utf8');
@@ -316,14 +380,14 @@ describe('stage → promote → rollback', () => {
   });
 
   it('refuses to promote a ledger staged for another day', () => {
-    writeReport('2026-01-10', [pred('a', '2026-02-01')]);
+    writeReport('2026-01-10', [pred('a', '2026-02-27')]);
     stagePredictionDay(signals, '2026-03-01', opts); // a rehearsal, never published
     expect(promotePredictions('2026-03-02', opts).promoted).toBe(false);
     expect(fs.existsSync(opts.ledgerPath)).toBe(false);
   });
 
   it('rolls a promotion back to the previous content (or to no file)', () => {
-    writeReport('2026-01-10', [pred('a', '2026-02-01')]);
+    writeReport('2026-01-10', [pred('a', '2026-02-27')]);
     stagePredictionDay(signals, '2026-03-01', opts);
     promotePredictions('2026-03-01', opts);
     expect(rollbackPredictions(opts)).toEqual({ restored: true });
