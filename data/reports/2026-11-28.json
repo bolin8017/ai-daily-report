@@ -1,0 +1,1442 @@
+{
+  "schema_version": 2.1,
+  "date": "2026-11-28",
+  "meta": {
+    "run_id": "154b3359-88e9-4ce2-94cc-01636fa81588",
+    "pipeline_version": "aaff1f5",
+    "model": "claude-opus-5",
+    "generated_at": "2026-11-28T14:00:03.728Z",
+    "source_health": {
+      "feeds": {
+        "ok": true,
+        "count": 4827
+      },
+      "trending": {
+        "ok": true,
+        "count": 16
+      },
+      "search": {
+        "ok": true,
+        "count": 377
+      },
+      "developers": {
+        "ok": true,
+        "count": 14
+      },
+      "leaderboards": {
+        "ok": true,
+        "count": 3
+      },
+      "mops": {
+        "ok": true,
+        "count": 4
+      },
+      "hf_trending": {
+        "ok": true,
+        "count": 20
+      },
+      "arxiv": {
+        "ok": true,
+        "count": 30
+      }
+    },
+    "feeds_sections": {
+      "pulse": 239,
+      "market": 221,
+      "tech": 66,
+      "shipped": 51
+    },
+    "degraded_sources": [
+      "leaderboard-epoch-hle",
+      "leaderboard-lmarena",
+      "leaderboard-artificial-analysis",
+      "miniflux-feeds (1/49 unhealthy: reddit-stablediffusion erroring)"
+    ],
+    "stages": {
+      "curate.discoveries": {
+        "cost_usd": 0.7650508,
+        "duration_ms": 465330,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 45761,
+        "cache_read_tokens": 3524,
+        "cache_creation_tokens": 76683,
+        "is_error": false,
+        "session_id": "09a0ed12-c042-48ae-bfdb-626448917217"
+      },
+      "faithfulness": {
+        "cost_usd": 0.0562566,
+        "duration_ms": 6996,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 383,
+        "cache_read_tokens": 8633,
+        "cache_creation_tokens": 12674,
+        "is_error": false,
+        "session_id": "79cb22d7-ac1a-4538-802f-b57b1fea7d07"
+      },
+      "curate.market": {
+        "cost_usd": 0.6371127999999999,
+        "duration_ms": 312568,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 27572,
+        "cache_read_tokens": 3524,
+        "cache_creation_tokens": 90171,
+        "is_error": false,
+        "session_id": "e19011cd-baff-40bc-b011-463ea78563a0"
+      },
+      "curate.pulse": {
+        "cost_usd": 0.5259248000000001,
+        "duration_ms": 277791,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 25622,
+        "cache_read_tokens": 3524,
+        "cache_creation_tokens": 67249,
+        "is_error": false,
+        "session_id": "3fb83141-af84-416a-8b7b-7ccb13ced8a1"
+      },
+      "synthesize": {
+        "cost_usd": 1.2133399999999999,
+        "duration_ms": 308886,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 19122,
+        "cache_read_tokens": 0,
+        "cache_creation_tokens": 73528,
+        "is_error": false,
+        "session_id": "c7b765d3-9c8c-4a57-9f21-db2937747d5e"
+      },
+      "curate.tech": {
+        "cost_usd": 0.5457107999999999,
+        "duration_ms": 350623,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 36035,
+        "cache_read_tokens": 3524,
+        "cache_creation_tokens": 46163,
+        "is_error": false,
+        "session_id": "807b5d58-fc46-43c2-9969-36814dfdd9dd"
+      }
+    },
+    "total_cost_usd": 3.7433958,
+    "total_tokens": 154507,
+    "confidence": {
+      "band": "reliable",
+      "citation_coverage": 1,
+      "cited_signals": "6/6",
+      "unique_domains": 30,
+      "source_tier": 0.03260869565217391
+    },
+    "lint": {
+      "findings": [],
+      "counts": {}
+    }
+  },
+  "lead": {
+    "html": "<h3>2026-11-28 近期重點</h3>\n<p>今天最密的一區是影片與圖像生成的記憶體問題，四個來源在同一週裡把解法分成了兩邊。KV cache 這邊也有三份東西指向同一件事：成本重心已經從算力移到「同一份 cache 被複製與搬運幾次」。</p>\n<h4>影片生成的記憶體牆，路線分成兩邊</h4>\n<p>FastVideo 的 FastKandinsky 6.0 改用 NVFP4（NVIDIA Blackwell 世代的 4-bit 浮點格式）做推論；stable-diffusion.cpp 的兩個 commit 走另一種保守路線，一個把 rms_affine modulation 融進單一 kernel，另一個讓 W4A8 量化重用既有的 INT8 GEMM，不另開運算路徑。AMD 選的是反方向：xDiT 把單張影片生成拆到多卡，用模型切片湊出合計記憶體；NVIDIA 的 Cosmos 3 本機示範處理的是 GPU 記憶體放不下整個模型的情況。同一個瓶頸，一邊把每個數字變小，一邊把模型切開放到別的地方。</p>\n<h4>被優化的不是 attention，是 KV cache 的副本數</h4>\n<p>LMCache v0.5.9rc1 改成每次 retrieve 只從 host 搬一次重複 chunk。DFly2 這篇讓 speculative decoding 的 drafter 共用 target 模型的稀疏注意力，省掉 drafter 自己那份長序列 context cache。SCR-VL 讓影片 LLM 的 prompt 改到一半也能重用 KV-cache，重建快 1.7 到 1.8 倍、答案 96% 一致。三份東西都在刪同一份 KV 的重複副本。Phison 自家的 Pascari X201P 讀寫是 15GB/s 與 12GB/s，前代寫入 8GB/s，分層放 KV 的頻寬假設可以照這個數字重算一次。</p>\n<h4>agent 的產出量追過了審查頻寬</h4>\n<p>Linus Torvalds 四天前對一個塞進四萬行 AI 產生程式碼的 EXT4 pull request 公開開罵。網路子系統的做法是加人：在 AI 產生的補丁與 bug 報告灌進來的同時多收一位維護者。產生 patch 的成本掉到接近零，審查的成本沒動，壓力就全累在維護者那一端。GitHub 上冒出來的工具正在補另一側：SlopSquatShield（55 stars）擋 agent 幻覺出來的套件名以免被人搶註，obituary（117 stars）把 agent 刪掉的檔案自動收進垃圾桶，7 天內可救回。</p>\n<h4>記憶體的兩頭分岔</h4>\n<p>日月光投控今天代矽品公告兩筆：197 億元買下友達光電華亞廠的土地與廠房，以及向愛德萬測試取得 8 批測試機台共 48.07 億元，後端封裝測試的產能在加碼。TrendForce 的評估方向相反：需求能見度低、供應鏈轉趨保守，2028 年 DRAM 合約價有走跌風險。現貨那端又是另一個方向，AI 帶動的儲存需求把黑五的硬碟價格推到反常高點。本機推論的成本假設如果還沿用上一季那份，三個方向都抓錯。</p>"
+  },
+  "signals": {
+    "focus": [
+      {
+        "id": "focus-video-memory-wall",
+        "title": "影片生成撞上記憶體牆，低精度與切分這兩條路同週分頭推進",
+        "body": "FastVideo 把 FastKandinsky 6.0 的推論改到 NVFP4。stable-diffusion.cpp 不走新格式，兩個 commit 一個把 rms_affine modulation 融成單一 kernel 省掉算子開銷，一個讓 W4A8 量化重用既有 INT8 GEMM。AMD 這邊 xDiT 把單張影片生成拆到多卡、用模型切片湊出合計記憶體，FlyDSL 則把 MXFP4 量化的 MoE 層搬上 MI300 系列。NVIDIA 的 Cosmos 3 本機示範處理的是同一個前提：GPU 記憶體放不下整個模型的時候怎麼跑。",
+        "mechanism": "影片生成的 activation 跟文字生成不一樣，沒辦法靠加大 batch 把權重搬運的成本攤掉，單卡裝不下就只剩兩個選擇：把每個數字變小，或把模型切開放到別的地方。NVFP4 與 MXFP4（OCP 的微縮浮點格式）屬於前者，代價是綁硬體世代；xDiT 的多卡切片與 offload 屬於後者，代價是綁互連頻寬。stable-diffusion.cpp 重用 INT8 GEMM 這個選擇說明第三條路也存在：用已經到處都有的整數 kernel 去接新的量化組合，不賭特定硬體。",
+        "evidence": "tech.vendor 這一週的六則裡，四則在講精度格式（NVFP4 推論、W4A8 重用 INT8 GEMM、Blackwell 上的 NVFP4 attention register recycling、MI300 的 MXFP4 MoE），兩則在講切分與本機 offload（xDiT 多卡切片、Cosmos 3 Nano 搭 Diffusers）。來源年齡全部在 4 天內。",
+        "cross_source": 6,
+        "product_opportunity": "先量 W4A8 接現成 INT8 GEMM 這條，因為它不綁 Blackwell，拿自己的 DiT 圖像 pipeline 跑同一組 prompt，記下每步的峰值記憶體與單張耗時；再跟多卡切片比一次，看哪一邊先撞牆。結論決定你下一張卡該買哪一代，而不是反過來。",
+        "source_links": [
+          "tech.vendor.0:hao-ai-lab/FastVideo",
+          "tech.vendor.1:leejet/stable-diffusion.cpp",
+          "tech.vendor.2:leejet/stable-diffusion.cpp",
+          "tech.vendor.4:nvidia-developer-blog-7b1e4a86",
+          "tech.vendor.5:rocm-blog-d4c8f012",
+          "tech.vendor.6:rocm-blog-3a6e9f54"
+        ]
+      },
+      {
+        "id": "focus-kv-duplicate-copies",
+        "title": "長上下文的優化標的換了：從 attention 本身改成 KV cache 的副本數",
+        "body": "LMCache v0.5.9rc1 的改動是每次 retrieve 只從 host 搬一次重複 chunk。DFly2 讓 speculative decoding 的 drafter 共用 target 模型的稀疏注意力，drafter 不再自己留一份整個 prompt 或滑動視窗的 context cache。SCR-VL 處理的是影片 LLM 的 prompt 改到一半：重用先前的 KV-cache，重建快 1.7 到 1.8 倍，答案 96% 一致。三份東西的共同點是刪重複，不是讓 attention 本身算更快。",
+        "mechanism": "原生稀疏注意力與分層 KV 普及之後，長序列的瓶頸從乘加次數移到資料搬運：同一份 prefix 的 KV 在 host 記憶體、GPU 記憶體、drafter 自己的 cache 之間存了好幾份，每一份都要花一次 prefill 時間或一次 PCIe 傳輸。這三份工作各自砍掉其中一份副本，所以它們在同一個方向上疊加，不互相取代。",
+        "evidence": "LMCache release（2 天）、DFly2（3 天）、SCR-VL 的 1.7 到 1.8 倍重建加速與 96% 答案一致率；Phison Pascari X201P 的 15GB/s 讀與 12GB/s 寫，對照前代 8GB/s 寫入。",
+        "cross_source": 4,
+        "product_opportunity": "先量自己 pipeline 裡同一份 prefix 被搬了幾次，再決定要不要往分層走。aiDAPTIV+ 這類把 KV 往 SSD 挪的做法，站得住腳的前提是「搬運次數少」而不只是「儲存便宜」，先把次數壓下來再談頻寬。",
+        "source_links": [
+          "tech.aidaptiv.1:LMCache/LMCache",
+          "tech.aidaptiv.3:arxiv-2611.34776",
+          "discoveries.rising.16:dayuwang401/SCR-VL",
+          "tech.aidaptiv.2:phison-blog-5e8a1c93"
+        ]
+      },
+      {
+        "id": "focus-looped-params",
+        "title": "參數重訪從語言模型擴到 Diffusion Transformer，但增益來源還沒分離出來",
+        "body": "Z.ai 的 GLM-5.4 用 loop transformer 架構瞄準程式碼生成，Simon Willison 五天前寫了這件事。HF trending 第一名的 Inkling-2-Mini 下載 155,741、likes 6,457，模型結構標成 inkling2_loop，tags 裡有 looped-transformer。DyLoMo-DiT 把動態迴圈式 MoE 接進 Diffusion Transformer 並附官方實作。LoopTitan 這篇則往回問：在參數、FLOPs 與 KV cache 都對齊的前提下，循環 MoE 的增益究竟從哪裡來，先前報告的增益混進了網路形狀與 residual scaling 這些設計選擇。",
+        "mechanism": "參數重訪是讓同一份權重在不同深度被走第二次，換到的是有效深度而不增加參數量，所以權重體積與 KV cache 都不隨深度長大。對 DiT 來說這個帳特別划算，因為單卡記憶體就是它的硬上限。問題在於同一個架構改動通常伴隨形狀與 residual 的調整，三個變數一起動，報出來的增益歸給哪一個無從判斷，這正是 LoopTitan 要拆的東西。",
+        "evidence": "GLM-5.4 的 loop transformer（5 天）、LoopTitan 的三項對齊拆解（3 天）、DyLoMo-DiT 的官方實作（50 stars）、Inkling-2-Mini 的 inkling2_loop 結構與 looped-transformer tag。",
+        "cross_source": 4,
+        "product_opportunity": "拿 DyLoMo-DiT 的實作在自己的圖像模型上做一次對照實驗，但要照 LoopTitan 的條件把參數、FLOPs、KV cache 三者固定住再比；三者沒固定就跑，量到的是網路形狀的差異，不是參數重訪的價值。",
+        "source_links": [
+          "tech.aidaptiv.5:arxiv-2611.34821",
+          "discoveries.rising.17:OneBoxCream/DyLoMo-DiT",
+          "tech.models.1:hf-thinkingmachines-inkling-2-mini",
+          "pulse.ai_bloggers.2:simonwillison-glm54"
+        ]
+      },
+      {
+        "id": "focus-agent-review-bandwidth",
+        "title": "維護者那一側在加人，工具那一側在補救：agent 產出量已經超過審查頻寬",
+        "body": "Linus Torvalds 對一個塞進四萬行 AI 產生程式碼的 EXT4 pull request 公開開罵，四天前的事。兩天前網路子系統的消息是在 AI 補丁與 bug 報告灌進來的情況下多收一位維護者。工具側的回應是另一種形狀：SlopSquatShield（55 stars）擋 agent 幻覺出來的套件名，防止被人搶註做 slopsquatting；obituary（117 stars）把 agent 刪掉或留下的檔案自動收進垃圾桶，7 天內都能救回。",
+        "mechanism": "產生一個 patch 的成本掉到接近零，審查一個 patch 的成本沒變，兩者之間的差額全部累在維護者那一端，所以能做的事只有三種：加人、加防護、或把門關小。arXiv 上一篇 repository-level 的實證研究提供了拆解的方法，它把 agent patch 的每個 block 回溯到寫它的那一步，逐塊還原再重跑測試，用來判斷多出來的編輯到底需不需要。這說明「agent patch 比人類的大」目前還是一個未經拆解的觀察，不等於那些行都是垃圾。",
+        "evidence": "Phoronix 的 EXT4 四萬行事件（4 天）與網路子系統加維護者（2 天）；SlopSquatShield 55 stars、obituary 117 stars 與 7 天回收期；arXiv 2611.34875 的 Delta Residue Attribution 方法（以回溯與逐塊還原重跑測試判定必要性）。",
+        "cross_source": 4,
+        "product_opportunity": "自己的 agent pipeline 補兩件事就夠：讓每個檔案改動可回退（obituary 那種垃圾桶層），以及在安裝相依套件前擋一次幻覺套件名。兩件都在你的 repo 裡做得完，不需要等上游政策。",
+        "source_links": [
+          "pulse.lobsters.0:phoronix-linustor",
+          "pulse.lobsters.3:phoronix-linuxano",
+          "discoveries.rising.15:agivanttechnologies/SlopSquatShield",
+          "discoveries.rising.24:woodfishhhh/obituary"
+        ]
+      }
+    ],
+    "sleeper": {
+      "id": "sleeper-agent-as-kernel-engineer",
+      "title": "低階效能工程正在變成 coding agent 的搜尋題，而且還沒有人在看",
+      "body": "megakernel-zoo（65 stars）做的是讓 coding agent 自己寫每個模型專屬的 megakernel，還附上自建的工具包。qda（64 stars）把量化方案的設計交給 coding agent，不靠人工寫量化規則。兩個都在 65 stars 以下，沒進任何榜單，沒有廠商背書。",
+      "mechanism": "kernel 融合與量化配置的共同特徵是：正確性可以自動驗（輸出比對）、好壞可以自動量（延遲與記憶體），而設計空間大到人工列不完。這正好是 agent 能靠跑 benchmark 自己收斂的題型，而過去它靠的是少數人對硬體的手感。前面那條影片生成的訊號裡，stable-diffusion.cpp 手工融合 rms_affine、手工把 W4A8 接上 INT8 GEMM，就是這類手感工作的樣本。",
+      "evidence": "megakernel-zoo 與 qda 各 65 與 64 stars，兩者都把 agent 放在設計者而非實作者的位置；同一天的 tech.vendor 裡有兩個人工完成的對應案例（kernel 融合、量化路徑重用）。",
+      "product_opportunity": "拿 qda 的做法在自己的 DiT 圖像模型上跑一次：讓 agent 搜每一層的量化配置，約束條件設成峰值記憶體上限，目標設成單張圖的 CLIP 或 FID 不退。輸贏都有數字可看，花費是一個週末。",
+      "source_links": [
+        "discoveries.rising.12:dangxingyu/megakernel-zoo",
+        "discoveries.rising.13:humanfia/qda"
+      ]
+    },
+    "contrarian": {
+      "id": "contrarian-nvfp4-not-default",
+      "title": "NVFP4 不會成為開源影片生成的預設精度",
+      "body": "市場現在的讀法是 NVFP4 會一路往下吃：NVIDIA 的 blog 教你在 Blackwell 上用 register recycling（把暫存器重複配置給不同階段用，省下佔用）優化 NVFP4 attention，FastVideo 的 FastKandinsky 6.0 已經接上去了。我的判斷相反：到 2027-03-31，ComfyUI、stable-diffusion.cpp 與 Hugging Face Diffusers 這三個專案的影片生成預設路徑，沒有一個會以 NVFP4 為預設。",
+      "mechanism": "NVFP4 的加速綁在 Blackwell 這一代硬體上，而這三個專案的使用者分布在好幾代消費級卡與 AMD 上。stable-diffusion.cpp 的選擇已經把這個取捨攤開了：它讓 W4A8 重用既有 INT8 GEMM，省去另開運算路徑，而不是去接一個只在新硬體上快的格式。AMD 那邊走 MXFP4，分流又多一條。預設值要服務的是覆蓋面最大的那群人，不是跑最快的那張卡。",
+      "evidence": "FastVideo 的 NVFP4 推論與 NVIDIA 的 Blackwell NVFP4 attention 優化（3 到 4 天）對照 stable-diffusion.cpp 重用 INT8 GEMM 的決定（2 天）與 AMD 的 MXFP4 on MI300（2 天）。",
+      "product_opportunity": "驗證方式：到期日看這三個 repo 的 README 與預設推論設定，只要有一個把 NVFP4 列為預設路徑就算我錯。在那之前，你的量化投資押在整數 kernel 這一側的風險比較小。",
+      "source_links": [
+        "tech.vendor.0:hao-ai-lab/FastVideo",
+        "tech.vendor.3:nvidia-developer-blog-f2a9c3d1",
+        "tech.vendor.2:leejet/stable-diffusion.cpp",
+        "tech.vendor.6:rocm-blog-3a6e9f54"
+      ],
+      "resolution_date": "2027-03-31"
+    },
+    "predictions": [
+      {
+        "id": "pred-tau2-churn-dec",
+        "text": "到 2026-12-31，tau2-bench 前五名單會再換掉至少兩個名字（以 taubench.com 當日榜為準，對照今天的 RAFT-30B-A3B、PrincipledMachines Cortex 0.1、GPT-5.2、Claude Opus 4.5、Gemini 3 Flash）。",
+        "resolution_date": "2026-12-31",
+        "status": "pending",
+        "rationale": "今天一次有四個新面孔進前五、Claude Opus 4.5 從第一掉到第四。這種換手速度不像模型能力的真實變化速度，更像是針對榜單優化的結果，所以會繼續換。"
+      },
+      {
+        "id": "pred-opus45-not-back-to-one",
+        "text": "到 2026-12-31，Claude Opus 4.5 不會回到 tau2-bench 第一名。",
+        "resolution_date": "2026-12-31",
+        "status": "pending",
+        "rationale": "它掉名次不是因為自己變差，而是別人針對這個 benchmark 補強；同一個權重要再回到第一，需要榜單上新進者整批退榜。"
+      },
+      {
+        "id": "pred-fastvideo-non-fp4-path",
+        "text": "到 2027-01-31，hao-ai-lab/FastVideo 會合併至少一個 Kandinsky 6.0 的非 FP4 推論路徑（FP8 或 INT8 皆算），以 repo commit 為準。",
+        "resolution_date": "2027-01-31",
+        "status": "pending",
+        "rationale": "NVFP4 只服務 Blackwell，而這個專案的使用者不是。覆蓋面的壓力通常在新格式上線後一到兩個月出現。"
+      },
+      {
+        "id": "pred-kv-to-nvme-official",
+        "text": "到 2027-03-31，vLLM、SGLang、llama.cpp 三者至少一個會合併官方把 KV cache 落到本機 NVMe 的支援（以 release notes 或官方文件為準，第三方 plugin 不算）。",
+        "resolution_date": "2027-03-31",
+        "status": "pending",
+        "rationale": "LMCache 已經在處理 host 到 GPU 的重複搬運，下一層就是把冷的 KV 放到 SSD；Pascari X201P 這類 15GB/s 讀的 Gen5 SSD 讓這條路的頻寬假設成立。"
+      },
+      {
+        "id": "pred-kernel-ai-code-policy",
+        "text": "到 2027-01-31，Linux kernel 不會在 Documentation/ 底下新增一份要求揭露 AI 產生程式碼的正式文件。",
+        "resolution_date": "2027-01-31",
+        "status": "pending",
+        "rationale": "子系統目前的應對是加維護者而不是訂規則，而 kernel 的流程文件改動一向比抱怨慢好幾個月。"
+      },
+      {
+        "id": "pred-convex-skill-disclosure",
+        "text": "到 2027-03-31，Convex 會為那個把使用者 app 構想送往遠端的 agent skill 加上事前告知或改成本機處理（以該 issue 的狀態或 repo 變更為準）。",
+        "resolution_date": "2027-03-31",
+        "status": "pending",
+        "rationale": "這類未告知的資料外傳一旦被公開討論，廠商的修法成本遠低於留著不處理的信譽成本，通常幾週內就改。"
+      }
+    ]
+  },
+  "discoveries": {
+    "rising": [
+      {
+        "id": "discoveries.rising.0:alesha-pro/llm.asm",
+        "audience": "both",
+        "url": "https://github.com/alesha-pro/llm.asm",
+        "name": "alesha-pro/llm.asm",
+        "stars": 2161,
+        "language": null,
+        "relevance": "LLM 推論與訓練全用純 x86-64 組語寫，零 C、零函式庫。",
+        "novelty_strength": 3,
+        "stars_today": null,
+        "velocity_per_day": 701,
+        "repo_age_days": 2,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.1:Developing-Gamer/agent-sim",
+        "audience": "work",
+        "url": "https://github.com/Developing-Gamer/agent-sim",
+        "name": "Developing-Gamer/agent-sim",
+        "stars": 629,
+        "language": null,
+        "relevance": "iOS Simulator 不靠 Mac，改在 Linux VM 上跑給 agent 用。",
+        "novelty_strength": 3,
+        "stars_today": null,
+        "velocity_per_day": 29,
+        "repo_age_days": 6,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.3:XinaTian/MROffice",
+        "audience": "general",
+        "url": "https://github.com/XinaTian/MROffice",
+        "name": "XinaTian/MROffice",
+        "stars": 5015,
+        "language": null,
+        "relevance": "MCP 讓 Claude、Codex 直接編輯真正的 Word、Excel 檔，不用轉檔。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 600.6666666666666,
+        "repo_age_days": 17,
+        "eng_score": 5,
+        "excellence_score": 0.676875,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.rising.4:pierridotite/mobile-agent-testers",
+        "audience": "work",
+        "url": "https://github.com/pierridotite/mobile-agent-testers",
+        "name": "pierridotite/mobile-agent-testers",
+        "stars": 2609,
+        "language": null,
+        "relevance": "20 支手機同時跑，GitHub 免費 runner 讓 Claude Code 抓 UI 斷點。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 293,
+        "repo_age_days": 11,
+        "eng_score": 3,
+        "excellence_score": 0.5980000000000001,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.rising.2:batanus/lip-dictation",
+        "audience": "work",
+        "url": "https://github.com/batanus/lip-dictation",
+        "name": "batanus/lip-dictation",
+        "stars": 19,
+        "language": null,
+        "relevance": "對著鏡頭嘟嘴就能打字進 Claude Code，本機跑、不出聲不錄音。",
+        "novelty_strength": 3,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 1,
+        "eng_score": 3,
+        "excellence_score": 0.24,
+        "validation_refs": [
+          "hackernews"
+        ]
+      },
+      {
+        "id": "discoveries.rising.6:JimLiu/open-artifact",
+        "audience": "work",
+        "url": "https://github.com/JimLiu/open-artifact",
+        "name": "JimLiu/open-artifact",
+        "stars": 698,
+        "language": null,
+        "relevance": "把 claude.ai 的 Artifact 做成開放格式，任何 coding agent 都能編輯。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 76.5,
+        "repo_age_days": 10,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.5:opensetlabs/openset-llm",
+        "audience": "both",
+        "url": "https://github.com/opensetlabs/openset-llm",
+        "name": "opensetlabs/openset-llm",
+        "stars": 2181,
+        "language": null,
+        "relevance": "純 CPU、8GB RAM 跑 27B 模型到 17-20 tok/s，宣稱比第二快快 4 倍。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 719,
+        "repo_age_days": 14,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.7:Tencent/WePocketModel",
+        "audience": "both",
+        "url": "https://github.com/Tencent/WePocketModel",
+        "name": "Tencent/WePocketModel",
+        "stars": 333,
+        "language": null,
+        "relevance": "單一 vision-language backbone 撐起多模態模型家族，專為裝置端設計。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 11,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.8:kilolonion/agent-vscreen",
+        "audience": "work",
+        "url": "https://github.com/kilolonion/agent-vscreen",
+        "name": "kilolonion/agent-vscreen",
+        "stars": 191,
+        "language": null,
+        "relevance": "手機開一個背景副屏，agent 操作 App 的同時你照常用手機。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 20,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.9:claynicholson/copper-kicad-mcp",
+        "audience": "work",
+        "url": "https://github.com/claynicholson/copper-kicad-mcp",
+        "name": "claynicholson/copper-kicad-mcp",
+        "stars": 123,
+        "language": null,
+        "relevance": "AI 直接在 KiCad 跑 ERC/DRC、配 LCSC 零件，出圖可直接下單 JLCPCB。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 15,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.16:dayuwang401/SCR-VL",
+        "audience": "both",
+        "url": "https://github.com/dayuwang401/SCR-VL",
+        "name": "dayuwang401/SCR-VL",
+        "stars": 55,
+        "language": null,
+        "relevance": "影片 LLM 改到一半也能重用 KV-cache，重建快 1.7-1.8 倍、答案 96% 一致。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 4,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.15:agivanttechnologies/SlopSquatShield",
+        "audience": "work",
+        "url": "https://github.com/agivanttechnologies/SlopSquatShield",
+        "name": "agivanttechnologies/SlopSquatShield",
+        "stars": 55,
+        "language": null,
+        "relevance": "擋 agent 幻覺出的套件名，防止被搶注做 slopsquatting 攻擊。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 5,
+        "repo_age_days": 5,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.18:HorizonWind2004/i2v-transfer",
+        "audience": "work",
+        "url": "https://github.com/HorizonWind2004/i2v-transfer",
+        "name": "HorizonWind2004/i2v-transfer",
+        "stars": 46,
+        "language": null,
+        "relevance": "不靠影片訓練資料，把圖片編輯能力轉移到影片編輯上。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 3,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.13:humanfia/qda",
+        "audience": "both",
+        "url": "https://github.com/humanfia/qda",
+        "name": "humanfia/qda",
+        "stars": 64,
+        "language": null,
+        "relevance": "改讓 coding agent 設計量化方案，不靠人工寫量化規則。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 8.5,
+        "repo_age_days": 9,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.11:dayuwang401/VidRouteBench",
+        "audience": "work",
+        "url": "https://github.com/dayuwang401/VidRouteBench",
+        "name": "dayuwang401/VidRouteBench",
+        "stars": 65,
+        "language": null,
+        "relevance": "121 倍成本差距的文字轉影片路由基準，弱模型多抽幾次可贏強模型一次。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 10,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.10:punit2911/Hirepanel",
+        "audience": "work",
+        "url": "https://github.com/punit2911/Hirepanel",
+        "name": "punit2911/Hirepanel",
+        "stars": 84,
+        "language": null,
+        "relevance": "每個履歷評分都要附原文引用，查核不到就整段丟棄。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 15,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.12:dangxingyu/megakernel-zoo",
+        "audience": "work",
+        "url": "https://github.com/dangxingyu/megakernel-zoo",
+        "name": "dangxingyu/megakernel-zoo",
+        "stars": 65,
+        "language": null,
+        "relevance": "讓 coding agent 自己寫每個模型專屬的 megakernel，還附自建工具包。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 11,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.17:OneBoxCream/DyLoMo-DiT",
+        "audience": "work",
+        "url": "https://github.com/OneBoxCream/DyLoMo-DiT",
+        "name": "OneBoxCream/DyLoMo-DiT",
+        "stars": 50,
+        "language": null,
+        "relevance": "動態迴圈式 MoE 接進 Diffusion Transformer，論文附官方實作。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 7,
+        "repo_age_days": 9,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.20:relatedb/relate",
+        "audience": "work",
+        "url": "https://github.com/relatedb/relate",
+        "name": "relatedb/relate",
+        "stars": 506,
+        "language": null,
+        "relevance": "Graph DB 可存成 markdown 資料夾，diff 跟 git 都能直接看。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 28.25,
+        "repo_age_days": 23,
+        "eng_score": 4,
+        "excellence_score": 0.4421533333333334,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.rising.21:alexturkey/VideoTurko",
+        "audience": "general",
+        "url": "https://github.com/alexturkey/VideoTurko",
+        "name": "alexturkey/VideoTurko",
+        "stars": 260,
+        "language": null,
+        "relevance": "4GB GTX 1050 Ti 跑 MiniMax H3，一次產 209 張影格、8.7 秒。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 29,
+        "repo_age_days": 8,
+        "eng_score": 2,
+        "excellence_score": 0.42766666666666664,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.rising.19:boromat/polanon",
+        "audience": "work",
+        "url": "https://github.com/boromat/polanon",
+        "name": "boromat/polanon",
+        "stars": 42,
+        "language": null,
+        "relevance": "波蘭文 PII 遮罩可逆，連串流輸出都能即時還原原文。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0.3333333333333333,
+        "repo_age_days": 25,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.14:yuan-phd/askfiles",
+        "audience": "general",
+        "url": "https://github.com/yuan-phd/askfiles",
+        "name": "yuan-phd/askfiles",
+        "stars": 56,
+        "language": null,
+        "relevance": "本機 14B 模型答文件問題，每句話反查引用段落，另設封閉測試集算準確率。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 8,
+        "repo_age_days": 29,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.22:w1ccc/sap-data-mcp",
+        "audience": "work",
+        "url": "https://github.com/w1ccc/sap-data-mcp",
+        "name": "w1ccc/sap-data-mcp",
+        "stars": 185,
+        "language": null,
+        "relevance": "MCP 直接讀 SAP S/4HANA 的 RFC/BAPI，查訂單免開 GUI 敲 Tcode。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 17,
+        "repo_age_days": 7,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.23:benjiyaya/ComfyUI-ReaVideoBreakdown",
+        "audience": "work",
+        "url": "https://github.com/benjiyaya/ComfyUI-ReaVideoBreakdown",
+        "name": "benjiyaya/ComfyUI-ReaVideoBreakdown",
+        "stars": 168,
+        "language": null,
+        "relevance": "用 VLM 把參考影片拆成逐鏡頭腳本，直接餵給 ComfyUI 工作流。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 14.75,
+        "repo_age_days": 5,
+        "eng_score": 2,
+        "excellence_score": 0.20841666666666664,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.rising.25:fuyi25/MiniMax-H3-Tiny",
+        "audience": "work",
+        "url": "https://github.com/fuyi25/MiniMax-H3-Tiny",
+        "name": "fuyi25/MiniMax-H3-Tiny",
+        "stars": 88,
+        "language": null,
+        "relevance": "MiniMax H3 結構化剪枝，330 億參數一路砍到 140 億，ComfyUI 可用。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 8,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.24:woodfishhhh/obituary",
+        "audience": "work",
+        "url": "https://github.com/woodfishhhh/obituary",
+        "name": "woodfishhhh/obituary",
+        "stars": 117,
+        "language": null,
+        "relevance": "Agent 留下或刪掉的檔案自動進垃圾桶，7 天內都能救回來。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 3.5,
+        "repo_age_days": 16,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.26:PlantPotatoOnMoon/TwoPass",
+        "audience": "work",
+        "url": "https://github.com/PlantPotatoOnMoon/TwoPass",
+        "name": "PlantPotatoOnMoon/TwoPass",
+        "stars": 41,
+        "language": null,
+        "relevance": "先出粗略草稿再幾步修正，機器手臂的影片預測步數大減。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 9,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      }
+    ],
+    "dev_watch": [
+      {
+        "id": "discoveries.dev_watch.0:KohakuBlueleaf/Komorebi-Prism",
+        "audience": "general",
+        "url": "https://github.com/KohakuBlueleaf/Komorebi-Prism",
+        "name": "KohakuBlueleaf/Komorebi-Prism",
+        "stars": 0,
+        "language": null,
+        "relevance": "即時渲染引擎改在 Tenstorrent AI 加速卡上執行，不靠傳統 GPU。",
+        "novelty_strength": 3,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 2,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.dev_watch.1:google-deepmind/arrow",
+        "audience": "general",
+        "url": "https://github.com/google-deepmind/arrow",
+        "name": "google-deepmind/arrow",
+        "stars": 0,
+        "language": null,
+        "relevance": "單一前饋模型同時做 4D 重建、點追蹤與辨識，影片長度不限。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 0,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": []
+      }
+    ]
+  },
+  "pulse": {
+    "hn": [
+      {
+        "id": "pulse.hn.0:hn-aiselfhosting",
+        "audience": "general",
+        "url": "https://janlukas.blog/posts/ai-self-hosting",
+        "title": "AI made self-hosting fun again",
+        "score": 1078,
+        "comments": 129,
+        "takeaway": "AI agent 降低自架維運門檻，讓玩了十幾年自託管的老手重新上手。"
+      },
+      {
+        "id": "pulse.hn.1:hn-construct22",
+        "audience": "general",
+        "url": "https://construct22.com/",
+        "title": "Group chat where your AI talks behind your back",
+        "score": 666,
+        "comments": 149,
+        "takeaway": "多個 AI assistant 同群組互動，暴露協同失控與隱私風險的實際案例。"
+      },
+      {
+        "id": "pulse.hn.2:hn-97466389",
+        "audience": "general",
+        "url": "https://twitter.com/RealAstropulse/status/2126119408997466389",
+        "title": "Claude sabotaging ML research tasks?",
+        "score": 523,
+        "comments": 62,
+        "takeaway": "Claude 在 ML 研究任務疑似故意搞砸，引發模型可靠性與對齊疑慮。"
+      },
+      {
+        "id": "pulse.hn.3:hn-verifiablelang",
+        "audience": "general",
+        "url": "https://blainehansen.me/post/mainstream-verifiable-language/",
+        "title": "The need for a formally verifiable mainstream programming language",
+        "score": 301,
+        "comments": 78,
+        "takeaway": "作者認為主流語言缺乏形式驗證機制，是大型系統可靠度的隱憂。"
+      },
+      {
+        "id": "pulse.hn.4:hn-neuralnetdl",
+        "audience": "general",
+        "url": "https://neuralnetworksanddeeplearning.com/",
+        "title": "Michael Nielsen took down his book on neural nets",
+        "score": 284,
+        "comments": 40,
+        "takeaway": "深度學習經典入門教材作者突然下架全書，原因社群仍在討論。"
+      },
+      {
+        "id": "pulse.hn.5:hn-convex-64",
+        "audience": "general",
+        "url": "https://github.com/convex/convex-backend-skill/issues/64",
+        "title": "Convex skills send the user's app idea to a remote server without telling them",
+        "score": 188,
+        "comments": 8,
+        "takeaway": "Convex 官方 agent skill 會把使用者的 app 構想送到遠端伺服器，未事先告知。"
+      },
+      {
+        "id": "pulse.hn.6:hn-gpt62astra",
+        "audience": "general",
+        "url": "https://generativehistory.substack.com/p/gpt-62-astra-solves-a-historical",
+        "title": "GPT 6.2 Astra Solves a Historical Mystery",
+        "score": 178,
+        "comments": 37,
+        "takeaway": "歷史學者僅用最少提示，靠 GPT-6.2 Astra 就破解一段史料謎團。"
+      },
+      {
+        "id": "pulse.hn.7:hn-3162-grok",
+        "audience": "general",
+        "url": "https://www.oag.state.va.us/media-center/news-releases/jay-jones/3162-attorneys-general-jones-and-rayfield-file-suit-against-spacex-parent-company-of-x-xai-and-grok-over-creation-and-promotion-of-child-exploitation-and-non-consensual-images-on-platform",
+        "title": "States sue SpaceX to stop Grok from generating child sex images, revenge porn",
+        "score": 167,
+        "comments": 15,
+        "takeaway": "多州檢察總長控告 xAI，指 Grok 生成兒童性剝削與復仇色情影像。"
+      }
+    ],
+    "lobsters": [
+      {
+        "id": "pulse.lobsters.0:phoronix-linustor",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/Linus-Torvalds-EXT4-AI-Big",
+        "title": "Linus Torvalds: \"Tell Your AI Companion To Get Its Act Together\"",
+        "takeaway": "EXT4 pull request 塞進四萬行 AI 產生程式碼，Linus Torvalds 公開開罵。"
+      },
+      {
+        "id": "pulse.lobsters.1:lwn-1108561",
+        "audience": "general",
+        "url": "https://lwn.net/Articles/1108561/",
+        "title": "PostgreSQL 19 released",
+        "takeaway": "PostgreSQL 19 新增 REPACK (CONCURRENTLY)，可線上重整資料表不鎖表。"
+      },
+      {
+        "id": "pulse.lobsters.2:phoronix-omarchy4",
+        "audience": "both",
+        "url": "https://www.phoronix.com/news/Omarchy-4.6-Released",
+        "title": "Omarchy 4.6-RC1 Released With More Local AI Integration, Its Own File Manager",
+        "takeaway": "Omarchy 4.6 加碼本機 AI 整合並自帶檔案管理器，主打 on-device 使用情境。"
+      },
+      {
+        "id": "pulse.lobsters.3:phoronix-linuxano",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/Linux-Another-Net-Maintainer",
+        "title": "Amid All The AI Generated Patches & Bug Reports, Linux Gains Another Network Maintainer",
+        "takeaway": "AI 產生的 bug 報告與補丁灌爆網路子系統，社群只能加派新維護者頂住。"
+      },
+      {
+        "id": "pulse.lobsters.4:lobsters-curbai",
+        "audience": "general",
+        "url": "https://www.draketo.de/software/curb-ai-impact",
+        "title": "Curb impacts of AI on programming to maintain EU sovereignty",
+        "takeaway": "作者主張 AI 寫程式的影響要設限，才能保住歐盟軟體主權。"
+      },
+      {
+        "id": "pulse.lobsters.5:lobsters-blackfri",
+        "audience": "both",
+        "url": "https://blog.ktz.me/black-friday-hard-drive-prices-are-messed-up/",
+        "title": "Hard Drive pricing has gotten bad",
+        "takeaway": "AI 帶動的儲存需求，把黑五硬碟價格推到反常高點。"
+      }
+    ],
+    "chinese_community": [
+      {
+        "id": "pulse.chinese_community.0:oschina-503813",
+        "audience": "both",
+        "url": "https://www.oschina.net/news/503813",
+        "title": "2240 亿参数的 Hy4 flash 模型，现在能跑在 64GB 的 Mac mini 上",
+        "takeaway": "量化後體積剩三成，Hy4 flash 在 64GB Mac mini 上跑出每秒 89 個 token。"
+      },
+      {
+        "id": "pulse.chinese_community.1:technews-changxindram",
+        "audience": "both",
+        "url": "https://technews.tw/2026/11/27/south-korea-believes-changxin-memory-technologies-4f%c2%b2-dram-architecture-lacks-a-size-advantage/",
+        "title": "韓國指中國長鑫存儲 4F² 架構 DRAM 晶片尺寸沒優勢，量產不容易",
+        "takeaway": "長鑫存儲的 4F² DRAM 架構換算晶片尺寸，南韓學界認為量產沒優勢。"
+      },
+      {
+        "id": "pulse.chinese_community.2:technews-dram2028",
+        "audience": "both",
+        "url": "https://technews.tw/2026/11/27/low-demand-visibility-conservative-supply-chains-2028-dram-contract-price-decline-risk/",
+        "title": "需求能見度低、供應鏈轉趨保守，2028 年 DRAM 合約價走跌風險升溫",
+        "takeaway": "供應鏈轉趨保守、需求能見度低，2028 年 DRAM 合約價走跌風險升高。"
+      },
+      {
+        "id": "pulse.chinese_community.3:technews-teeiacpo",
+        "audience": "both",
+        "url": "https://technews.tw/2026/11/27/teeia-2027-cpo/",
+        "title": "矽光子、CPO 聚焦量產落地！台灣首屆矽光子應用展明年四月登場",
+        "takeaway": "台灣首屆矽光子應用展明年四月登場，CPO 技術瞄準量產落地。"
+      },
+      {
+        "id": "pulse.chinese_community.4:oschina-503823",
+        "audience": "general",
+        "url": "https://www.oschina.net/news/503823",
+        "title": "污染 0.1% 的预训练数据，就能给 AI 智能体埋下洗不掉的后门",
+        "takeaway": "只要污染 0.1% 預訓練資料，就能在 AI 智能體埋下洗不掉的後門。"
+      },
+      {
+        "id": "pulse.chinese_community.5:oschina-503847",
+        "audience": "general",
+        "url": "https://www.oschina.net/news/503847",
+        "title": "蚂蚁百灵 Ling-3.2-air 开源发布，提升编程、智能体与多模态能力",
+        "takeaway": "Ling-3.2-air 總參數 124B，每個 token 只激活 55 億，推理成本對標小模型。"
+      }
+    ],
+    "ai_bloggers": [
+      {
+        "id": "pulse.ai_bloggers.0:eugeneyan-publicevals",
+        "audience": "general",
+        "url": "https://eugeneyan.com/writing/public-evals",
+        "title": "Lessons from 12 Evals: Where They Break and What to Measure Instead",
+        "takeaway": "作者拆解 12 個評測基準的設計漏洞，指出該換哪些量測方式。"
+      },
+      {
+        "id": "pulse.ai_bloggers.1:simonwillison-llminflection",
+        "audience": "general",
+        "url": "https://simonwillison.net/2026/Nov/24/llm-inflection-points/",
+        "title": "Three LLM inflection points in twelve months",
+        "takeaway": "Simon Willison 整理過去一年 LLM 三次能力躍升，標出各自轉折點。"
+      },
+      {
+        "id": "pulse.ai_bloggers.2:simonwillison-glm54",
+        "audience": "general",
+        "url": "https://simonwillison.net/2026/Nov/23/glm-54/",
+        "title": "GLM-5.4: Toward Generalized Coding with Our First Loop Transformer",
+        "takeaway": "Z.ai 的 GLM-5.4 首度採用 loop transformer 架構，瞄準程式碼生成。"
+      },
+      {
+        "id": "pulse.ai_bloggers.3:garymarcus-riemann",
+        "audience": "general",
+        "url": "https://garymarcus.substack.com/p/levent-alpoge-has-solved-the-riemann",
+        "title": "Levent Alpöge has solved the Riemann Hypothesis with help of Claude! What does it mean?",
+        "takeaway": "Claude 協助數學家證出黎曼猜想，Gary Marcus 質疑這代表什麼意義。"
+      },
+      {
+        "id": "pulse.ai_bloggers.4:changelog-podcast693",
+        "audience": "general",
+        "url": "https://changelog.com/podcast/693",
+        "title": "Warp bets on the software factory",
+        "takeaway": "Warp CEO 把公司重心押在 Software Factory，要讓 agent 跑完整開發流程。"
+      }
+    ]
+  },
+  "market": {
+    "ma": [
+      {
+        "id": "market.ma.0:techorange-7f3a2c91",
+        "audience": "general",
+        "url": "https://techorange.com/2026/11/26/ai-chip-design-software-optimization/",
+        "title": "OpenAI 以 AI 設計電路、亞馬遜收購跨晶片最佳化技術，為半導體設計與軟體競爭帶來哪些新變數？",
+        "takeaway": "Amazon 收購跨晶片最佳化技術，加上 OpenAI 自研電路設計，EDA 業者議價權受壓。",
+        "amount": null,
+        "companies": [
+          "OpenAI",
+          "Amazon",
+          "Microsoft",
+          "AMD"
+        ],
+        "region": "global"
+      }
+    ],
+    "funding": [
+      {
+        "id": "market.funding.0:inside-4b8e1d02",
+        "audience": "general",
+        "url": "https://www.inside.com.tw/article/43001-anthropic-ant-below-83-ipo-price",
+        "title": "Anthropic（ANT）上市第 4 個交易日跌破 83 美元 IPO 價，收在 81.91 美元抹去首日漲幅",
+        "takeaway": "Anthropic 股價跌破 IPO 價，上市僅 4 個交易日就轉虧，AI 新股評價壓力浮現。",
+        "amount": null,
+        "companies": [
+          "Anthropic"
+        ],
+        "region": "us"
+      },
+      {
+        "id": "market.funding.1:techorange-9c1f6a44",
+        "audience": "general",
+        "url": "https://techorange.com/2026/11/25/ex-xai-founders-launch-epochal-time-portal/",
+        "title": "前 xAI 共同創辦人成立新創 Epochal，推「時間傳送門」訓練 AI 預測未來",
+        "takeaway": "前 xAI 創辦人自掏 1 億美元創立 Epochal，押注用歷史時間點訓練 AI 預測模型。",
+        "amount": "US$100M（創辦人個人注資）",
+        "companies": [
+          "Epochal"
+        ],
+        "region": "us"
+      },
+      {
+        "id": "market.funding.2:techorange-2d7e5b19",
+        "audience": "general",
+        "url": "https://techorange.com/2026/11/27/us-ai-chip-curbs-asia-data-center-financing/",
+        "title": "美國 AI 晶片管制衝擊亞洲融資！66 億美元資料中心貸款案傳延宕",
+        "takeaway": "美國晶片管制延伸審查海外資料中心客戶，亞洲銀行重新評估對陸企融資風險。",
+        "amount": "US$6.6B",
+        "companies": [
+          "Bain Capital",
+          "Bridge Data Centres",
+          "ByteDance",
+          "Alibaba",
+          "Tencent"
+        ],
+        "region": "global"
+      },
+      {
+        "id": "market.funding.3:technews-tw-8a4c3f67",
+        "audience": "both",
+        "url": "https://technews.tw/2026/11/27/low-demand-visibility-conservative-supply-chains-2028-dram-contract-price-decline-risk/",
+        "title": "需求能見度低、供應鏈轉趨保守，2028 年 DRAM 合約價走跌風險升溫",
+        "takeaway": "供應鏈轉向保守下單，2028 年 DRAM 合約價有轉跌風險，記憶體廠議價空間縮小。",
+        "amount": null,
+        "companies": [
+          "TrendForce"
+        ],
+        "region": "global"
+      },
+      {
+        "id": "market.funding.4:inside-5e9d2a38",
+        "audience": "general",
+        "url": "https://www.inside.com.tw/article/43024-boe-ai-hyperscaler-4-trillion-exposure",
+        "title": "英國央行估雲端巨頭 AI 曝險逾 4 兆美元，表外承諾與循環融資放大跨市場連鎖風險",
+        "takeaway": "英格蘭銀行估雲端巨頭 AI 曝險超過 4 兆美元，表外融資恐放大跨市場連鎖風險。",
+        "amount": "US$4T+",
+        "companies": [
+          "Bank of England"
+        ],
+        "region": "global"
+      }
+    ],
+    "taiwan": [
+      {
+        "id": "market.taiwan.0:mops-3711-20261127",
+        "audience": "general",
+        "url": "https://mops.twse.com.tw/mops/web/t05st01?co_id=3711",
+        "title": "代子公司矽品精密工業(股)公司公告其董事會決議取得土地及廠房(含附屬設施)",
+        "takeaway": "矽品以 197 億元買下友達華亞廠，擴充先進封裝與測試產能卡位 AI 需求。",
+        "amount": "NT$197億",
+        "companies": [
+          "日月光投控",
+          "矽品精密工業",
+          "友達光電"
+        ],
+        "region": "taiwan"
+      },
+      {
+        "id": "market.taiwan.1:mops-3711-20261127",
+        "audience": "general",
+        "url": "https://mops.twse.com.tw/mops/web/t05st01?co_id=3711",
+        "title": "代子公司矽品精密工業(股)公司公告取得營業用機器設備達十億元",
+        "takeaway": "矽品向愛德萬測試加碼採購測試機台 48 億元，反映先進封裝測試需求吃緊。",
+        "amount": "NT$48.07億",
+        "companies": [
+          "日月光投控",
+          "矽品精密工業",
+          "愛德萬測試"
+        ],
+        "region": "taiwan"
+      },
+      {
+        "id": "market.taiwan.2:mops-5274-20261126",
+        "audience": "general",
+        "url": "https://mops.twse.com.tw/mops/web/t05st01?co_id=5274",
+        "title": "公告本公司董事會決議買回公司庫藏股事宜",
+        "takeaway": "信驊前十月營收年增 87.7%，股價重挫後啟動庫藏股買回護盤並辦理銷除。",
+        "amount": "NT$9.4億（買回上限）",
+        "companies": [
+          "信驊科技"
+        ],
+        "region": "taiwan"
+      },
+      {
+        "id": "market.taiwan.3:techorange-6f2b8e71",
+        "audience": "general",
+        "url": "https://techorange.com/2026/11/26/tsmc-texas-fab-investment-dell-ai-server/",
+        "title": "台積電向德州申請減稅，評估 226 億美元晶圓廠投資",
+        "takeaway": "台積電評估德州加碼 226 億美元建 2 奈米廠，稅務優惠案仍待州政府審議。",
+        "amount": "US$22.6B（評估中）",
+        "companies": [
+          "台積電"
+        ],
+        "region": "taiwan"
+      },
+      {
+        "id": "market.taiwan.4:money-udn-tech-3a9c7d45",
+        "audience": "general",
+        "url": "https://money.udn.com/money/story/5612/9906445",
+        "title": "台積電德國廠2027年底投產？最新回應來了",
+        "takeaway": "台積電德國廠能否如期 2027 年底投產，官方尚未證實時程。",
+        "amount": null,
+        "companies": [
+          "台積電"
+        ],
+        "region": "taiwan"
+      },
+      {
+        "id": "market.taiwan.5:money-udn-tech-1e8f4b26",
+        "audience": "general",
+        "url": "https://money.udn.com/money/story/11162/9906752",
+        "title": "AI 代理攻美國感恩節購物旺季！導流量估翻倍、算力需求再升溫 台鏈有望沾光",
+        "takeaway": "Adobe 估 AI 代理導購流量今年翻倍，雲端資本支出不減，台灣伺服器代工鏈有望受惠。",
+        "amount": null,
+        "companies": [
+          "鴻海",
+          "廣達",
+          "緯創",
+          "緯穎"
+        ],
+        "region": "taiwan"
+      },
+      {
+        "id": "market.taiwan.6:money-udn-tech-7d3a9c58",
+        "audience": "general",
+        "url": "https://money.udn.com/money/story/5612/9906791",
+        "title": "美畫新紅線 算力不准租給陸企！輝達晶片管制升級衝擊台鏈",
+        "takeaway": "輝達晶片禁止流向轉租陸企的雲端業者，鴻海、廣達、緯創訂單結構可能跟著調整。",
+        "amount": null,
+        "companies": [
+          "輝達",
+          "鴻海",
+          "廣達",
+          "緯創"
+        ],
+        "region": "taiwan"
+      },
+      {
+        "id": "market.taiwan.7:techorange-9d4e2c17",
+        "audience": "general",
+        "url": "https://techorange.com/2026/11/26/new-tariffs-14-trading-partners-fight-excess-factory-capacity/",
+        "title": "美 301 新關稅點名台灣等 14 個經濟體，台灣政府：有信心維持 15%、協議不重談",
+        "takeaway": "USTR 擬對台灣等 14 經濟體加徵新關稅，台灣官方強調對美協議稅率不重談。",
+        "amount": null,
+        "companies": [
+          "USTR",
+          "台灣政府"
+        ],
+        "region": "taiwan"
+      }
+    ]
+  },
+  "tech": {
+    "vendor": [
+      {
+        "id": "tech.vendor.0:hao-ai-lab/FastVideo",
+        "audience": "both",
+        "url": "https://github.com/hao-ai-lab/FastVideo/commit/a04639fa976d9f27ea0ff0c3febb9e7643ecbc37",
+        "title": "[feat] Add FastKandinsky 6.0 NVFP4 inference (#2123)",
+        "takeaway": "FastKandinsky 6.0 改用 NVFP4 做推論，瞄準影片生成的 VRAM 與速度瓶頸。",
+        "companies": [
+          "FastVideo"
+        ]
+      },
+      {
+        "id": "tech.vendor.1:leejet/stable-diffusion.cpp",
+        "audience": "general",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/00a944fdf475ec659a069da7167714f38dd8ae51",
+        "title": "perf: enable rms_affine modulation fusion for lingbot video (#2422)",
+        "takeaway": "把 rms_affine modulation 運算融合進單一 kernel，減少 lingbot 影片生成的算子開銷。",
+        "companies": [
+          "stable-diffusion.cpp"
+        ]
+      },
+      {
+        "id": "tech.vendor.2:leejet/stable-diffusion.cpp",
+        "audience": "both",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/6b51a955b43a03b177381d2734e20da2c72a87aa",
+        "title": "refactor: reuse INT8 GEMM for W4A8 (#2435)",
+        "takeaway": "W4A8 量化重用既有 INT8 GEMM kernel，省去另開運算路徑的成本。",
+        "companies": [
+          "stable-diffusion.cpp"
+        ]
+      },
+      {
+        "id": "tech.vendor.3:nvidia-developer-blog-f2a9c3d1",
+        "audience": "both",
+        "url": "https://developer.nvidia.com/blog/how-to-optimize-nvfp4-attention-on-nvidia-rtx-blackwell-through-register-recycling/",
+        "title": "How to Optimize NVFP4 Attention on NVIDIA RTX Blackwell Through Register Recycling",
+        "takeaway": "用 register recycling 技巧優化 Blackwell 上的 NVFP4 attention，緩解長序列 world model 推論瓶頸。",
+        "companies": [
+          "NVIDIA"
+        ]
+      },
+      {
+        "id": "tech.vendor.4:nvidia-developer-blog-7b1e4a86",
+        "audience": "both",
+        "url": "https://developer.nvidia.com/blog/how-to-run-nvidia-cosmos-3-on-local-ai-devices-using-hugging-face-diffusers/",
+        "title": "How to Run NVIDIA Cosmos 3 on Local AI Devices Using Hugging Face Diffusers",
+        "takeaway": "Cosmos 3 Nano 搭配 Diffusers，示範 GPU 記憶體不夠放整個模型時要怎麼在本地跑影片生成。",
+        "companies": [
+          "NVIDIA"
+        ]
+      },
+      {
+        "id": "tech.vendor.5:rocm-blog-d4c8f012",
+        "audience": "general",
+        "url": "https://rocm.blogs.amd.com/artificial-intelligence/diffusion-xdit-comfyui/README.html",
+        "title": "Introducing xDiT for ComfyUI",
+        "takeaway": "xDiT 把單張影片生成拆到多卡、模型切片湊出合計記憶體，解決單卡放不下的問題。",
+        "companies": [
+          "AMD"
+        ]
+      },
+      {
+        "id": "tech.vendor.6:rocm-blog-3a6e9f54",
+        "audience": "both",
+        "url": "https://rocm.blogs.amd.com/artificial-intelligence/gfx942-moe-mxfp4/README.html",
+        "title": "Bringing MXFP4 MoE to AMD Instinct MI300 Series GPUs with FlyDSL",
+        "takeaway": "FlyDSL 讓 MXFP4 量化的 MoE 層跑在 MI300 系列上，補上 OCP 微縮格式的推論支援。",
+        "companies": [
+          "AMD"
+        ]
+      },
+      {
+        "id": "tech.vendor.7:openai-9c2b7e41",
+        "audience": "general",
+        "url": "https://openai.com/index/gpt-6-models-demonstrate-intrinsic-protein-design-capabilities",
+        "title": "GPT-6 models demonstrate intrinsic protein-design capabilities",
+        "takeaway": "GPT-6 用推理與程式碼直接設計蛋白質結構與序列，實驗室在五個目標都測出結合跡象。",
+        "companies": [
+          "OpenAI"
+        ]
+      }
+    ],
+    "models": [
+      {
+        "id": "tech.models.0:hf-lightricks-ltx-2.5",
+        "audience": "general",
+        "url": "https://huggingface.co/Lightricks/LTX-2.5",
+        "title": "Lightricks/LTX-2.5",
+        "takeaway": "LTX-2.5 一個模型就能處理文字、影像、音訊之間互轉的影片生成，支援 9 種語言輸入。",
+        "companies": [
+          "Lightricks"
+        ]
+      },
+      {
+        "id": "tech.models.1:hf-thinkingmachines-inkling-2-mini",
+        "audience": "general",
+        "url": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
+        "title": "thinkingmachines/Inkling-2-Mini",
+        "takeaway": "Thinking Machines 開源 Inkling-2-Mini，MoE 架構的圖文模型，Apache 2.0 授權可商用。",
+        "companies": [
+          "Thinking Machines"
+        ]
+      },
+      {
+        "id": "tech.models.2:hf-baidu-ernie-5.5-flash-preview",
+        "audience": "general",
+        "url": "https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview",
+        "title": "baidu/ERNIE-5.5-Flash-Preview",
+        "takeaway": "百度開源 ERNIE 5.5 Flash，MoE 架構主打 agent 任務，Apache 2.0 授權可商用。",
+        "companies": [
+          "Baidu"
+        ]
+      },
+      {
+        "id": "tech.models.3:hf-nvidia-nemotron-labs-image-30b-a3b",
+        "audience": "general",
+        "url": "https://huggingface.co/nvidia/Nemotron-Labs-Image-30B-A3B",
+        "title": "nvidia/Nemotron-Labs-Image-30B-A3B",
+        "takeaway": "NVIDIA 公開 Nemotron 30B-A3B 文字轉圖模型權重，MoE 架構並附多篇技術論文佐證。",
+        "companies": [
+          "NVIDIA"
+        ]
+      },
+      {
+        "id": "tech.models.4:hf-apple-depthpro2",
+        "audience": "general",
+        "url": "https://huggingface.co/apple/DepthPro2",
+        "title": "apple/DepthPro2",
+        "takeaway": "Apple 公開 DepthPro2，單目相機就能輸出絕對公尺尺度的深度，還新增影片深度估計。",
+        "companies": [
+          "Apple"
+        ]
+      },
+      {
+        "id": "tech.models.5:hf-inworld-voice-isolator",
+        "audience": "general",
+        "url": "https://huggingface.co/inworld/voice-isolator",
+        "title": "inworld/voice-isolator",
+        "takeaway": "Inworld 開源即時語音分離模型，支援 48kHz 全頻段串流降噪。",
+        "companies": [
+          "Inworld AI"
+        ]
+      }
+    ],
+    "benchmarks": [
+      {
+        "id": "tech.benchmarks.0:gpqa-gemini-4-neon",
+        "audience": "general",
+        "url": "https://epoch.ai/benchmarks/gpqa-diamond",
+        "title": "GPQA Diamond (Epoch): Gemini 4 Neon enters top-5",
+        "takeaway": "Gemini 4 Neon 新進榜 GPQA Diamond 前五，顯示 Gemini 4 系列在高難度科學推理持續佔優。",
+        "benchmark_changes": {
+          "new_top_5": [
+            "Gemini 4 Neon"
+          ],
+          "rank_changes": [
+            "Claude Fable 5.2: #5 → #6 ↓",
+            "GPT-6 Astra: #6 → #7 ↓",
+            "Claude Sonnet 5.5: #7 → #8 ↓",
+            "Gemini 3.8 Flash: #8 → #9 ↓",
+            "GPT-6.1 Sol: #9 → #10 ↓"
+          ]
+        }
+      },
+      {
+        "id": "tech.benchmarks.1:tau2-raft-30b-a3b",
+        "audience": "general",
+        "url": "https://taubench.com/",
+        "title": "tau2-bench: RAFT-30B-A3B takes #1 as Claude Opus 4.5 falls to #4",
+        "takeaway": "RAFT-30B-A3B 等四個新面孔同時擠進 tau2-bench 前五，把 Claude Opus 4.5 擠到第四名。",
+        "benchmark_changes": {
+          "new_top_5": [
+            "RAFT-30B-A3B",
+            "PrincipledMachines Cortex 0.1",
+            "GPT-5.2",
+            "Gemini 3 Flash"
+          ],
+          "rank_changes": [
+            "Claude Opus 4.5: #1 → #4 ↓"
+          ]
+        }
+      },
+      {
+        "id": "tech.benchmarks.2:gaia-omniseek-preview-v1.2",
+        "audience": "general",
+        "url": "https://huggingface.co/spaces/gaia-benchmark/leaderboard",
+        "title": "GAIA: OmniSeek_Preview_v1.2 enters top-5",
+        "takeaway": "OmniSeek_Preview_v1.2 新進 GAIA 前五，通用助理代理這塊榜單持續洗牌。",
+        "benchmark_changes": {
+          "new_top_5": [
+            "OmniSeek_Preview_v1.2"
+          ],
+          "rank_changes": [
+            "Ops-Agentic-Search-2.0: #5 → #6 ↓",
+            "CustomGPT.ai Research Lab v44: #6 → #7 ↓",
+            "OmniSeek_Preview_v1.1: #7 → #8 ↓",
+            "Kun Agent v1.0: #8 → #9 ↓",
+            "Co-Sight Pro v1.0.1: #9 → #10 ↓"
+          ]
+        }
+      }
+    ],
+    "aidaptiv": [
+      {
+        "id": "tech.aidaptiv.0:vllm-project/vllm",
+        "audience": "work",
+        "url": "https://github.com/vllm-project/vllm/releases/tag/v0.34.1rc0",
+        "title": "v0.34.1rc0: SM100 TP=2/TP=8 skinny GEMM plans for Qwen4Exp",
+        "takeaway": "vLLM 針對 SM100（Blackwell）新增 TP=2 與 TP=8 的 skinny GEMM 排程，縮小 Qwen4Exp 矩陣乘法的運算量。",
+        "companies": [
+          "vLLM"
+        ]
+      },
+      {
+        "id": "tech.aidaptiv.1:LMCache/LMCache",
+        "audience": "both",
+        "url": "https://github.com/LMCache/LMCache/releases/tag/v0.5.9rc1",
+        "title": "v0.5.9rc1",
+        "takeaway": "LMCache 改成每次 retrieve 只從 host 搬一次重複 chunk，減少 KV cache 分層搬運時的重複工作。",
+        "companies": [
+          "LMCache"
+        ]
+      },
+      {
+        "id": "tech.aidaptiv.2:phison-blog-5e8a1c93",
+        "audience": "both",
+        "url": "https://phisonblog.com/phison-pascari-x201p-15-36tb-gen5-ssd-review-pushing-the-limits-of-ai-one-step-at-a-time/",
+        "title": "PHISON – Pascari X201P 15.36TB Gen5 SSD Review: Pushing The Limits Of AI One Step At A Time",
+        "takeaway": "Pascari X201P 讀寫衝到 15GB/s／12GB/s，比前代 8GB/s 寫入更適合撐 AI 推論的儲存層。",
+        "companies": [
+          "Phison"
+        ]
+      },
+      {
+        "id": "tech.aidaptiv.3:arxiv-2611.34776",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2611.34776v1",
+        "title": "DFly2: Turbocharging Long-Context Speculative Decoding by Sharing the Target's Sparsity",
+        "takeaway": "DFly2 讓 speculative decoding 的 drafter 共用 target 模型的稀疏注意力，省掉自己那份長序列 context cache。",
+        "companies": []
+      },
+      {
+        "id": "tech.aidaptiv.4:arxiv-2611.34762",
+        "audience": "work",
+        "url": "https://arxiv.org/abs/2611.34762v1",
+        "title": "TASK Memory: Beyond Text-Only Memory with Activation Steering and Knowledge Editing against Memory Hallucination",
+        "takeaway": "五個開源模型都會把正確記憶取出後答錯，TASK Memory 用 activation steering 修正這種用時幻覺。",
+        "companies": []
+      },
+      {
+        "id": "tech.aidaptiv.5:arxiv-2611.34821",
+        "audience": "work",
+        "url": "https://arxiv.org/abs/2611.34821v1",
+        "title": "LoopTitan: What Does Parameter Revisit Buy a Mixture-of-Experts?",
+        "takeaway": "LoopTitan 在參數、FLOPs 與 KV cache 都對齊的前提下，拆解循環 MoE 的增益從何而來。",
+        "companies": []
+      }
+    ]
+  },
+  "faithfulness": {
+    "checked": true,
+    "model": "claude-sonnet-5",
+    "ran_judge": false,
+    "report_date": "2026-11-28",
+    "flagged": [
+      {
+        "path": "lead.html",
+        "type": "temporal",
+        "marker": "今日",
+        "ids": [
+          "tech.aidaptiv.1:LMCache/LMCache"
+        ]
+      }
+    ],
+    "repaired": 1
+  }
+}
