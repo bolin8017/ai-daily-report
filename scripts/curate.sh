@@ -116,6 +116,8 @@ run_curator() {
     cat "$err_file.prompt" >&2
     return 1
   fi
+  # Prompt generation logs the cross-day dedup count ([seen-items] ...) there.
+  cat "$err_file.prompt" >&2
 
   # Single turn, no tools: the reply text is the curated JSON. The former
   # Read/Write tool loop re-sent the whole accumulated context (system prompt,

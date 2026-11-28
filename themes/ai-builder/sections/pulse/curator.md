@@ -22,6 +22,8 @@ Write strict JSON matching `PulseCuratedSchema` to `data/staging/curated/pulse.j
 
 ## Sub-groups
 
+Every `cap N` below is a ceiling, not a quota: items shown in the last 30 days are already removed from your input, so when little is new return fewer items — or `[]` for a sub-group — rather than padding to the cap.
+
 ### hn (cap 8)
 
 Source: feeds.json items where `source` ∈ {"Hacker News", "Show HN"}.

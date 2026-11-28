@@ -140,6 +140,79 @@ describe('buildCuratorPrompt (single-turn, inputs inlined)', () => {
       },
     ));
 
+  // rpt-1: urls a published report already showed are withheld from the curator.
+  it('drops items shown on an earlier day from the per-item-url inputs only', () =>
+    withStaging(
+      {
+        'metadata.json': JSON.stringify({ date: '2026-11-10' }),
+        'feeds-market.json': JSON.stringify({
+          ok: true,
+          items: [
+            { url: 'https://a.dev/earlier', title: 'earlier' },
+            { url: 'https://a.dev/today', title: 'today' },
+            { url: 'https://a.dev/new', title: 'new' },
+          ],
+        }),
+        'mops.json': JSON.stringify({
+          ok: true,
+          items: [{ url: 'https://mops.twse.com.tw/mops/web/t05st01?co_id=3711' }],
+        }),
+      },
+      async (dir) => {
+        const seenLedger = {
+          'https://a.dev/earlier': '2026-11-09',
+          'https://a.dev/today': '2026-11-10',
+          'https://mops.twse.com.tw/mops/web/t05st01?co_id=3711': '2026-11-09',
+        };
+        const p = await buildCuratorPrompt('market', { stagingDir: dir, seenLedger });
+        expect(p).not.toContain('https://a.dev/earlier');
+        expect(p).toContain('https://a.dev/today'); // same-day re-run keeps its own picks
+        expect(p).toContain('https://a.dev/new');
+        expect(p).toContain('co_id=3711'); // mops.json is exempt
+      },
+    ));
+
+  it('tech: filters feeds / hf_trending / arxiv and leaves leaderboards alone', () =>
+    withStaging(
+      {
+        'metadata.json': JSON.stringify({ date: '2026-11-10' }),
+        'feeds-tech.json': JSON.stringify({ items: [{ url: 'https://v.dev/post' }] }),
+        'hf_trending.json': JSON.stringify({ items: [{ url: 'https://huggingface.co/x/y' }] }),
+        'arxiv.json': JSON.stringify({ items: [{ url: 'https://arxiv.org/abs/2611.1v1' }] }),
+        'leaderboards.json': JSON.stringify({ items: [{ url: 'https://epoch.ai/board' }] }),
+      },
+      async (dir) => {
+        const seenLedger = Object.fromEntries(
+          [
+            'https://v.dev/post',
+            'https://huggingface.co/x/y',
+            'https://arxiv.org/abs/2611.1v1',
+            'https://epoch.ai/board',
+          ].map((u) => [u, '2026-11-01']),
+        );
+        const p = await buildCuratorPrompt('tech', { stagingDir: dir, seenLedger });
+        expect(p).toContain('<file path="data/staging/feeds-tech.json">\n{"items":[]}\n</file>');
+        expect(p).toContain('<file path="data/staging/hf_trending.json">\n{"items":[]}\n</file>');
+        expect(p).toContain('<file path="data/staging/arxiv.json">\n{"items":[]}\n</file>');
+        expect(p).toContain('https://epoch.ai/board');
+      },
+    ));
+
+  it('filters nothing when staging carries no report date', () =>
+    withStaging(
+      {
+        'feeds-market.json': JSON.stringify({ items: [{ url: 'https://a.dev/earlier' }] }),
+        'mops.json': '{}',
+      },
+      async (dir) => {
+        const p = await buildCuratorPrompt('market', {
+          stagingDir: dir,
+          seenLedger: { 'https://a.dev/earlier': '2026-11-09' },
+        });
+        expect(p).toContain('https://a.dev/earlier');
+      },
+    ));
+
   it('marks a missing input instead of throwing', () =>
     withStaging({ 'feeds-market.json': '{}' }, async (dir) => {
       const p = await buildCuratorPrompt('market', { stagingDir: dir });

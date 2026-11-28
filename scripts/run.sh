@@ -41,6 +41,7 @@ commit_outputs() {
   [ -f "$report_file" ] && commit_paths+=("$report_file")
   [ -f "data/feeds-snapshot.json" ] && commit_paths+=("data/feeds-snapshot.json")
   [ -f "data/seen-repos.json" ] && commit_paths+=("data/seen-repos.json")
+  [ -f "data/seen-items.json" ] && commit_paths+=("data/seen-items.json")
   [ -f "data/star-history.json" ] && commit_paths+=("data/star-history.json")
   [ -f "data/leaderboard-snapshots.json" ] && commit_paths+=("data/leaderboard-snapshots.json")
   if [ "${#commit_paths[@]}" -eq 0 ]; then
