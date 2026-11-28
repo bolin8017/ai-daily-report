@@ -108,10 +108,11 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 
 | 名稱 | URL | 上限 |
 |---|---|---|
-| Samsung Semiconductor | `https://news.samsung.com/global/feed` | 8 |
 | aiDAPTIV-Phison Releases | `https://github.com/aiDAPTIV-Phison/aiDAPTIV/releases.atom` | 10 |
 
 > Phison Blog / vLLM Releases / LMCache Releases / SK Hynix News / BlocksAndFiles 透過 theme 的 `phison_overlay` 提供，見 §5。
+>
+> Samsung Semiconductor（`https://news.samsung.com/global/feed`）已於 2026-11-28 移除：這個 feed 是三星的消費性產品新聞室（Galaxy、SmartThings），不是半導體專用 feed，61 份報告（2026-09-20 到 2026-11-28）只被選用 1 則。
 
 #### 1.3.7 圖像生成 / Diffusion（→ `tech.vendor`）
 
@@ -149,11 +150,9 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 | TechCrunch Venture | `https://techcrunch.com/category/venture/feed/` | 10 |
 | Stratechery Articles | `https://stratechery.com/feed` | 5 |
 
-#### 1.3.9 政策法規（→ `market.taiwan`）
+#### 1.3.9 政策法規
 
-| 名稱 | URL | 上限 |
-|---|---|---|
-| 國科會 NSTC | `https://www.nstc.gov.tw/nstc/rss/news.xml` | 5 |
+目前沒有來源。Lawfare 與國科會 NSTC（`https://www.nstc.gov.tw/nstc/rss/news.xml`）都在 2026-11-28 移除：國科會的 feed 大多是徵才與行政公告，61 份報告（2026-09-20 到 2026-11-28）一則都沒被選用。
 
 #### 1.3.10 台灣媒體（→ `market.taiwan`）
 

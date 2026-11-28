@@ -21,7 +21,6 @@ const DESC_MAX = 200;
 const WINDOW_DEFAULT_DAYS = 4;
 const WINDOW_OVERRIDES = {
   lwn: 10,
-  nstc: 14,
   'gary-marcus': 7,
   'simon-willison': 7,
   'lilian-weng': 14,

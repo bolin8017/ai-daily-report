@@ -14,7 +14,6 @@ export const CATEGORY_TO_SECTIONS = {
   大廠技術: ['tech'],
   aidaptiv: ['tech'],
   market: ['market'],
-  policy: ['market'],
   台灣媒體: ['market'],
   'taiwan-market': ['market'],
   // phison-blog is the only source in this category; its single home is
