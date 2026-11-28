@@ -58,6 +58,7 @@ import {readFileSync, writeFileSync, existsSync, readdirSync} from "node:fs";
 import {composeReport} from "./src/lib/merge.js";
 import {aggregateMeta} from "./src/lib/report-meta.js";
 import {appendSeen} from "./src/lib/seen-repos.js";
+import {recordShown} from "./src/lib/seen-items.js";
 import {canonicalRepoKey} from "./src/lib/repo-key.js";
 
 const EDITORIAL_FILE = process.env.MERGE_EDITORIAL_FILE;
@@ -122,6 +123,19 @@ try {
     }
   } catch (e) {
     console.error("[merge-report] WARN: seen-repos ledger update failed (report still written): " + e.message);
+  }
+  // Cross-day url ledger for pulse / market / tech (rpt-1): record what this
+  // report showed so Stage 2 stops offering it for 30 days. Same contract as
+  // seen-repos above: best-effort, never fails the merge, idempotent on re-merge.
+  try {
+    const { added, total, skipped } = recordShown(report, DATE);
+    if (skipped) {
+      console.error("[merge-report] WARN: seen-items ledger NOT updated (prior state unreadable) — report still written; the urls shown today may be offered again tomorrow");
+    } else {
+      console.log("[merge-report] seen-items +" + added + " (total " + total + ")");
+    }
+  } catch (e) {
+    console.error("[merge-report] WARN: seen-items ledger update failed (report still written): " + e.message);
   }
 } catch (e) {
   if (e.name === "ZodError") {

@@ -49,9 +49,21 @@ const CURATED = {
     ],
     dev_watch: [],
   },
-  pulse: { hn: [{ id: 'pulse.hn.0:hn-1', title: 't', audience: 'general' }] },
+  pulse: {
+    hn: [{ id: 'pulse.hn.0:hn-1', title: 't', audience: 'general', url: 'https://a.dev/post/' }],
+  },
   market: { ma: [] },
-  tech: { vendor: [] },
+  tech: {
+    vendor: [],
+    benchmarks: [
+      {
+        id: 'tech.benchmarks.0:gaia-x',
+        title: 'b',
+        audience: 'general',
+        url: 'https://b.dev/board',
+      },
+    ],
+  },
 };
 
 let sb;
@@ -73,7 +85,12 @@ function makeSandbox() {
   for (const [sec, body] of Object.entries(CURATED)) {
     fs.writeFileSync(path.join(staging, 'curated', `${sec}.json`), JSON.stringify(body));
   }
-  return { root, staging, ledger: path.join(root, 'data', 'seen-repos.json') };
+  return {
+    root,
+    staging,
+    ledger: path.join(root, 'data', 'seen-repos.json'),
+    itemsLedger: path.join(root, 'data', 'seen-items.json'),
+  };
 }
 
 function runMerge(env = {}) {
@@ -128,6 +145,37 @@ describe('merge-report.sh', () => {
     expect(r.stderr).toMatch(/seen-repos ledger NOT updated/);
     // Refused rather than reset: the unreadable file is left exactly as found.
     expect(fs.readFileSync(sb.ledger, 'utf8')).toBe('not json');
+  });
+
+  // rpt-1: the url ledger for pulse / market / tech. Its sandbox states mirror
+  // the seen-repos ones — the sandbox is not a git repo, so with no local file
+  // the data branch is unknowable and the write must be refused.
+  it('records the shown urls (benchmarks exempt) and is idempotent on re-merge', () => {
+    fs.writeFileSync(sb.ledger, '[]');
+    fs.writeFileSync(sb.itemsLedger, '{"https://old.dev/x":"2026-01-10"}');
+    const r = runMerge();
+    expect(r.status).toBe(0);
+    expect(r.stdout).toMatch(/seen-items \+1 \(total 2\)/);
+    const after = fs.readFileSync(sb.itemsLedger, 'utf8');
+    expect(JSON.parse(after)).toEqual({
+      'https://a.dev/post': DATE,
+      'https://old.dev/x': '2026-01-10',
+    });
+
+    const again = runMerge();
+    expect(again.status).toBe(0);
+    expect(again.stdout).toMatch(/seen-items \+0 \(total 2\)/);
+    expect(fs.readFileSync(sb.itemsLedger, 'utf8')).toBe(after);
+  });
+
+  it('still writes the report when the seen-items ledger state is unknowable', () => {
+    fs.writeFileSync(sb.ledger, '[]');
+    const r = runMerge();
+    expect(r.stderr).not.toMatch(/syntax error/);
+    expect(r.status).toBe(0);
+    expect(readReport().pulse.hn).toHaveLength(1);
+    expect(r.stderr).toMatch(/seen-items ledger NOT updated/);
+    expect(fs.existsSync(sb.itemsLedger)).toBe(false);
   });
 
   it('exits 1 when the editorial input is missing', () => {
