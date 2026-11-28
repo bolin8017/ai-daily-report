@@ -85,10 +85,11 @@ on:
     # file on `data`.
     types: [data-committed]
 
+# Workflow-level is read-only: the `build` job runs PR code and needs only
+# checkout, the data-branch fetch and the Releases download. The Pages
+# publish scopes live on the `deploy` job alone.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   # push: serialize all deploys against the shared `pages` group
@@ -234,6 +235,11 @@ jobs:
     # and manual workflow_dispatch recovery — should actually publish.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    # Job-level permissions replace the workflow-level set, so this job gets
+    # exactly what actions/deploy-pages needs and nothing else.
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
