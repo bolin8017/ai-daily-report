@@ -56,6 +56,24 @@ describe('InterestsSchema', () => {
     expect(() => InterestsSchema.parse(withDomain)).toThrow();
   });
 
+  it('arxiv_domains: optional per-domain categories and quota, validated', () => {
+    expect(InterestsSchema.parse(ok).arxiv_domains).toEqual({});
+    const withDomains = {
+      ...ok,
+      arxiv_domains: { storage: { categories: ['cs.LG', 'cs.AR'], quota: 3 } },
+    };
+    expect(InterestsSchema.parse(withDomains).arxiv_domains).toEqual({
+      storage: { categories: ['cs.LG', 'cs.AR'], quota: 3 },
+    });
+    const bad = (domains) => () => InterestsSchema.parse({ ...ok, arxiv_domains: domains });
+    expect(bad({ hardware: { quota: 3 } })).toThrow();
+    expect(bad({ storage: { quota: 0 } })).toThrow();
+    expect(bad({ storage: { quota: 2.5 } })).toThrow();
+    expect(bad({ storage: { categories: [] } })).toThrow();
+    expect(bad({ storage: { categories: ['cs.AR OR all:x'] } })).toThrow();
+    expect(bad({ storage: { quotas: 3 } })).toThrow();
+  });
+
   it('defaults github/arxiv to empty arrays', () => {
     const parsed = InterestsSchema.parse(ok);
     expect(parsed.interests.vend.github).toEqual([]);
@@ -142,6 +160,23 @@ describe('interests projections', () => {
       { domain: 'efficiency', keywords: ['paged attention'] },
       { domain: 'agents', keywords: ['LLM agent', 'tool use', 'retrieval'] },
       { domain: 'storage', keywords: ['kv cache', 'paged attention'] },
+    ]);
+  });
+
+  it("arxivKeywordGroups: carries a domain's categories and quota, only where set", () => {
+    const groups = arxivKeywordGroups(
+      InterestsSchema.parse({
+        rotation: { rotating_per_day: 1 },
+        arxiv_domains: { storage: { categories: ['cs.LG', 'cs.AR'], quota: 3 } },
+        interests: {
+          agent: { level: 'core', label: 'A', arxiv: ['LLM agent'], domain: 'agents' },
+          ssd: { level: 'rotating', label: 'S', arxiv: ['NAND flash'], domain: 'storage' },
+        },
+      }),
+    );
+    expect(groups).toEqual([
+      { domain: 'agents', keywords: ['LLM agent'] },
+      { domain: 'storage', keywords: ['NAND flash'], categories: ['cs.LG', 'cs.AR'], quota: 3 },
     ]);
   });
 

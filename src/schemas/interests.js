@@ -19,7 +19,24 @@ const TopicSchema = z.object({
   note: z.string().optional(),
 });
 
+// Per-domain overrides of the arXiv query (src/fetchers/providers/arxiv-rss.js).
+// Both optional; a domain without an entry uses the provider's defaults.
+const ArxivDomainSchema = z
+  .object({
+    // arXiv categories this domain's query is restricted to, e.g. cs.AR. The
+    // pattern keeps anything but a category name out of the search_query.
+    categories: z
+      .array(z.string().regex(/^[a-z-]+(\.[A-Za-z-]+)?$/))
+      .min(1)
+      .optional(),
+    // Most papers the domain stages per day. Unset: an equal share of the
+    // staged total, plus a turn at whatever the other domains leave unused.
+    quota: z.number().int().positive().optional(),
+  })
+  .strict();
+
 export const InterestsSchema = z.object({
+  arxiv_domains: z.partialRecord(z.enum(ARXIV_DOMAINS), ArxivDomainSchema).default({}),
   // Required, no default: interests.yaml is the single place that says how
   // many rotating interests are searched per day.
   rotation: z.object({ rotating_per_day: z.number().int().positive() }),
