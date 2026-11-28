@@ -39,7 +39,9 @@ For each item: `id`, `title`, `url`, `audience`, `takeaway`.
 
 ### models (cap 6) — 新模型
 
-Source: feeds items where `source` ∈ {`hf-daily-papers` (HF Daily Papers), `arxiv-cs-ai`} + arxiv.json + hf_trending.json + model-release posts from the vendor feeds above.
+Source: arxiv.json, whose items carry `source` ∈ {`arxiv-cs-ai` (keyword-query arXiv), `hf-daily-papers` (HF Daily Papers)} + hf_trending.json + model-release posts from the vendor feeds above.
+
+`hf-daily-papers` items are human-curated trending papers; an item with `hf_daily_papers: true` (either source) was picked by HF's editors, a stronger signal than a keyword match alone.
 
 - **Include:** open-source / open-weight model releases (Mistral / DeepSeek / Qwen / Yi / Llama / Gemma / MiniMax / Allen AI / Cohere open), arxiv breakthroughs in retrieval / agent / reasoning / multimodal / long-context.
 - **What makes a model release worth including:** the weights or a model card are public, and the item states at least one thing a builder can act on — parameter / active-parameter count, context length, license, a measured benchmark against a named baseline, or hardware it runs on. A new generation or size from a major open-weight family (DeepSeek, Qwen, Mistral, Llama, Gemma, MiniMax and the like) clears this bar by default; a release that discloses none of those facts does not.
