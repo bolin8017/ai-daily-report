@@ -15,6 +15,7 @@ import { BENCH_LEADERBOARD_URL, benchOf } from './leaderboard-urls.js';
 import { canonicalRepoKey } from './repo-key.js';
 import { computeConfidence } from './report-confidence.js';
 import { lintReport } from './report-lint.js';
+import { normalizeItemUrl } from './seen-items.js';
 import { listActiveSections } from './theme.js';
 
 /**
@@ -163,6 +164,40 @@ export function stripDanglingSourceLinks(editorial, idSpace) {
 }
 
 /**
+ * Cross-section same-URL dedup. `ithome` and `technews-tw` are routed to both
+ * the pulse and the market feeds, and the section curators run in parallel
+ * and cannot see each other, so one article can be picked twice. Precedence is
+ * fixed: the item stays in `market.taiwan` (the more specific home) and is
+ * dropped from `pulse.chinese_community`. Urls compare via normalizeItemUrl.
+ * Ids of dropped items are not renumbered; a signal citing one is dropped by
+ * the dangling source_link cure, so this must run before the id space is built.
+ * Returns a new curated object (input untouched) plus what was dropped.
+ *
+ * @param {object} curated
+ * @returns {{curated: object, dropped: string[]}}
+ */
+export function dedupeAcrossSections(curated) {
+  const keepers = curated?.market?.taiwan;
+  const victims = curated?.pulse?.chinese_community;
+  if (!Array.isArray(keepers) || !Array.isArray(victims)) return { curated, dropped: [] };
+  const kept = new Set(keepers.map((i) => normalizeItemUrl(i?.url)).filter(Boolean));
+  const dropped = [];
+  const remaining = victims.filter((item) => {
+    const url = normalizeItemUrl(item?.url);
+    if (url && kept.has(url)) {
+      dropped.push(`${item.id} (also in market.taiwan: ${url})`);
+      return false;
+    }
+    return true;
+  });
+  if (dropped.length === 0) return { curated, dropped };
+  return {
+    curated: { ...curated, pulse: { ...curated.pulse, chinese_community: remaining } },
+    dropped,
+  };
+}
+
+/**
  * Deterministic backstop for fabricated benchmark leaderboard links. The
  * leaderboard staging items carry no url, so the tech curator hallucinated a
  * (frequently 404) leaderboard url for each benchmark every run. Replace each
@@ -298,13 +333,22 @@ export function buildDiscoveriesSection(curatedDiscoveries, discoveriesStaging) 
  */
 export async function composeReport({
   editorial,
-  curated,
+  curated: curatedIn,
   meta,
   themeName = 'ai-builder',
   discoveriesStaging = null,
 }) {
   // 1. Validate editorial
   const editorialParsed = EditorialSchema.parse(editorial);
+
+  // Cross-section duplicates go first so the id space below no longer contains
+  // the dropped items and any source_link to them is cured like a dangling one.
+  const { curated, dropped: dupes } = dedupeAcrossSections(curatedIn);
+  if (dupes.length > 0) {
+    console.warn(
+      `[merge] dropped ${dupes.length} cross-section duplicate(s) from pulse.chinese_community:\n  ${dupes.join('\n  ')}`,
+    );
+  }
 
   // 2 + 3. Referential-integrity cure (Path Y): drop unresolvable source_links
   // and warn, rather than aborting the whole report on a single dead anchor.
