@@ -4,7 +4,7 @@
 #
 # Usage: scripts/curate.sh [section ...]   # no args = all four; e.g. `market` re-runs one
 # Env:
-#   CURATE_MODEL — model (default: claude-haiku-4-5)
+#   CURATE_MODEL — model (default: the `haiku` alias, i.e. the current Haiku)
 #   STAGING_DIR  — input dir (default: data/staging)
 #   CURATED_DIR  — output dir (default: data/staging/curated)
 #
@@ -21,7 +21,10 @@
 
 set -uo pipefail
 
-MODEL="${CURATE_MODEL:-claude-haiku-4-5}"
+# Model defaults are Claude Code aliases, not pinned ids: an alias follows the
+# current model of its family, so a new release needs no edit here. Each
+# stage's sidecar records the id the alias resolved to.
+MODEL="${CURATE_MODEL:-haiku}"
 STAGING_DIR="${STAGING_DIR:-data/staging}"
 CURATED_DIR="${CURATED_DIR:-${STAGING_DIR}/curated}"
 FALLBACK_MODEL="${CURATE_FALLBACK_MODEL:-sonnet}"

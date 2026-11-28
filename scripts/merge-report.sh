@@ -101,7 +101,9 @@ try {
 const meta = aggregateMeta({
   stagingMeta,
   stages,
-  model: process.env.CLAUDE_MODEL || process.env.MODEL,
+  // CLAUDE_MODEL may be an alias (`sonnet`); prefer the id the synthesize call
+  // actually ran on, recorded in its sidecar.
+  model: stages.synthesize?.model || process.env.CLAUDE_MODEL || process.env.MODEL,
   generatedAt: new Date().toISOString(),
 });
 

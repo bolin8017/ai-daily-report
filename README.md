@@ -22,9 +22,9 @@ repository_dispatch after data push → GitHub Actions → 11ty → Pages
 
 **Stage 1 (collect)** fetches GitHub Trending, GitHub topic search, Hacker News, Lobsters, Dev.to, HuggingFace Daily Papers, and ~10 RSS sources in parallel, then condenses each to fit the LLM context budget. Output stays in local staging (`data/staging/`) — not committed to the `data` branch.
 
-**Stage 2 (curate)** runs four parallel `claude -p` subprocesses (one per section: discoveries / pulse / market / tech), each on `CURATE_MODEL` (default `claude-haiku-4-5`, set in `scripts/curate.sh`). Each applies its section curator prompt and writes validated `data/staging/curated/<section>.json`.
+**Stage 2 (curate)** runs four parallel `claude -p` subprocesses (one per section: discoveries / pulse / market / tech), each on `CURATE_MODEL` (default: the `haiku` alias, set in `scripts/curate.sh`). Each applies its section curator prompt and writes validated `data/staging/curated/<section>.json`.
 
-**Stage 3 (synthesize)** runs a single `claude -p` on `CLAUDE_MODEL` (default `claude-sonnet-5`, set in `scripts/synthesize.sh`). It reads the curated sections plus a bounded `data/staging/report-context.md` generated from the local Hermes Wiki, applies the editorial prompt, and writes **only** the editorial layer (`data/staging/editorial.json`: lead and signals). It no longer reads or writes `data/memory.json`.
+**Stage 3 (synthesize)** runs a single `claude -p` on `CLAUDE_MODEL` (default: the `sonnet` alias, set in `scripts/synthesize.sh`). It reads the curated sections plus a bounded `data/staging/report-context.md` generated from the local Hermes Wiki, applies the editorial prompt, and writes **only** the editorial layer (`data/staging/editorial.json`: lead and signals). It no longer reads or writes `data/memory.json`.
 
 **Stage 4 (merge)** is mechanical (no LLM): it composes `data/reports/<date>.json` from `editorial.json` + `curated/*.json`, drops any dangling `source_links` (degrading the citing item rather than aborting the report), validates against Zod schemas, then commits to the `data` branch.
 

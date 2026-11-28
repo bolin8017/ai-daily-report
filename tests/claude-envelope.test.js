@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { extractJsonText, parseEnvelope } from '../src/lib/claude-envelope.js';
+import { extractJsonText, parseEnvelope, resolvedModel } from '../src/lib/claude-envelope.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const sample = JSON.parse(
@@ -33,6 +33,29 @@ describe('parseEnvelope', () => {
   it('omits fields that are absent rather than emitting undefined', () => {
     const rec = parseEnvelope({ num_turns: 2 }, 'faithfulness');
     expect(rec).toEqual({ stage: 'faithfulness', num_turns: 2 });
+  });
+});
+
+describe('resolvedModel', () => {
+  it('reads the id an alias resolved to from modelUsage', () => {
+    const env = { modelUsage: { 'claude-haiku-5-5': { outputTokens: 4 } } };
+    expect(resolvedModel(env)).toBe('claude-haiku-5-5');
+    expect(parseEnvelope(env, 'curate.pulse').model).toBe('claude-haiku-5-5');
+  });
+
+  it('picks the model that wrote the most output when several are listed', () => {
+    const env = {
+      modelUsage: {
+        'claude-fable-5-2': { outputTokens: 900 },
+        'claude-sonnet-5-5': { outputTokens: 28000 },
+      },
+    };
+    expect(resolvedModel(env)).toBe('claude-sonnet-5-5');
+  });
+
+  it('is undefined when the envelope names no model', () => {
+    expect(resolvedModel(null)).toBeUndefined();
+    expect(resolvedModel({ modelUsage: {} })).toBeUndefined();
   });
 });
 

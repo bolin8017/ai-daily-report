@@ -6,13 +6,13 @@
 # the caller invokes it as `... || true` as a second belt.
 #
 # Env:
-#   FAITHFULNESS_MODEL                    judge model (default: claude-sonnet-5)
+#   FAITHFULNESS_MODEL                    judge model (default: the `sonnet` alias)
 #   FAITHFULNESS_TEMPORAL_TOLERANCE_DAYS  same-day tolerance (default: 1)
 #   STAGING_DIR / CURATED_DIR             paths (match synthesize.sh defaults)
 
 set -uo pipefail
 
-MODEL="${FAITHFULNESS_MODEL:-claude-sonnet-5}"
+MODEL="${FAITHFULNESS_MODEL:-sonnet}"
 TOL="${FAITHFULNESS_TEMPORAL_TOLERANCE_DAYS:-1}"
 FALLBACK_MODEL="${FAITHFULNESS_FALLBACK_MODEL:-sonnet}"
 # Lean-context flags: see curate.sh (--bare drops auth in our env). The judge
@@ -81,6 +81,7 @@ node --input-type=module -e '
 # 2. Judge (only if there are attribution claims).
 RAN_JUDGE=false
 JUDGE_RC=""
+RESOLVED_MODEL=""
 if [ -f "$PROMPT_FILE" ]; then
   RAN_JUDGE=true
   (
@@ -99,6 +100,8 @@ if [ -f "$PROMPT_FILE" ]; then
   wait "$CLAUDE_PID"; RC=$?
   kill "$WATCHDOG_PID" 2>/dev/null || true
   node src/lib/claude-envelope.js sidecar "$VERDICTS_FILE.raw" "$LOG_DIR/faithfulness.meta.json" "faithfulness" 2>/dev/null || true
+  # $MODEL may be an alias; the audit records the id it resolved to.
+  RESOLVED_MODEL="$(node src/lib/claude-envelope.js model "$VERDICTS_FILE.raw" 2>/dev/null || true)"
   if [ "$RC" -ne 0 ]; then
     echo "[check-faithfulness.sh] judge claude -p failed rc=$RC — applying temporal-only repairs (never-abort)" >&2
     RAN_JUDGE=false
@@ -110,7 +113,7 @@ fi
 # 3. Apply repairs + write editorial.json back + emit audit summary.
 FAITH_EDITORIAL_FILE="$EDITORIAL_FILE" FAITH_CLAIMS_FILE="$CLAIMS_FILE" \
 FAITH_VERDICTS_RAW="$VERDICTS_FILE.raw" FAITH_TODAY="$TODAY" \
-FAITH_MODEL="$MODEL" FAITH_RAN_JUDGE="$RAN_JUDGE" FAITH_JUDGE_RC="$JUDGE_RC" \
+FAITH_MODEL="${RESOLVED_MODEL:-$MODEL}" FAITH_RAN_JUDGE="$RAN_JUDGE" FAITH_JUDGE_RC="$JUDGE_RC" \
 node --input-type=module -e '
   import { readFile, writeFile } from "node:fs/promises";
   import { parseJudgeVerdicts, applyRepairs } from "./src/lib/faithfulness.js";

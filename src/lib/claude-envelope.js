@@ -8,6 +8,7 @@
 //   node src/lib/claude-envelope.js sidecar <rawPath> <outPath> <stage>
 //   node src/lib/claude-envelope.js result  <rawPath>      # prints .result text
 //   node src/lib/claude-envelope.js json    <rawPath>      # prints the JSON object in .result
+//   node src/lib/claude-envelope.js model   <rawPath>      # prints the model id the call ran on
 
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,31 @@ function asInt(v) {
   if (Number.isInteger(v)) return v;
   if (typeof v === 'number' && Number.isFinite(v)) return Math.round(v);
   return undefined;
+}
+
+/**
+ * The model id a call actually ran on. Stages pass `--model` an alias
+ * (`sonnet`, `haiku`) that Claude Code resolves at call time, so the id is read
+ * back from the envelope: `modelUsage` is keyed by resolved id. A call can
+ * list more than one (a fallback, a side model); the stage's own model is the
+ * one that wrote the most output.
+ * @param {unknown} env
+ * @returns {string | undefined}
+ */
+export function resolvedModel(env) {
+  if (!env || typeof env !== 'object') return undefined;
+  if (typeof env.model === 'string') return env.model;
+  const usage = env.modelUsage && typeof env.modelUsage === 'object' ? env.modelUsage : {};
+  let best;
+  let bestOut = -1;
+  for (const [id, u] of Object.entries(usage)) {
+    const out = typeof u?.outputTokens === 'number' ? u.outputTokens : 0;
+    if (out > bestOut) {
+      best = id;
+      bestOut = out;
+    }
+  }
+  return best;
 }
 
 export function parseEnvelope(env, stageName) {
@@ -36,7 +62,8 @@ export function parseEnvelope(env, stageName) {
     rec.cache_creation_tokens = asInt(u.cache_creation_input_tokens);
   if (typeof env.is_error === 'boolean') rec.is_error = env.is_error;
   if (typeof env.session_id === 'string') rec.session_id = env.session_id;
-  if (typeof env.model === 'string') rec.model = env.model;
+  const model = resolvedModel(env);
+  if (model) rec.model = model;
   return rec;
 }
 
@@ -89,6 +116,8 @@ if (isMain) {
     }
   } else if (mode === 'result') {
     process.stdout.write(env && typeof env.result === 'string' ? env.result : '');
+  } else if (mode === 'model') {
+    process.stdout.write(resolvedModel(env) ?? '');
   } else if (mode === 'json') {
     process.stdout.write(env ? extractJsonText(env.result) : '');
   }
