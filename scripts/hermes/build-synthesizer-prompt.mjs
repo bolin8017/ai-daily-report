@@ -91,6 +91,7 @@ export async function buildSynthesizerPrompt({
   reportContextFile = 'data/staging/report-context.md',
   synthPromptPath = `themes/${activeTheme}/synthesizer.md`,
   qualityPath = `themes/${activeTheme}/quality.md`,
+  wordingPath = `themes/${activeTheme}/wording.md`,
   stagingDir = 'data/staging',
   curatedDir = path.join(stagingDir, 'curated'),
 } = {}) {
@@ -98,6 +99,11 @@ export async function buildSynthesizerPrompt({
   const inputs = await renderInputs(stagingDir, curatedDir);
   const basePrompt = stripLegacyMemoryDirectives(await readText(synthPromptPath));
   const quality = stripLegacyMemoryDirectives(await readText(qualityPath, ''));
+  // The theme's wording block, verbatim — the same file every curator prompt
+  // carries (src/curators/_base.js). Required: without it the report's Taiwan
+  // wording silently falls back on whatever the operator's own instruction
+  // file happens to say (measured 2026-11-29).
+  const wording = (await readFile(wordingPath, 'utf8')).trim();
 
   // Long inputs first, instructions after: Anthropic's long-context guidance
   // (documents at the top, the task at the end) — the instructions stay the
@@ -107,6 +113,7 @@ export async function buildSynthesizerPrompt({
     basePrompt,
     quality ? '\n---\n\n' : '',
     quality ? quality.trim() : '',
+    `\n---\n\n${wording}`,
     `
 ---
 
@@ -198,6 +205,7 @@ function parseArgs(argv) {
     else if (arg === '--report-context-file') opts.reportContextFile = argv[++i];
     else if (arg === '--synth-prompt') opts.synthPromptPath = argv[++i];
     else if (arg === '--quality') opts.qualityPath = argv[++i];
+    else if (arg === '--wording') opts.wordingPath = argv[++i];
     else if (arg === '--output') opts.outputPath = argv[++i];
     else if (arg === '--staging-dir') opts.stagingDir = argv[++i];
     else if (arg === '--curated-dir') opts.curatedDir = argv[++i];

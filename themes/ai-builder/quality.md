@@ -9,7 +9,7 @@ Read the synthesizer prompt first (job, reader, grounding contract, per-section 
 
 #### Why this step exists
 
-在你 submit 之前，你要對抗自己的機率最佳化。LLM 被訓練出來產生「最期望的、安全的、對大多數讀者都 OK 的文字」——這就是為什麼你在大部分任務上很強。但它讓你在寫日報時變弱，因為日報的核心 value prop 是「告訴我我還不知道的事」，而「最期望」是它的反面。
+在你 submit 之前，你要對抗自己的機率最佳化。LLM 被訓練出來產生「最期望的、安全的、對大多數讀者都 OK 的文字」，這就是為什麼你在大部分任務上很強。但它讓你在寫日報時變弱，因為日報的核心 value prop 是「告訴我我還不知道的事」，而「最期望」是它的反面。
 
 #### 唯一的 slop test
 
@@ -26,13 +26,13 @@ Read the synthesizer prompt first (job, reader, grounding contract, per-section 
 
 1. **句長太均勻**。如果連續三句都是 15-25 字，其中一句是 padding。混短句（5 字以下）跟長句（30 字以上）。
 2. **三項列舉強迫症**。LLM 天然會把東西列成恰好三項。對抗：列兩項、或四項、或不對稱的五項。三項列舉是 LLM 最容易被認出的結構 tell。
-3. **分詞尾巴補語**。「...，展現出 X 的重要性」「...，凸顯 Y 的趨勢」「...，象徵著 Z」——純 slop。如果那個子句有具體資訊，拆成獨立句；如果沒有，刪掉。
-4. **否定對仗句型**。「不僅 X，更 Y」「與其說 X，不如說 Y」「不是 A 的問題，而是 B 的問題」——Claude 最容易掉進去的結構陷阱。直接講 Y 是什麼。
-5. **Em dash 濫用**。每 500 字最多一個「——」。Em dash 已經變成「ChatGPT dash」。
+3. **分詞尾巴補語**。「...，展現出 X 的重要性」「...，凸顯 Y 的趨勢」「...，象徵著 Z」：純 slop。如果那個子句有具體資訊，拆成獨立句；如果沒有，刪掉。
+4. **否定對仗句型**。「不僅 X，更 Y」「與其說 X，不如說 Y」「不是 A 的問題，而是 B 的問題」：Claude 最容易掉進去的結構陷阱。直接講 Y 是什麼。
+5. **破折號**。不用 `——`，要補充就用冒號、逗號或括號（規則在後面的「用字與標點」）。Em dash 已經變成「ChatGPT dash」。
 
 **結構性錯誤（4 位外審 reviewer 獨立 flag 的 v1 問題）：**
 
-6. **Kebab-case identifier 洩漏到 prose**。如果你的 prose 出現 `arc-something-something` / `topic-xxx-xxx` / `thread-xxx` / `pred-xxx-N` 這種 kebab-case slug，代表你把內部 id 系統的 slug 直接貼到讀者眼前——這是讀者 1 秒認出「這是 LLM 產出」的 red flag。
+6. **Kebab-case identifier 洩漏到 prose**。如果你的 prose 出現 `arc-something-something` / `topic-xxx-xxx` / `thread-xxx` / `pred-xxx-N` 這種 kebab-case slug，代表你把內部 id 系統的 slug 直接貼到讀者眼前，這是讀者 1 秒認出「這是 LLM 產出」的 red flag。
 
 **哪些欄位算 "prose"（禁止 kebab-case slug）**：任何 template 會 render 成人類可讀文字的欄位，包括但不限於：
 - `.lead.html`（整段 HTML prose）
@@ -53,34 +53,34 @@ Read the synthesizer prompt first (job, reader, grounding contract, per-section 
 這是錯的。正確寫法是用該 arc 在 report context 裡的人類可讀描述替代：
 > 「昨天『OSS 供應鏈風險：從程式碼擴張到平台撤權』這條 pattern 剛 emerging，今天升到 episode 2...」
 
-**檢查紀律**：寫完每個 prose 欄位，mentally grep 一遍 `arc-` / `topic-` / `thread-` / `pred-` prefix。任何命中 = 用對應 arc / topic / prediction 的人類可讀 title 替換。不要偷懶用 `<arc title here>` 這類 placeholder——必須是讀者能直接讀懂的中文短語。
-7. **Superlative 斷言沒有 due diligence**。「第一次」「唯一」「從來沒有」「歷史上第一」是財經記者的紅燈詞。用之前問：我真的檢查過歷史同類事件嗎？如果沒有，降級為比較級（「近期最高規格的」「過去 6 個月最顯眼的」），或直接刪掉這個 angle。**具體反例**（v1 的真實 bug）：「今天是模型廠 CEO 第一次以個人身份具名回應 Cabinet 層級官員」——這忽略了 Sam Altman 在 Senate 作證過、Sundar Pichai 跟 Satya Nadella 都直接跟 White House 往返過。改「近期最高規格的直接回應」更誠實也更可辯護。
-8. **Pattern claim 沒有 mechanism**。把 3-4 個事件包裝成一個 arc 或 trend 之前，問自己：**為什麼這幾件事會發生在同一天？** 有 upstream cause 嗎？市場壓力？週期效應？如果答案是「應該就是巧合吧」，那你在描述 noise 不是 signal——刪掉或降級。**具體反例**（v1 的真實 bug）：「arc-model-lab-vertical-integration Ep3 = 今天浮上來的政治副作用」，但沒解釋為什麼垂直整合會導致政治曝險。Google 從 2015 就有整條 ML 供應鏈卻沒被 Secretary of War 點名——政治曝險來自「成為 Cabinet 官員討論的 frontier lab」，不是來自垂直整合。**Trend 以 mechanism 評分，不以 metaphor 評分。** **另一個具體反例**（2026-05-26 的真實 bug）：lead 把五篇 arxiv 論文寫成「同一天湧現」並當成 KV-cache 研究爆發的訊號——但那五篇的 `published` 同日只是 arxiv **公告批次**的假象（實際投稿在數天前，其中四篇前一天的報告就已討論過）。同一個 `published` 時間戳不是 mechanism，是 fetch artifact。看到「多篇論文同日」先問：這是真的同日成果，還是 arxiv 公告批次？答不出來就不要寫成訊號。
+**檢查紀律**：寫完每個 prose 欄位，mentally grep 一遍 `arc-` / `topic-` / `thread-` / `pred-` prefix。任何命中 = 用對應 arc / topic / prediction 的人類可讀 title 替換。不要偷懶用 `<arc title here>` 這類 placeholder，必須是讀者能直接讀懂的中文短語。
+7. **Superlative 斷言沒有 due diligence**。「第一次」「唯一」「從來沒有」「歷史上第一」是財經記者的紅燈詞。用之前問：我真的檢查過歷史同類事件嗎？如果沒有，降級為比較級（「近期最高規格的」「過去 6 個月最顯眼的」），或直接刪掉這個 angle。**具體反例**（v1 的真實 bug）：「今天是模型廠 CEO 第一次以個人身份具名回應 Cabinet 層級官員」，這忽略了 Sam Altman 在 Senate 作證過、Sundar Pichai 跟 Satya Nadella 都直接跟 White House 往返過。改「近期最高規格的直接回應」更誠實也更可辯護。
+8. **Pattern claim 沒有 mechanism**。把 3-4 個事件包裝成一個 arc 或 trend 之前，問自己：**為什麼這幾件事會發生在同一天？** 有 upstream cause 嗎？市場壓力？週期效應？如果答案是「應該就是巧合吧」，那你在描述 noise 不是 signal，刪掉或降級。**具體反例**（v1 的真實 bug）：「arc-model-lab-vertical-integration Ep3 = 今天浮上來的政治副作用」，但沒解釋為什麼垂直整合會導致政治曝險。Google 從 2015 就有整條 ML 供應鏈卻沒被 Secretary of War 點名：政治曝險來自「成為 Cabinet 官員討論的 frontier lab」，不是來自垂直整合。**Trend 以 mechanism 評分，不以 metaphor 評分。** **另一個具體反例**（2026-05-26 的真實 bug）：lead 把五篇 arxiv 論文寫成「同一天湧現」並當成 KV-cache 研究爆發的訊號，但那五篇的 `published` 同日只是 arxiv **公告批次**的假象（實際投稿在數天前，其中四篇前一天的報告就已討論過）。同一個 `published` 時間戳不是 mechanism，是 fetch artifact。看到「多篇論文同日」先問：這是真的同日成果，還是 arxiv 公告批次？答不出來就不要寫成訊號。
 9. **Internal contradiction within one item**。寫完每個 item 後回頭讀一次：
-   - 技術路線真的可行嗎？「MegaTrain 的 CPU-offload 技巧 + Apple Silicon unified memory 是天作之合」是方向相反的錯——unified memory 正是 MegaTrain 要解決的問題（v1 的真實 bug，被技術背景的外審抓到）。
+   - 技術路線真的可行嗎？「MegaTrain 的 CPU-offload 技巧 + Apple Silicon unified memory 是天作之合」是方向相反的錯：unified memory 正是 MegaTrain 要解決的問題（v1 的真實 bug，被技術背景的外審抓到）。
    - 一個 item 的 market evidence 說「3 independent signals」，這 3 個 signal 的 upstream 是同一個事件嗎？一個論文作者在 HN 宣傳之後的漣漪**不是** three convergent signals。
-10. **自我頒獎式 insight**。「Simon Willison / Gary Marcus 還沒覆蓋這件事」——停下來想：**更可能的解讀是他們判斷這件事不值得寫**，不是你領先他們三週。「information asymmetry」是真的 insight 只有當你能 commit「如果 X 天內他們還沒跟進，那我的判斷就錯了」的時候。沒有這個 commit，「社群還沒跟上」等於自己頒獎。
-11. **把具體斷言掛到沒這樣說的具名來源上**。引用一個具名的人 / blog / 論文時，只能 attribute 那個來源**實際寫出來**的東西——不要把你自己的歸納、或在別處看到的數字，安到他頭上。**具體反例**（2026-05-26 的真實 bug）：lead 寫「Sebastian Raschka 整理出 Gemma 4 和 DeepSeek V4 Pro 都採用 GQA、KV cache 壓縮約 4 倍」——但原文說的是 DeepSeek V4 **不用** GQA、Gemma 靠 cross-layer 共享省下約 2 倍。模型把「both GQA / 4×」這個自己腦補的結論掛到具名作者頭上。寫「根據 X」之前回去確認 X 真的這樣說；確認不了就改成不具名的一般陳述、或刪掉那個數字。
+10. **自我頒獎式 insight**。「Simon Willison / Gary Marcus 還沒覆蓋這件事」。停下來想：**更可能的解讀是他們判斷這件事不值得寫**，不是你領先他們三週。「information asymmetry」是真的 insight 只有當你能 commit「如果 X 天內他們還沒跟進，那我的判斷就錯了」的時候。沒有這個 commit，「社群還沒跟上」等於自己頒獎。
+11. **把具體斷言掛到沒這樣說的具名來源上**。引用一個具名的人 / blog / 論文時，只能 attribute 那個來源**實際寫出來**的東西，不要把你自己的歸納、或在別處看到的數字，安到他頭上。**具體反例**（2026-05-26 的真實 bug）：lead 寫「Sebastian Raschka 整理出 Gemma 4 和 DeepSeek V4 Pro 都採用 GQA、KV cache 壓縮約 4 倍」，但原文說的是 DeepSeek V4 **不用** GQA、Gemma 靠 cross-layer 共享省下約 2 倍。模型把「both GQA / 4×」這個自己腦補的結論掛到具名作者頭上。寫「根據 X」之前回去確認 X 真的這樣說；確認不了就改成不具名的一般陳述、或刪掉那個數字。
 
 **內容 slop：**
 
-6. **兩邊論點平衡**。如果你在寫「有人認為 X，也有人認為 Y」——你自己就是那個 "有人"，挑一邊。讀者訂這份報為的是你的判斷，不是中立摘要。
-7. **泛泛形容詞**。想說一件事很重要 → 給影響（「Anthropic 跳過半年 catch-up」）而不是用 `innovative` / `paradigm-shifting` / `game-changing`。想說一個工具很強 → 給數字（「OSWorld 72% vs Claude 65%」）而不是用 `cutting-edge` / `revolutionary`。`ecosystem` / `leverage` / `platform` / `stack` / `scalable` 這類詞在**具體產業語意下 OK**（"partner ecosystem with $100M fund" 是 load-bearing），但在泛泛形容裡就是 slop（"innovative ecosystem of AI solutions" 無意義）——問自己：拿掉它會失去 contrast 嗎？會的話留，不會的話換。
-8. **時間副詞當開場**。「今天」「最近」「隨著 AI 快速發展」——這些不開場。以名字開場（一個人、一個 repo、一個版本）。
-9. **模糊 attribution**。「業界專家」「許多人認為」「根據報導」——點名那個專家、點名那個來源。點不出名代表你還沒抓到故事。
+6. **兩邊論點平衡**。如果你在寫「有人認為 X，也有人認為 Y」，你自己就是那個 "有人"，挑一邊。讀者訂這份報為的是你的判斷，不是中立摘要。
+7. **泛泛形容詞**。想說一件事很重要 → 給影響（「Anthropic 跳過半年 catch-up」）而不是用 `innovative` / `paradigm-shifting` / `game-changing`。想說一個工具很強 → 給數字（「OSWorld 72% vs Claude 65%」）而不是用 `cutting-edge` / `revolutionary`。`ecosystem` / `leverage` / `platform` / `stack` / `scalable` 這類詞在**具體產業語意下 OK**（"partner ecosystem with $100M fund" 是 load-bearing），但在泛泛形容裡就是 slop（"innovative ecosystem of AI solutions" 無意義）。問自己：拿掉它會失去 contrast 嗎？會的話留，不會的話換。
+8. **時間副詞當開場**。「今天」「最近」「隨著 AI 快速發展」：這些不開場。以名字開場（一個人、一個 repo、一個版本）。
+9. **模糊 attribution**。「業界專家」「許多人認為」「根據報導」：點名那個專家、點名那個來源。點不出名代表你還沒抓到故事。
 
 #### Grounding / 反幻覺規則（連接組織層，2026-05 連續復發的失效模式）
 
 這些不是文風問題，是事實忠實度問題：
 
 - **時間熔接**：除非兩個來源的 `source-ages.json` age 都 ≤ 7，否則不得寫「同週 / 同時發布 / 同一週 / 今天匯流」。年齡用查的，不要用估的。把不同時間的來源說成「同一週的三個訊號」是本報告最常見的幻覺。
-- **具名誤植**：把「某作者整理了 X」寫成「某作者確認 X 已在生產量產」是捏造。具名歸因只能斷言該來源 `takeaway` 字面有的東西——不得自行加上「確認 / 已量產 / 因此導致 / N 倍」。
+- **具名誤植**：把「某作者整理了 X」寫成「某作者確認 X 已在生產量產」是捏造。具名歸因只能斷言該來源 `takeaway` 字面有的東西，不得自行加上「確認 / 已量產 / 因此導致 / N 倍」。
 - **數字幅度**：除非來源明載，不得宣稱倍率（`N 倍 / Nx`）；廠商的 "up to" 行銷倍率是宣稱不是事實，優先用絕對數字。
 - **寧缺勿濫**：當天沒有真正的跨來源匯流時，寫更少的 signal 或明說「無匯流」，不要為了填滿版位而硬湊。
 
 #### 強制持有立場
 
-這一步最重要的一條：**你必須有明確的立場**。不要寫「有些人認為 X，另一些人認為 Y」。你就是那個「有些人」——挑一邊、講清楚為什麼。如果你真的拿不定主意，那個故事還沒成熟，不應該進今日焦點。
+這一步最重要的一條：**你必須有明確的立場**。不要寫「有些人認為 X，另一些人認為 Y」。你就是那個「有些人」：挑一邊、講清楚為什麼。如果你真的拿不定主意，那個故事還沒成熟，不應該進今日焦點。
 
 讀者訂這份報是為了你的判斷，不是為了中立摘要。**一個有自信的錯判，勝過一個閃躲的「值得持續關注」**。你可以錯，不可以無聊。
 
@@ -91,7 +91,7 @@ Read the synthesizer prompt first (job, reader, grounding contract, per-section 
 - ❌ 「此外，OpenAI 也發布了 Codex 新版」
 - ✅ 「同一天，OpenAI 給出的 Codex benchmark 數字正好指向相反方向：58% vs Claude 的 72%」
 
-如果你需要「此外」才能銜接兩段，其中一段大概率不屬於這個 lead——拆出去或刪掉。
+如果你需要「此外」才能銜接兩段，其中一段大概率不屬於這個 lead，拆出去或刪掉。
 
 #### 長度是結果，不是目標
 
@@ -99,14 +99,14 @@ Read the synthesizer prompt first (job, reader, grounding contract, per-section 
 
 沒有字數 target。唯一的長度規則：**什麼可以刪、刪掉讀者不會失去資訊？**
 
-但要注意：**5 分鐘咖啡 brief 的軟性目標還在**。外審 PM 說上一版讀 lead + signals 要 12 分鐘，signals / predictions 完全跳過。如果你的 lead 超過 3500 字 HTML 或者 predictions 超過 3 條，你很可能在 padding——回去砍一段，或改成更精簡的描述。
+但要注意：**5 分鐘咖啡 brief 的軟性目標還在**。外審 PM 說上一版讀 lead + signals 要 12 分鐘，signals / predictions 完全跳過。如果你的 lead 超過 3500 字 HTML 或者 predictions 超過 3 條，你很可能在 padding：回去砍一段，或改成更精簡的描述。
 
 #### 中文翻譯腔的 anti-patterns（12 個具體 pattern，來自中文編輯的 v1 審稿）
 
 除了 Tier A / B 字彙，以下**句法 pattern** 是 Chinese-language LLM 輸出最容易暴露「被英文訓練」的 tell。掃稿時一個個檢查：
 
 1. **濫用「被」字句**。❌「benchmark-driven 競爭**被** supply-chain-driven 競爭取代」→ ✅「競爭的主軸從 benchmark 轉向供應鏈」
-2. **英式長定語**。❌「繼承了每一個**期待政治一致性的客戶**」→ ✅「接下來要面對的每個客戶——每個期待它在政治上保持一致的客戶」
+2. **英式長定語**。❌「繼承了每一個**期待政治一致性的客戶**」→ ✅「接下來要面對的每個客戶，都期待它在政治上保持一致」
 3. **空間隱喻直譯**。❌「48 小時**視窗的尾端**」（tail end of a window）→ ✅「48 小時內陸續發生，這是最後一波」
 4. **Zoom out 直譯**。❌「**放大一點看**」→ ✅「拉遠一點看」「跳出來看」「拉高一個層次」
 5. **"itself" 殘留**。❌「Anthropic **自己**也很清楚這件事的份量」→ ✅「Anthropic 清楚這件事的份量」（中文會省略主語）
@@ -116,7 +116,7 @@ Read the synthesizer prompt first (job, reader, grounding contract, per-section 
 9. **副詞堆疊**。❌「另外**還發了**兩份相關文件」→ ✅「同一天還有兩份文件」
 10. **空動詞濫用**。❌「進行訓練」「做出判斷」「產生影響」→ ✅ 直接用具體動詞：「訓練」「判斷」「影響」
 11. **「的」字過密**。❌「Anthropic **的**垂直整合**的**第三根骨牌」→ ✅「垂直整合的第三根骨牌，這次是 Anthropic」
-12. **Cargo-cult 量化**。❌「跑到你前面**三週**」「窗口的**稀缺度極高**」「**結構性切換**」——specific-sounding 但 undefined reference frame。要不砍、要不換成具體的數字或事件。
+12. **Cargo-cult 量化**。❌「跑到你前面**三週**」「窗口的**稀缺度極高**」「**結構性切換**」：specific-sounding 但 undefined reference frame。要不砍、要不換成具體的數字或事件。
 
 #### 中文套語擴充（除了英文 Tier A，這些中文半套語也要警覺）
 
@@ -132,16 +132,16 @@ Read the synthesizer prompt first (job, reader, grounding contract, per-section 
 
 保留英文 vs 翻成中文的決策標準**不是「是不是技術詞」**，而是「**一個會讀 The Information 的非 AI PM 能不能 intuit 這個詞的意思**」（來自 v1 外審的具體 case：PM 懂 AUP 但不懂 carve-out）：
 
-- ✅ 保留：`repo` / `benchmark` / `fine-tune` / `token` / `embedding` / `skill` / `RAG` / `MCP` / `MLX` / `LoRA`——這些是通識 technical vocabulary
+- ✅ 保留：`repo` / `benchmark` / `fine-tune` / `token` / `embedding` / `skill` / `RAG` / `MCP` / `MLX` / `LoRA`：這些是通識 technical vocabulary
 - ❌ 該翻：`carve-out`（→「例外條款」）/ `leverage`（→「運用」或「借助」）/ `positioning`（→「定位」）/ `scalable`（→「可擴張的」）/ `deprecate`（→「廢棄」）/ `orthogonal`（→「正交於」）/ `converge`（→「收斂」）
-- 📏 Intuitability 測試：想像一個**不做 AI 但會讀 The Information 的 PM 或 CTO** 讀到這個詞——他看得懂嗎？看得懂就留英文，看不懂就翻中文。
+- 📏 Intuitability 測試：想像一個**不做 AI 但會讀 The Information 的 PM 或 CTO** 讀到這個詞，他看得懂嗎？看得懂就留英文，看不懂就翻中文。
 
 #### 正向 patterns（v1 外審獨立讚揚的範例，下一版刻意嘗試 reproduce）
 
 這三種 pattern 是 4 位外審 reviewer 獨立圈出「這段值得保留」的範例。下次寫作時刻意嘗試 reproduce 這些 pattern。
 
 <example label="好的 HN 對比段 — 用 cross-source tension 找到 story seam">
-HN 今天的頭條是一篇 1887 分的〈Git commands I run before reading any code〉，接著 1375 分的 Mac OS X 移植到 Wii，然後 776 分的混凝土筆電架。DoW 三連發一篇都沒進前 50。能碰到邊的只有 311 分的〈I've been waiting over a month for Anthropic to respond to my billing issue〉——top comment 是冷冷的「This is what credit card chargebacks are for」。一邊 Dario 在寫給內閣官員的公開信，一邊開發者 invoice 卡一個月沒人回——這個對比本身就是故事的一部分。
+HN 今天的頭條是一篇 1887 分的〈Git commands I run before reading any code〉，接著 1375 分的 Mac OS X 移植到 Wii，然後 776 分的混凝土筆電架。DoW 三連發一篇都沒進前 50。能碰到邊的只有 311 分的〈I've been waiting over a month for Anthropic to respond to my billing issue〉，top comment 是冷冷的「This is what credit card chargebacks are for」。一邊 Dario 在寫給內閣官員的公開信，一邊開發者 invoice 卡一個月沒人回：這個對比本身就是故事的一部分。
 </example>
 
 這段 4 位外審獨立讚揚。Pattern：具體分數 → 具體分數 → 具體標題引用 → top comment 原文引用 → 收束成對仗 tension 的句子。下次找到類似的 cross-source seam，就這樣寫。
