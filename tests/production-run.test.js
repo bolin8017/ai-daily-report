@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
@@ -11,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  activeRun,
   authHealth,
   buildRunArgs,
   cmdMonitor,
@@ -615,6 +617,45 @@ describe('collectHealth', () => {
       status: 'failed',
       error: 'collect wrote no metadata for 2026-08-07 (found none)',
     });
+  });
+});
+
+// ops-8: the flock lives only in the cron wrapper, so a manual
+// `production-run.js run --recover-from ...` could overlap the scheduled run.
+describe('cmdRun active-run guard', () => {
+  const cli = join(import.meta.dirname, '..', 'src', 'ops', 'production-run.js');
+
+  it('refuses to start while latest.json says running with a live pid', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'prod-lock-'));
+    const latest = JSON.stringify({
+      status: 'running',
+      pid: process.pid,
+      run_id: '20261128070000',
+    });
+    writeFileSync(join(dir, 'latest.json'), latest);
+
+    const r = spawnSync('node', [cli, 'run', '--state-dir', dir, '--recover-from', 'merge'], {
+      encoding: 'utf8',
+    });
+
+    expect(r.status).toBe(3);
+    expect(r.stderr).toContain(
+      `another run is active (pid ${process.pid}, run_id 20261128070000) — not starting`,
+    );
+    expect(readFileSync(join(dir, 'latest.json'), 'utf8')).toBe(latest);
+    expect(existsSync(join(dir, 'logs'))).toBe(false);
+    expect(existsSync(join(dir, 'runs'))).toBe(false);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('does not refuse on a finished or orphaned previous state', () => {
+    expect(activeRun({ status: 'succeeded', pid: process.pid, run_id: 'a' }, 1)).toBeNull();
+    expect(activeRun({ status: 'running', pid: 2 ** 22 + 12345, run_id: 'b' }, 1)).toBeNull();
+    expect(activeRun(null, 1)).toBeNull();
+  });
+
+  it('does not refuse on its own pid', () => {
+    expect(activeRun({ status: 'running', pid: 4242, run_id: 'c' }, 4242)).toBeNull();
   });
 });
 

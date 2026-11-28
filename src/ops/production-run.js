@@ -507,6 +507,28 @@ function isProcessAlive(pid) {
   }
 }
 
+/**
+ * The run that `latest.json` says is still going, or null.
+ *
+ * The cron wrapper's flock on start.lock is held by the wrapper, which then
+ * execs node, so node cannot take that lock itself. A manual
+ * `run --recover-from …` therefore checks the recorded state instead: a
+ * `running` record whose pid is alive and is not this process is an active run.
+ * On the normal cron path latest.json still holds the PREVIOUS run's final
+ * state (`succeeded`/`failed`), so this is a no-op there; an orphaned
+ * `running` record (dead pid) does not block either.
+ *
+ * @param {object|null|undefined} latest
+ * @param {number} selfPid
+ * @returns {{pid: number, run_id: string|null}|null}
+ */
+export function activeRun(latest, selfPid = process.pid) {
+  if (latest?.status !== 'running') return null;
+  if (!Number.isInteger(latest.pid) || latest.pid === selfPid) return null;
+  if (!isProcessAlive(latest.pid)) return null;
+  return { pid: latest.pid, run_id: latest.run_id ?? null };
+}
+
 function isoNow() {
   return new Date().toISOString();
 }
@@ -661,6 +683,13 @@ function writeToFd(fd, text) {
 // ---- commands -------------------------------------------------------------
 
 function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
+  const active = activeRun(readJson(path.join(stateDir, 'latest.json')));
+  if (active) {
+    process.stderr.write(
+      `[production] another run is active (pid ${active.pid}, run_id ${active.run_id}) — not starting\n`,
+    );
+    return 3;
+  }
   const runId = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
   const tz = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
   const date = new Date().toLocaleDateString('sv-SE', { timeZone: tz });
