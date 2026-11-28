@@ -33,3 +33,61 @@ describe('rotating_per_day is read from the registry, nowhere else', () => {
     );
   });
 });
+
+// Owner re-level of 2026-11-28, by measured 新發現 yield over 70 days.
+describe('shipped registry: search terms after the 2026-11-28 re-level', () => {
+  // One full turn of the rotating ring from an arbitrary start date.
+  const everyDay = async () => {
+    const reg = await loadInterests('ai-builder');
+    const t0 = Date.parse('2026-11-29T00:00:00Z');
+    return Array.from({ length: 30 }, (_, i) =>
+      githubTopicsForDate(reg, new Date(t0 + i * 86400000).toISOString().slice(0, 10)),
+    );
+  };
+
+  it('searches the promoted and the new terms every day', async () => {
+    const daily = [
+      'local-llm',
+      'gguf',
+      'llama-cpp',
+      'comfyui',
+      'comfyui-nodes',
+      'quantization',
+      'image-editing',
+      'ai-coding',
+      'agent-memory',
+    ];
+    for (const topics of await everyDay()) expect(topics).toEqual(expect.arrayContaining(daily));
+  });
+
+  it('never searches the seven zero-pick terms', async () => {
+    const dropped = [
+      'captcha-solver',
+      'cloudflare-bypass',
+      'stealth',
+      'crawling',
+      'scraping',
+      'llm-eval',
+      'vector-database',
+    ];
+    const searched = new Set((await everyDay()).flat());
+    for (const term of dropped) expect(searched.has(term)).toBe(false);
+  });
+
+  it('rotates code-generation and llm-memory instead of searching them daily', async () => {
+    const days = await everyDay();
+    for (const term of ['code-generation', 'llm-memory']) {
+      const hits = days.filter((topics) => topics.includes(term)).length;
+      expect(hits).toBeGreaterThan(0);
+      expect(hits).toBeLessThan(days.length);
+    }
+  });
+
+  it('keeps the arxiv keywords of every interest that lost github terms', async () => {
+    const { interests } = await loadInterests('ai-builder');
+    expect(interests['vector-database'].arxiv).toContain('vector search');
+    expect(interests.evaluation.arxiv).toContain('evaluation');
+    expect(interests['ai-coding'].arxiv).toContain('code generation');
+    expect(interests['agent-memory'].arxiv).toContain('agent memory');
+  });
+});
