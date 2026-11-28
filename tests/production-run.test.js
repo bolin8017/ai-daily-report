@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
@@ -625,11 +625,16 @@ describe('collectHealth', () => {
 describe('cmdRun active-run guard', () => {
   const cli = join(import.meta.dirname, '..', 'src', 'ops', 'production-run.js');
 
-  it('refuses to start while latest.json says running with a live pid', () => {
+  it('refuses to start while latest.json says running with a live production-run pid', () => {
     const dir = mkdtempSync(join(tmpdir(), 'prod-lock-'));
+    // A stand-in for the other run: a live process whose command line names
+    // production-run.js (the trailing argument is only there to be seen).
+    const other = spawn('node', ['-e', 'setTimeout(() => {}, 60000)', 'production-run.js'], {
+      stdio: 'ignore',
+    });
     const latest = JSON.stringify({
       status: 'running',
-      pid: process.pid,
+      pid: other.pid,
       run_id: '20261128070000',
     });
     writeFileSync(join(dir, 'latest.json'), latest);
@@ -640,8 +645,9 @@ describe('cmdRun active-run guard', () => {
 
     expect(r.status).toBe(3);
     expect(r.stderr).toContain(
-      `another run is active (pid ${process.pid}, run_id 20261128070000) — not starting`,
+      `another run is active (pid ${other.pid}, run_id 20261128070000) — not starting`,
     );
+    other.kill();
     expect(readFileSync(join(dir, 'latest.json'), 'utf8')).toBe(latest);
     expect(existsSync(join(dir, 'logs'))).toBe(false);
     expect(existsSync(join(dir, 'runs'))).toBe(false);
@@ -652,6 +658,11 @@ describe('cmdRun active-run guard', () => {
     expect(activeRun({ status: 'succeeded', pid: process.pid, run_id: 'a' }, 1)).toBeNull();
     expect(activeRun({ status: 'running', pid: 2 ** 22 + 12345, run_id: 'b' }, 1)).toBeNull();
     expect(activeRun(null, 1)).toBeNull();
+  });
+
+  it('does not refuse when the recorded pid now belongs to an unrelated process', () => {
+    // pid reuse after a reboot or crash: alive, but not a production run.
+    expect(activeRun({ status: 'running', pid: process.pid, run_id: 'd' }, 1)).toBeNull();
   });
 
   it('does not refuse on its own pid', () => {

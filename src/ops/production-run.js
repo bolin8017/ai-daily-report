@@ -507,6 +507,14 @@ function isProcessAlive(pid) {
   }
 }
 
+function isProductionRunProcess(pid) {
+  try {
+    return readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('production-run.js');
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The run that `latest.json` says is still going, or null.
  *
@@ -526,6 +534,13 @@ export function activeRun(latest, selfPid = process.pid) {
   if (latest?.status !== 'running') return null;
   if (!Number.isInteger(latest.pid) || latest.pid === selfPid) return null;
   if (!isProcessAlive(latest.pid)) return null;
+  // A live pid is not proof: after a reboot or crash mid-run the orphaned
+  // record's pid can be reused by an unrelated process, and refusing on that
+  // would block every later cron run while the monitor reports "still
+  // running". Only a process that is itself a production run counts; when the
+  // command line cannot be read, fail open (the wrapper's flock still covers
+  // the cron path).
+  if (!isProductionRunProcess(latest.pid)) return null;
   return { pid: latest.pid, run_id: latest.run_id ?? null };
 }
 
