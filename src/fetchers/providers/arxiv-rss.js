@@ -56,10 +56,12 @@ async function fetchFeedWithRetry(fetchFeed, url, { retries, baseDelayMs, sleep 
 // One arxiv-API search_query (URL-encoded) from keywords:
 //   (abs:"kw1" OR abs:kw2 OR ...) AND (cat:cs.AI OR cat:cs.CL OR ...)
 // Phrases are quoted (%22) and the grouping parentheses escaped (%28 %29), as
-// the API manual's query-construction appendix prescribes.
+// the API manual's query-construction appendix prescribes. A hyphenated word
+// is a phrase too: unquoted, the hyphen does not bind its parts (measured
+// 2026-11-29 over 14 days: abs:out-of-core 24 papers, abs:"out-of-core" 1).
 function buildQuery(keywords, cats) {
   const enc = (kw) => {
-    const term = kw.includes(' ') ? `"${kw}"` : kw;
+    const term = /[\s-]/.test(kw) ? `"${kw}"` : kw;
     return `abs:${encodeURIComponent(term).replace(/%20/g, '+')}`;
   };
   const kwClause = `%28${keywords.map(enc).join('+OR+')}%29`;

@@ -46,6 +46,14 @@ describe('buildArxivSearchQueries', () => {
     }
   });
 
+  // Measured 2026-11-29 (14 days, 10 categories): unquoted abs:out-of-core
+  // matched 24 papers, the quoted phrase 1; flash-based 23 vs 2;
+  // memory-constrained 42 vs 4. Unquoted, the hyphen does not bind the words.
+  it('quotes a hyphenated keyword so it is searched as a phrase', () => {
+    const [q] = buildArxivSearchQueries(['out-of-core', 'CXL'], { categories: ['cs.AR'] });
+    expect(q).toBe('%28abs:%22out-of-core%22+OR+abs:CXL%29+AND+%28cat:cs.AR%29');
+  });
+
   it('returns no query for an empty keyword list', () => {
     expect(buildArxivSearchQueries([])).toEqual([]);
   });
