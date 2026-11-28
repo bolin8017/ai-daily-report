@@ -38,6 +38,11 @@ export async function leaderboardHtmlProvider(cfg, _ctx) {
   const benchKey = cfg.bench ?? cfg.parser;
   try {
     const ranking = await fetcher(cfg);
+    // A board that was never attempted (optional API key absent) is not a
+    // failure: ok keeps it out of metadata.degraded, and no snapshot is touched.
+    if (ranking?.skipped) {
+      return { ok: true, items: [], meta: { skipped: ranking.skipped } };
+    }
     if (!ranking || ranking.length === 0) {
       return { ok: false, items: [], error: 'no rankings parsed' };
     }

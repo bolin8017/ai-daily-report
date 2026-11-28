@@ -16,8 +16,13 @@ vi.mock('../src/fetchers/providers/leaderboards-parsers/epoch.js', () => ({
   fetchEpoch: () => Promise.resolve([{ model_id: 'M', rank: 1, score: 0.9 }]),
 }));
 
+vi.mock('../src/fetchers/providers/leaderboards-parsers/artificial-analysis.js', () => ({
+  fetchArtificialAnalysis: vi.fn(),
+}));
+
 import { leaderboardHtmlProvider } from '../src/fetchers/providers/leaderboard-html.js';
 import * as base from '../src/fetchers/providers/leaderboards-parsers/_base.js';
+import { fetchArtificialAnalysis } from '../src/fetchers/providers/leaderboards-parsers/artificial-analysis.js';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -58,4 +63,21 @@ it('keys snapshots by cfg.bench for multi-board parsers (epoch)', async () => {
   const keys = base.saveSnapshot.mock.calls.map((c) => c[0]);
   expect(keys).toContain('epoch-gpqa');
   expect(keys).toContain('epoch-hle');
+});
+
+// A board that cannot run for want of an optional key is not a failure: ok:true
+// keeps it out of metadata.degraded (run-all lists only !ok chains there).
+it('reports a skipped board as ok with no items and no snapshot write', async () => {
+  fetchArtificialAnalysis.mockResolvedValue({ skipped: 'AA_API_KEY not set' });
+  const r = await leaderboardHtmlProvider({ parser: 'artificial-analysis' });
+  expect(r).toEqual({ ok: true, items: [], meta: { skipped: 'AA_API_KEY not set' } });
+  expect(base.loadPrevSnapshot).not.toHaveBeenCalled();
+  expect(base.saveSnapshot).not.toHaveBeenCalled();
+});
+
+it('surfaces the fetcher error (e.g. the HTTP status) as the failure cause', async () => {
+  fetchArtificialAnalysis.mockRejectedValue(new Error('artificial-analysis: HTTP 410 Gone'));
+  const r = await leaderboardHtmlProvider({ parser: 'artificial-analysis' });
+  expect(r).toMatchObject({ ok: false, error: 'artificial-analysis: HTTP 410 Gone' });
+  expect(base.saveSnapshot).not.toHaveBeenCalled();
 });
