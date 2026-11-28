@@ -26,6 +26,18 @@
 #                    One query per domain, each with an equal share of the
 #                    staged papers (src/fetchers/providers/arxiv-rss.js). Set
 #                    it on every interest that has `arxiv:` keywords.
+#   headlines: [...] → terms a news headline must contain for an item from a
+#                    pre-filtered feed (a registry source with
+#                    `headlineFilter: true`: the high-volume Taiwan media) to
+#                    reach the curators. The filter keeps a title that
+#                    contains ANY `headlines` term of ANY non-off interest
+#                    (src/lib/interests.js headlineTerms → src/lib/
+#                    headline-filter.js). Write terms the way Taiwan headlines
+#                    do, Chinese and English both (輝達 and NVIDIA). An ASCII
+#                    term matches as a whole token, case- and width-insensitive
+#                    (AI matches ＡＩ and "AI伺服器", not "Air"); a term with a
+#                    CJK character matches as a substring, so avoid ones that
+#                    sit inside unrelated words (南亞 is inside 東南亞).
 #   note:          → source-backed interests (driven by feeds, not search)
 #
 # Curated 2026-06-05 with the operator. Core = AI agents + foundations
@@ -62,11 +74,11 @@ rotation:
 
 interests:
   # ── Agents  (PRIMARY focus — current main work) → CORE ────────────────
-  agent:              { level: core,     label: "AI Agent",                github: [agent, ai-agent],            domain: agents, arxiv: ["LLM agent", agentic] }
+  agent:              { level: core,     label: "AI Agent",                github: [agent, ai-agent],            domain: agents, arxiv: ["LLM agent", agentic], headlines: [Agent, 代理式, 代理人, AI代理, 智慧體] }
   agent-memory:       { level: core,     label: "Agent 記憶體/記憶管理",    github: [agent-memory],               domain: agents, arxiv: ["agent memory", "long-term memory", "memory-augmented", "episodic memory"] }
   agent-applications: { level: core,     label: "Agent 應用 / agentic 工作流", github: [autonomous-agents, ai-agent], domain: agents, arxiv: ["agentic workflow", "LLM agents", "autonomous agent", "tool use"] }
   multi-agent:        { level: core,     label: "多 Agent 協作",            github: [multi-agent],                domain: agents, arxiv: ["multi-agent", "multi agent"] }
-  mcp:                { level: core,     label: "MCP (Model Context Protocol)", github: [mcp, model-context-protocol], domain: agents, arxiv: ["model context protocol"] }
+  mcp:                { level: core,     label: "MCP (Model Context Protocol)", github: [mcp, model-context-protocol], domain: agents, arxiv: ["model context protocol"], headlines: [MCP] }
   ai-coding:          { level: core,     label: "AI 寫程式 / coding agents", github: [ai-coding],                  domain: agents, arxiv: ["code generation", "coding agent", "code LLM"] }
   # Split out 2026-11-28: as core terms these two yielded 2 picks each in 70
   # days. GitHub search only — their arxiv keywords stay with agent-memory and
@@ -75,8 +87,8 @@ interests:
   code-generation:    { level: rotating, label: "程式碼生成 (GitHub topic)", github: [code-generation],            arxiv: [] }
 
   # ── Foundational for agents → CORE ────────────────────────────────────
-  rag:                { level: core,     label: "RAG / 檢索增強",           github: [rag],                        domain: agents, arxiv: [retrieval, RAG, "retrieval-augmented"] }
-  llm:                { level: core,     label: "LLM (通用)",              github: [llm],                        domain: agents, arxiv: ["large language model"] }
+  rag:                { level: core,     label: "RAG / 檢索增強",           github: [rag],                        domain: agents, arxiv: [retrieval, RAG, "retrieval-augmented"], headlines: [RAG] }
+  llm:                { level: core,     label: "LLM (通用)",              github: [llm],                        domain: agents, arxiv: ["large language model"], headlines: [AI, 人工智慧, LLM, 語言模型, 生成式, 模型, Token, 算力] }
 
   # ── Diffusion / 圖像生成  (current main work, 2026-07-24) → CORE ──────
   diffusion:          { level: core,     label: "擴散 / 圖像生成 (DiT)",    github: [diffusion-models, text-to-image, image-generation, image-editing], domain: generation, arxiv: ["diffusion transformer", DiT, diffusion, "image generation", "text-to-image", "flow matching", "rectified flow", "latent diffusion"] }
@@ -98,9 +110,9 @@ interests:
   local-llm:          { level: core,     label: "本地 LLM",                github: [local-llm, gguf, llama-cpp], arxiv: [] }
 
   # ── Phison aiDAPTIV+ memory/KV-cache  (job) → ROTATING ────────────────
-  aidaptiv-offload:   { level: rotating, label: "aiDAPTIV+ / KV-cache 卸載", note: "source-backed: vllm-releases, lmcache-releases, aidaptiv-phison-releases", domain: storage, arxiv: ["kv cache offload", "memory-augmented LLM", "CPU offload", "SSD LLM"] }
-  kv-cache:           { level: rotating, label: "KV-cache",                github: [kv-cache],                   domain: storage, arxiv: ["kv cache", "kv-cache", "paged attention"] }
-  memory-storage-vendors: { level: rotating, label: "記憶體/SSD 廠商",       note: "source-backed: phison-blog, sk-hynix-news, blocksandfiles", github: [], arxiv: [] }
+  aidaptiv-offload:   { level: rotating, label: "aiDAPTIV+ / KV-cache 卸載", note: "source-backed: vllm-releases, lmcache-releases, aidaptiv-phison-releases", domain: storage, arxiv: ["kv cache offload", "memory-augmented LLM", "CPU offload", "SSD LLM"], headlines: [aiDAPTIV] }
+  kv-cache:           { level: rotating, label: "KV-cache",                github: [kv-cache],                   domain: storage, arxiv: ["kv cache", "kv-cache", "paged attention"], headlines: [KV-cache, "KV cache"] }
+  memory-storage-vendors: { level: rotating, label: "記憶體/SSD 廠商",       note: "source-backed: phison-blog, sk-hynix-news, blocksandfiles", github: [], arxiv: [], headlines: [記憶體, DRAM, NAND, SSD, 快閃, Flash, 儲存, 存儲, 硬碟, 群聯, Phison, 旺宏, 華邦, 南亞科, 威剛, 十銓, 宇瞻, 創見, 愛普, 晶豪科, 美光, Micron, 海力士, "SK Hynix", 三星, Samsung] }
 
   # ── Web data & scraping  (incl. anti-detection / bypass) → ROTATING ───
   web-scraping:       { level: rotating, label: "網路爬蟲 / 抓取",          github: [web-scraping, crawler],      arxiv: [] }
@@ -117,13 +129,13 @@ interests:
   reranking:          { level: rotating, label: "Reranking",               github: [reranking],                  domain: agents, arxiv: [reranking, "re-ranking"] }
 
   # ── Inference & serving → ROTATING (kv-cache stays core above) ────────
-  inference-engine:   { level: rotating, label: "推論引擎 / serving (vLLM/SGLang)", github: [inference-engine],   domain: efficiency, arxiv: [inference, serving, throughput] }
-  on-device-ai:       { level: rotating, label: "裝置端 AI",               github: [on-device-ai, edge-ai],      domain: efficiency, arxiv: ["on-device", "edge inference"] }
+  inference-engine:   { level: rotating, label: "推論引擎 / serving (vLLM/SGLang)", github: [inference-engine],   domain: efficiency, arxiv: [inference, serving, throughput], headlines: [vLLM] }
+  on-device-ai:       { level: rotating, label: "裝置端 AI",               github: [on-device-ai, edge-ai],      domain: efficiency, arxiv: ["on-device", "edge inference"], headlines: [裝置端, 邊緣運算, on-device] }
   attention-opt:      { level: rotating, label: "Attention 優化 (flash/paged/sparse)", github: [],               domain: efficiency, arxiv: ["flash attention", "paged attention", "sparse attention"] }
   speculative-decoding: { level: rotating, label: "Speculative decoding",   github: [],                           domain: efficiency, arxiv: ["speculative decoding", "speculative sampling"] }
   inference-economics: { level: rotating, label: "推論成本 / serving 經濟學", github: [],                          domain: efficiency, arxiv: ["inference cost", "serving cost"] }
-  cxl-memory-tiering: { level: rotating, label: "CXL / 記憶體分層",         github: [],                           domain: storage, arxiv: [CXL, "memory tiering"] }
-  hbm:                { level: rotating, label: "HBM 高頻寬記憶體",         github: [],                           domain: storage, arxiv: [HBM, "high bandwidth memory"] }
+  cxl-memory-tiering: { level: rotating, label: "CXL / 記憶體分層",         github: [],                           domain: storage, arxiv: [CXL, "memory tiering"], headlines: [CXL] }
+  hbm:                { level: rotating, label: "HBM 高頻寬記憶體",         github: [],                           domain: storage, arxiv: [HBM, "high bandwidth memory"], headlines: [HBM] }
 
   # ── Models & training → ROTATING ──────────────────────────────────────
   fine-tuning:        { level: rotating, label: "Fine-tuning (LoRA/PEFT)", github: [fine-tuning],                domain: efficiency, arxiv: ["fine-tuning", LoRA, PEFT, "instruction tuning"] }
@@ -145,6 +157,19 @@ interests:
   evaluation:         { level: rotating, label: "評測 / LLM eval",         github: [evaluation],                 domain: agents, arxiv: [evaluation, benchmark] }
   benchmarks:         { level: rotating, label: "Benchmark 排行",          note: "source-backed: leaderboards", domain: agents, arxiv: [benchmark] }
   observability:      { level: rotating, label: "可觀測性 / tracing",      github: [],                           domain: agents, arxiv: ["LLM observability"] }
+
+  # ── 市場：AI 公司與供應鏈 (source-backed: Taiwan media) → CORE ────────
+  # No github / arxiv terms: these exist for the headline pre-filter. The
+  # company lists are the MOPS watchlist (src/fetchers/providers/
+  # mops-twse-openapi.js), the names the market and pulse curator prompts call
+  # out, and the supply-chain names the curators actually picked from these
+  # feeds over 61 reports (2026-09-20 → 2026-11-28). Event words (法說, 財報,
+  # 收購, 併購, 募資, 融資) are deliberately absent: they name what happened,
+  # not which industry, and measured on those 61 reports they let through 216
+  # more headlines (1.9% of the three feeds) for 1 more pick.
+  ai-labs:            { level: core,     label: "AI 公司 / 模型廠",         note: "source-backed: taiwan media", headlines: [OpenAI, Anthropic, Claude, ChatGPT, GPT, Gemini, DeepSeek, Mistral, xAI, Altman, 奧特曼, Google, Meta, 微軟, Microsoft, AWS, 亞馬遜] }
+  semiconductor-supply-chain: { level: core, label: "半導體 / 晶圓代工 / 封測", note: "source-backed: taiwan media", headlines: [半導體, 晶片, 晶圓, 封裝, 封測, CoWoS, 先進製程, 成熟製程, 奈米, 8吋, 12吋, 矽光子, CPO, 載板, PCB, CCL, 銅箔基板, PMIC, ASIC, GPU, 加速器, 台積, TSMC, 聯電, 力積電, 世界先進, 日月光, 聯發科, MediaTek, 信驊, 力成, 京元電, 精測, 穎崴, 合晶, 環球晶, 欣興, 景碩, 南電, 臻鼎, 金像電, 輝達, NVIDIA, 黃仁勳, 超微, AMD, 博通, Broadcom, 邁威爾, Marvell, 英特爾, Intel, 高通, 艾司摩爾, ASML] }
+  ai-server-supply-chain: { level: core, label: "AI 伺服器 / 資料中心",     note: "source-backed: taiwan media", headlines: [伺服器, 資料中心, server, 散熱, 液冷, 鴻海, 廣達, 緯創, 緯穎, 英業達, 仁寶, 和碩, 神達, 神雲, 技嘉, 華擎, 研華, 凌華, 微星, 華碩, 宏碁, 台達電, 光寶, 川湖, 奇鋐, 雙鴻] }
 
   # ── Closed (off) ──────────────────────────────────────────────────────
   tts:                { level: off,      label: "語音合成 TTS",            github: [text-to-speech],             arxiv: [TTS] }

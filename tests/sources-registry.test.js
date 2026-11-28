@@ -22,11 +22,11 @@ import '../src/fetchers/providers/native-rss.js';
 import '../src/fetchers/providers/rsshub.js';
 
 describe('source registry', () => {
-  it('all 65 sources validate against RegistrySchema', () => {
+  it('all 63 sources validate against RegistrySchema', () => {
     const result = RegistrySchema.safeParse(sources);
     if (!result.success) console.error(JSON.stringify(result.error.issues, null, 2));
     expect(result.success).toBe(true);
-    expect(sources).toHaveLength(65);
+    expect(sources).toHaveLength(63);
   });
 
   // Retired 2026-11-28: Epoch's ECI CSV no longer carries an HLE benchmark, and
@@ -35,6 +35,13 @@ describe('source registry', () => {
     const ids = sources.map((s) => s.id);
     expect(ids).not.toContain('leaderboard-epoch-hle');
     expect(ids).not.toContain('reddit-stablediffusion');
+  });
+
+  // Retired 2026-11-28 on pick counts over 61 reports: nstc 0, samsung-semiconductor 1.
+  it('no longer lists the retired nstc and samsung-semiconductor feeds', () => {
+    const ids = sources.map((s) => s.id);
+    expect(ids).not.toContain('nstc');
+    expect(ids).not.toContain('samsung-semiconductor');
   });
 
   it('every itemType referenced exists in ItemSchemas', () => {

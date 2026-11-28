@@ -90,3 +90,13 @@ export function arxivKeywordGroups(reg) {
     (g) => g.keywords.length > 0,
   );
 }
+
+// Union of headline terms across all non-off interests. Deduped. The whole
+// vocabulary of the Stage 1 headline pre-filter (src/lib/headline-filter.js):
+// turning an interest off, or adding one, changes the filter with no code edit.
+export function headlineTerms(reg) {
+  const terms = Object.values(reg.interests)
+    .filter((e) => e.level !== 'off')
+    .flatMap((e) => e.headlines ?? []);
+  return [...new Set(terms)];
+}

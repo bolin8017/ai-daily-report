@@ -45,7 +45,7 @@ Same fields as hn.
 
 ### chinese_community (cap 6)
 
-Source: feeds items where `source` ∈ {`segmentfault`, `oschina`, `ithome` (iThome), `technews-tw` (TechNews)}. `ithome` and `technews-tw` are also routed to the market feed; when the same URL is picked in both sections, the merge step keeps the 市場 copy and drops this one, so pick on merit and do not skip an item because it might also appear there.
+Source: feeds items where `source` ∈ {`segmentfault`, `oschina`, `ithome` (iThome), `technews-tw` (TechNews)}. `ithome` and `technews-tw` are also routed to the market feed; when the same URL is picked in both sections, the merge step keeps the 市場 copy and drops this one, so pick on merit and do not skip an item because it might also appear there. `technews-tw` arrives pre-filtered to headlines that name an AI, semiconductor, memory / storage or server topic or company; a keyword match is not a pick, and the include / exclude rules below still decide.
 
 - **Include:** 中文 AI 應用實作、工作 case study、台廠 AI 落地、aiDAPTIV 相關中文討論、技術深度文。
 - **Exclude:** 純翻譯外文新聞、賣課廣告、招聘、低 substance prompt 工程教學。

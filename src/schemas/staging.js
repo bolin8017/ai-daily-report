@@ -69,5 +69,21 @@ export const StagingMetadataSchema = z.object({
         .optional(),
     })
     .optional(),
+  // Per-source yield of the headline pre-filter (src/lib/headline-filter.js):
+  // one record per opted-in source that delivered items this run, so at most
+  // as many entries as there are `headlineFilter` sources. Counts cover the
+  // whole collect pull (up to 16 days of entries on the Miniflux path), not
+  // one day. A sibling of `sources` for the same invariant reason as
+  // feeds_sections. Optional: absent when no opted-in source delivered.
+  headline_filter: z
+    .record(
+      z.string(),
+      z.object({
+        delivered: z.number().int().nonnegative(),
+        kept: z.number().int().nonnegative(),
+        dropped: z.number().int().nonnegative(),
+      }),
+    )
+    .optional(),
   degraded: z.array(z.string()).default([]),
 });
