@@ -113,6 +113,19 @@ export function retriesImmediately(id, exitCode) {
   return (getStage(id).immediateRetryExitCodes ?? []).includes(exitCode);
 }
 
+// An expired `claude -p` login. Two outages 30 days apart (2026-08-26,
+// 2026-09-26) and the eight failed days of 2026-11-21 → 11-28 were this one
+// failure mode: only an interactive /login fixes it, so a re-run on the same
+// credential fails identically however long it waits. Matched against the
+// stage's recorded error (stage-error.js), because curate.sh exits 1 for auth
+// and transient alike. One definition, shared by the sequencer's recovery pass
+// (which skips these) and the production notices (which name the remedy).
+const AUTH_EXPIRED_ERROR = /OAuth session expired|Failed to authenticate/i;
+
+export function isAuthExpiredError(error) {
+  return AUTH_EXPIRED_ERROR.test(error ?? '');
+}
+
 export function allStageIds() {
   return STAGES.map((s) => s.id);
 }

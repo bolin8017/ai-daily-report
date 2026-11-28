@@ -388,7 +388,7 @@ Production runs under **Hermes cron** at 07:00 Asia/Taipei, with Telegram delive
 Reports accumulate forever, but the `data` orphan branch is cloned on every container run and every CI build — an unbounded archive there would slow both. So the report store is split:
 
 - **Hot** — the most recent `HOT_DAYS` (default 60) of `data/reports/*.json` plus `data/feeds-snapshot.json` live on the `data` branch, always present after a clone.
-- **Cold** — older reports are packed monthly into `reports-YYYY-MM.tar.gz` (+ a `.sha256`) and uploaded to **GitHub Releases** under `archive-YYYY-MM` tags. `scripts/archive-month.sh` runs monthly under Hermes cron, removes the now-archived files from the `data` branch, and is idempotent (skips a month whose Release already exists).
+- **Cold** — older reports are packed monthly into `reports-YYYY-MM.tar.gz` (+ a `.sha256`) and uploaded to **GitHub Releases** under `archive-YYYY-MM` tags. `scripts/archive-month.sh` runs monthly under Hermes cron, removes the now-archived files from the `data` branch, and is idempotent: a month whose Release already has both assets is not re-uploaded, but any of its files still on `data` (a removal that failed last time) are removed once the existing tarball is verified (sha256 + every file present); a short tarball removes nothing and exits 2.
 
 At CI build time `scripts/hydrate-archive.sh` pulls the last `HYDRATE_MONTHS` (default 12) months of cold tarballs back into `data/reports/` so 11ty can paginate them into archive pages. Both scripts talk to the GitHub REST API directly with **curl**, not the `gh` CLI — the production runtime isn't guaranteed to have `gh` installed, and adding it just for an upload wasn't worth the dependency.
 

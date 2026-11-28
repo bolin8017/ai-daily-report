@@ -37,7 +37,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { allStageIds } from '../pipeline/stages.js';
+import { allStageIds, isAuthExpiredError } from '../pipeline/stages.js';
 import { DEFAULT_LOOKBACK_DAYS, scanReportGaps } from './report-gaps.js';
 import { parseStageResults, summarizeStages } from './stage-results.js';
 
@@ -84,10 +84,24 @@ export function decideNotice(latest, { nowMs, delivered = {}, pidAlive = true })
   }
 
   if (latest.status === 'succeeded') {
-    return delivered.success ? null : { marker: 'success', text: renderSuccess(latest) };
+    if (!delivered.success) return { marker: 'success', text: renderSuccess(latest) };
+    // The deadline also gets a notice of its own, headed by the action: one
+    // line near the bottom of a message that opens "completed successfully"
+    // was read as good news on each of the 8 days before the 2026-11-21 expiry.
+    // One notice per monitor tick, so this goes out on the tick after success.
+    const marker = authWarnMarker(latest, nowMs);
+    if (authWarning(latest.auth) && !delivered[marker]) {
+      return { marker, text: renderAuthWarning(latest) };
+    }
+    return null;
   }
   if (latest.status === 'failed') {
-    return delivered.failed ? null : { marker: 'failed', text: renderFailure(latest) };
+    // An expired login is said again every few hours for as long as a /login
+    // can still save the day's report: one notice at ~07:46 followed by 23
+    // hours of silence is how eight days in a row were lost. Any other failure
+    // keeps its single notice.
+    const marker = authFailedMarker(latest, nowMs);
+    return delivered[marker] ? null : { marker, text: renderFailure(latest) };
   }
   if (latest.status === 'running') {
     // The runner died without writing a final state — report the orphan once.
@@ -107,6 +121,37 @@ export function decideNotice(latest, { nowMs, delivered = {}, pidAlive = true })
     }
   }
   return null;
+}
+
+const AUTH_REPEAT_HOURS = 4;
+
+function reportDay(nowMs) {
+  const tz = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
+  return new Date(nowMs).toLocaleDateString('sv-SE', { timeZone: tz });
+}
+
+// Marker a failed run's notice is recorded under. `failed` (once per run)
+// unless the run died on an expired login AND its report day is still running,
+// in which case the marker carries the day and the 4-hour bucket's first hour
+// (`failed-auth-2026-11-25-08`), so each bucket gets one notice. Shared with
+// cmdMonitor, which has to look the same name up on disk.
+function authFailedMarker(latest, nowMs) {
+  const today = reportDay(nowMs);
+  if (!isAuthFailure(latest.stages) || latest.report_date !== today) return 'failed';
+  const tz = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
+  const hour = Number.parseInt(
+    new Date(nowMs).toLocaleTimeString('sv-SE', { timeZone: tz }).slice(0, 2),
+    10,
+  );
+  const bucket = Math.floor(hour / AUTH_REPEAT_HOURS) * AUTH_REPEAT_HOURS;
+  return `failed-auth-${today}-${String(bucket).padStart(2, '0')}`;
+}
+
+// Keyed by the run's own report day rather than the clock: `auth.days_left` is
+// measured when the run starts, so re-announcing it after midnight would repeat
+// yesterday's number as today's.
+function authWarnMarker(latest, nowMs) {
+  return `auth-${latest.report_date ?? reportDay(nowMs)}`;
 }
 
 const BAD_STATUS = new Set(['failed', 'blocked']);
@@ -188,7 +233,6 @@ export function collectHealth(stagingDir) {
 // say it out loud. Cross-day state (star-history, seen-repos) makes a missed
 // day unrecoverable after 24h, which is why a week of warning matters.
 const AUTH_WARN_DAYS = 7;
-const AUTH_EXPIRED_ERROR = /OAuth session expired|Failed to authenticate/i;
 
 /**
  * Read the claude credential's refresh-token deadline.
@@ -226,24 +270,56 @@ function authWarning(auth) {
 // Did this run die on expired auth? The four curators fan out in parallel, so
 // the signature is all of them failing in ~2s with the same message; naming the
 // one remedy beats a stage table that looks like four separate problems.
-function authFailureRemedy(stages) {
-  const hit = Object.values(stages ?? {}).some(
-    (s) => s?.status === 'failed' && AUTH_EXPIRED_ERROR.test(s.error ?? ''),
+function isAuthFailure(stages) {
+  return Object.values(stages ?? {}).some(
+    (s) => s?.status === 'failed' && isAuthExpiredError(s.error),
   );
-  if (!hit) return null;
+}
+
+// The command is printed with this run's own state dir and wiki root so it can
+// be pasted as-is; the placeholders remain only for a state file written
+// before the run recorded them. A run given no --wiki-root gets none back.
+function authFailureRemedy(latest) {
+  if (!isAuthFailure(latest.stages)) return null;
+  const wikiRoot = latest.wiki_root === undefined ? '<wiki>' : latest.wiki_root;
   return [
     'this is an expired claude login, not a pipeline bug — only an interactive',
     'login fixes it: run /login on the host, then recover the SAME day',
     '(staging inputs are gone tomorrow):',
-    '  node src/ops/production-run.js run --state-dir <state-dir> \\',
-    '    --wiki-root <wiki> --recover-from curate.discoveries',
+    `  node src/ops/production-run.js run --state-dir ${latest.state_dir ?? '<state-dir>'} \\`,
+    `    ${wikiRoot ? `--wiki-root ${wikiRoot} ` : ''}--recover-from curate.discoveries`,
   ].join('\n');
+}
+
+// How many days in a row, ending yesterday, have no report. Today is left out:
+// it is the day this run can still save. 0 when the gap scan found yesterday's
+// report or could not run at all — an unknown count is not printed as a count.
+function lostStreak(latest) {
+  const missing = new Set(latest.publish?.missing_days ?? []);
+  const dayMs = Date.parse(`${latest.report_date}T00:00:00Z`);
+  if (!Number.isFinite(dayMs)) return 0;
+  let lost = 0;
+  while (missing.has(new Date(dayMs - (lost + 1) * 86_400_000).toISOString().slice(0, 10))) {
+    lost += 1;
+  }
+  return lost;
+}
+
+// The headline is the part of a notice that gets read. `FAILED` told the owner
+// that something broke; this says what to do, and how long it has been broken.
+function failureHeadline(latest) {
+  if (!isAuthFailure(latest.stages)) return '[ai-daily-report production] FAILED';
+  const lost = lostStreak(latest);
+  return (
+    '[ai-daily-report production] ACTION REQUIRED: claude login expired — run /login on the host' +
+    (lost > 0 ? ` (day ${lost + 1}, ${lost} reports lost)` : '')
+  );
 }
 
 export function renderFailure(latest) {
   const rc = latest.rc ?? {};
   return [
-    '[ai-daily-report production] FAILED',
+    failureHeadline(latest),
     `run_id: ${latest.run_id ?? '?'}`,
     `repo_run_id: ${latest.repo_run_id ?? '?'}`,
     `report_date: ${latest.report_date ?? '?'}`,
@@ -269,7 +345,7 @@ export function renderFailure(latest) {
     latest.publish?.missing_days?.length
       ? `missing reports (last ${DEFAULT_LOOKBACK_DAYS} days): ${latest.publish.missing_days.join(', ')}`
       : null,
-    authFailureRemedy(latest.stages),
+    authFailureRemedy(latest),
     `log: ${latest.log_file ?? '?'}`,
     '--- stage summary ---',
     renderStages(latest.stages),
@@ -306,6 +382,15 @@ export function renderSuccess(latest) {
   ]
     .filter((l) => l != null)
     .join('\n');
+}
+
+export function renderAuthWarning(latest) {
+  return [
+    `[ai-daily-report production] ACTION REQUIRED: ${authWarning(latest.auth)}`,
+    `report_date: ${latest.report_date ?? '?'} (this run succeeded)`,
+    'only an interactive login renews it; every run after the deadline fails',
+    'until someone does, and a missed day cannot be regenerated later.',
+  ].join('\n');
 }
 
 export function renderRunning(latest, elapsedMin) {
@@ -443,6 +528,30 @@ function remoteDataListing(logFd) {
 }
 
 /**
+ * The gap scan for a run that failed before the publish tail (which is where a
+ * successful run does it). Without this every failed run recorded
+ * `missing_days: null`, so the eighth failure notice in a row could not say it
+ * was the eighth. Today is never in the result: scanReportGaps stops at
+ * yesterday, and today is the day a same-day recovery can still produce.
+ *
+ * Fail-soft by construction: this runs while the run is already failing, quite
+ * possibly because the network is down, so a listing that cannot be produced —
+ * or throws — yields null and the original failure is reported untouched.
+ *
+ * @param {object} opts
+ * @param {string} opts.today YYYY-MM-DD (report timezone)
+ * @param {() => string|null} opts.listFn returns the origin/data listing
+ * @returns {string[]|null} missing days ascending, or null when unknown
+ */
+export function failedRunMissingDays({ today, listFn }) {
+  try {
+    return scanReportGaps({ listing: listFn(), today }).missingDays;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * POST a repository_dispatch to trigger the Pages build.
  *
  * The Authorization header goes into a 0600 file inside a 0700 temp dir and
@@ -572,6 +681,9 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
     pid: process.pid,
     log_file: logFile,
     skip_push: Boolean(skipPush),
+    // What a recovery command needs to be pasteable (see authFailureRemedy).
+    state_dir: path.resolve(stateDir),
+    wiki_root: wikiRoot ? path.resolve(wikiRoot) : null,
     stages: {},
     recovery: { attempted: [], retried: [], rerolled: [] },
     publish: {
@@ -658,6 +770,19 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
     // rehearsal: validate the local report only, no publish
     validateRc = runToLog('npm', ['run', 'validate:report'], logFd);
     base.rc.validate = validateRc;
+  } else {
+    // The pipeline itself failed: no publish tail, but still count the days
+    // already lost so the failure notice can lead with them.
+    base.publish.missing_days = failedRunMissingDays({
+      today: date,
+      listFn: () => remoteDataListing(logFd),
+    });
+    writeToFd(
+      logFd,
+      `[production:${runId}] gap scan (failed run): ${
+        base.publish.missing_days ? `${base.publish.missing_days.length} missing` : 'unavailable'
+      }\n`,
+    );
   }
 
   const finalRc =
@@ -735,6 +860,9 @@ export async function cmdMonitor({ stateDir, probe = deliveryPathUp }) {
   const markerFor = (m) => path.join(noticesDir, `${latest.run_id}-${m}`);
   const tz = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
   const staleMarker = `stale-${new Date().toLocaleDateString('sv-SE', { timeZone: tz })}`;
+  const nowMs = Date.now();
+  const authFailed = authFailedMarker(latest, nowMs);
+  const authWarn = authWarnMarker(latest, nowMs);
   const delivered = {
     '30m': existsSync(markerFor('30m')),
     '60m': existsSync(markerFor('60m')),
@@ -742,9 +870,11 @@ export async function cmdMonitor({ stateDir, probe = deliveryPathUp }) {
     orphan: existsSync(markerFor('orphan')),
     success: existsSync(markerFor('success')),
     [staleMarker]: existsSync(markerFor(staleMarker)),
+    [authFailed]: existsSync(markerFor(authFailed)),
+    [authWarn]: existsSync(markerFor(authWarn)),
   };
   const notice = decideNotice(latest, {
-    nowMs: Date.now(),
+    nowMs,
     delivered,
     pidAlive: isProcessAlive(latest.pid),
   });
