@@ -37,7 +37,7 @@ Generate stable, deterministic ids. Index `<i>` resets per sub-group, starts at 
 | Lobsters story | `pulse.lobsters.<i>:lobsters-<short>` | `pulse.lobsters.2:lobsters-abc123` |
 | MOPS / TWSE disclosure | `market.taiwan.<i>:mops-<ticker>-<YYYYMMDD>` | `market.taiwan.1:mops-8299-20260522` |
 | RSS article | `<section>.<sub>.<i>:<source>-<sha256(url):8>` | `pulse.ai_bloggers.0:simonwillison-3a9f2e1b` |
-| Leaderboard entry | `tech.benchmarks.<i>:<bench>-<model_id>` | `tech.benchmarks.0:mteb-bge-large-en-v1.5` |
+| Leaderboard entry | `tech.benchmarks.<i>:<bench>-<model_id>` | `tech.benchmarks.0:bfcl-<model_id>` |
 | Arxiv paper | `tech.models.<i>:arxiv-<paper_id>` | `tech.models.2:arxiv-2604.12345` |
 
 ## Audience tagging

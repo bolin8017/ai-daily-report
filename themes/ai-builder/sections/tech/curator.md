@@ -42,7 +42,7 @@ For each item: `id`, `title`, `url`, `audience`, `takeaway`, `companies` (vendor
 Source: feeds items where `source` ∈ {`hf-daily-papers` (HF Daily Papers), `arxiv-cs-ai`} + arxiv.json + hf_trending.json + model-release posts from the vendor feeds above.
 
 - **Include:** open-source / open-weight model releases (Mistral / DeepSeek / Qwen / Yi / Llama / Gemma / MiniMax / Allen AI / Cohere open), arxiv breakthroughs in retrieval / agent / reasoning / multimodal / long-context.
-- **Explicit 2026 Q1-Q2 watch list (surface if posted):** DeepSeek V4 (Pro 1.6T / Flash 284B, Apr 2026), Qwen 3.5 (397B MoE, Feb 2026) and Qwen 3.6 (35B-A3B, 27B, Apr 2026), Mistral Large 3 and Small 4 (Apache 2.0 shift), Yi-Coder updates, Llama 4, Gemma 4.
+- **What makes a model release worth including:** the weights or a model card are public, and the item states at least one thing a builder can act on — parameter / active-parameter count, context length, license, a measured benchmark against a named baseline, or hardware it runs on. A new generation or size from a major open-weight family (DeepSeek, Qwen, Mistral, Llama, Gemma, MiniMax and the like) clears this bar by default; a release that discloses none of those facts does not.
 - **Exclude:** commercial API-only model announcements (those go to `vendor`), minor version bumps (v1.0.1 → v1.0.2), derivative fine-tunes without benchmark breakthrough.
 
 For each item: `id`, `title`, `url`, `audience`, `takeaway`, `companies` (model maker).
@@ -107,7 +107,7 @@ For each item: `id`, `title` (e.g. "BFCL: <model> enters top-5"), `audience`, `t
 
 Source: feeds items where `source` ∈ {`vllm-releases`, `lmcache-releases`, `aidaptiv-phison-releases`, `sk-hynix-news` (SK Hynix News), `blocksandfiles` (BlocksAndFiles), `phison-blog` (Phison official blog), `samsung-semiconductor`}, plus `nvidia-developer-blog` posts that are KV-cache-tagged, + arxiv.json items matching `kv cache` / `memory-augmented LLM` / `inference quantization` / `sparse attention` / `flash attention` / `paged attention`.
 
-- **Include:** KV-cache mechanisms, SSD-as-memory architectures, on-device LLM frameworks, hardware AI accelerator news, HBM / DRAM industry events, **Phison aiDAPTIV+ Inference product news** (CES 2026 / GTC 2026 / Pascari X201 / D201 SSDs / 120B-model-on-32GB-DRAM demos).
+- **Include:** KV-cache mechanisms, SSD-as-memory architectures, on-device LLM frameworks, hardware AI accelerator news, HBM / DRAM industry events, **Phison aiDAPTIV+ Inference product news** (new aiDAPTIV+ releases, Pascari SSD launches, trade-show announcements, demos of large models running on small DRAM with SSD offload).
 - **`samsung-semiconductor` filter:** the feed is Samsung's global newsroom and is mostly consumer product PR (Galaxy devices, SmartThings, campaigns). Admit an item only when it is about memory, HBM, DRAM / NAND, SSD or foundry technology; skip the rest.
 - **Audience:** ALL items in this sub-group default `work` or `both`. NEVER pure `general`.
 
