@@ -63,7 +63,7 @@ polished blog post, so judge it on what the diff or release note says it does.
 
 Two failure modes to avoid, both observed:
 
-- **Naming without mechanism.** "廠商更新影片生成模型至 X 版,新增多模態管線" tells a
+- **Naming without mechanism.** 「廠商更新影片生成模型至 X 版，新增多模態管線」 tells a
   builder nothing. Say what changed and what it buys: which step count, which
   resolution, which attention variant, what the measured latency or memory
   figure is. If the source carries no mechanism at all, the item is a `models`
