@@ -46,6 +46,7 @@ import {
   getRepoTree,
   makeOctokit,
 } from './lib/github.js';
+import { DEFAULT_STAGED_PATH as LEADERBOARD_STAGED_PATH } from './lib/leaderboard-snapshots.js';
 import { minifluxConfigured } from './lib/miniflux-client.js';
 import { fetchPackageDownloads } from './lib/registry-downloads.js';
 import { tagItemScope } from './lib/scope.js';
@@ -132,6 +133,24 @@ export function mapResultsToLegacyShape(results, sources) {
       .filter((r) => r?.ok)
       .flatMap((r) => r.items ?? []),
   };
+  return out;
+}
+
+/**
+ * Today's rankings, keyed like the ledger (`data/leaderboard-snapshots.json`),
+ * for the publish step to promote. Only boards whose chain returned a ranking
+ * appear: a failed or skipped board stages nothing and keeps its ledger entry.
+ *
+ * @param {Record<string, object>} results - runAll results by source id
+ * @param {object[]} sources - resolved effective sources
+ * @returns {Record<string, object[]>}
+ */
+export function stagedLeaderboardSnapshots(results, sources) {
+  const out = {};
+  for (const id of leaderboardIdsOf(sources)) {
+    const snap = results[id]?.ok ? results[id].meta?.snapshot : null;
+    if (snap?.key && Array.isArray(snap.ranking)) out[snap.key] = snap.ranking;
+  }
   return out;
 }
 
@@ -370,6 +389,10 @@ async function main() {
   // tickers only; hf_trending: capped to 15; arxiv: topic-locked (≤30 on-theme)).
   const files = {
     'data/staging/leaderboards.json': raw.leaderboards ?? { ok: false, items: [] },
+    // Today's rankings, staged for run.sh's publish tail to promote into
+    // data/leaderboard-snapshots.json. Written every run (even empty) so a
+    // previous run's rankings are never what gets promoted.
+    [LEADERBOARD_STAGED_PATH]: stagedLeaderboardSnapshots(results, sources),
     'data/staging/mops.json': raw.mops ?? { ok: false, items: [] },
     'data/staging/hf_trending.json': {
       ...(raw.hf_trending ?? { ok: false, items: [] }),

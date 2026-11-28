@@ -1,6 +1,6 @@
 import { BENCH_LEADERBOARD_URL } from '../../lib/leaderboard-urls.js';
 import { defineProvider } from './_registry.js';
-import { diffSnapshots, loadPrevSnapshot, saveSnapshot } from './leaderboards-parsers/_base.js';
+import { diffSnapshots, loadPrevSnapshot } from './leaderboards-parsers/_base.js';
 import { fetchArtificialAnalysis } from './leaderboards-parsers/artificial-analysis.js';
 import { fetchBfcl } from './leaderboards-parsers/bfcl.js';
 import { fetchEpoch } from './leaderboards-parsers/epoch.js';
@@ -38,7 +38,7 @@ export async function leaderboardHtmlProvider(cfg, _ctx) {
   const benchKey = cfg.bench ?? cfg.parser;
   // cfg.snapshot re-bases a board whose upstream or ranked subset was replaced
   // (different model ids, a different population): the ledger entry under the
-  // old key is not comparable, so the board reads and writes a new key while
+  // old key is not comparable, so the board reads and stages a new key while
   // keeping its bench name and url. Its first ranking under that key is a
   // baseline, not news — the board has been seen before — so it emits nothing.
   const snapshotKey = cfg.snapshot ?? benchKey;
@@ -52,10 +52,14 @@ export async function leaderboardHtmlProvider(cfg, _ctx) {
     if (!ranking || ranking.length === 0) {
       return { ok: false, items: [], error: 'no rankings parsed' };
     }
+    // The ledger is the ranking as of the last PUBLISHED report, and this
+    // provider never writes it: the fresh ranking travels back in meta.snapshot,
+    // collect stages it, and the publish step promotes it. Advancing it here
+    // let every run that failed after collect consume that day's rank changes.
     const prev = await loadPrevSnapshot(snapshotKey);
-    await saveSnapshot(snapshotKey, ranking);
+    const meta = { snapshot: { key: snapshotKey, ranking } };
     if (cfg.snapshot && !prev?.length) {
-      return { ok: true, items: [] };
+      return { ok: true, items: [], meta };
     }
     const d = diffSnapshots(prev, ranking);
 
@@ -65,10 +69,11 @@ export async function leaderboardHtmlProvider(cfg, _ctx) {
     // full new_top_5, so a board still surfaces the first time we ever see it.
     const changed = (d.new_top_5?.length ?? 0) > 0 || (d.rank_changes?.length ?? 0) > 0;
     if (!changed) {
-      return { ok: true, items: [] };
+      return { ok: true, items: [], meta };
     }
     return {
       ok: true,
+      meta,
       items: [
         {
           bench: benchKey,

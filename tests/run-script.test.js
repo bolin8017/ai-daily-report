@@ -163,6 +163,49 @@ describe('run.sh publish decision', () => {
     expect(commitLine(r.log)).toBeUndefined();
   });
 
+  // col-5: the leaderboard baseline advances as part of the publish and only
+  // then. Promotion has to precede the commit (the commit carries the ledger).
+  it('promotes the staged leaderboard snapshots just before committing', () => {
+    for (const args of [['--full'], ['--recover-from', 'merge']]) {
+      fs.rmSync(sb.log, { force: true });
+      const { log } = runRun(args);
+      const promote = log.findIndex((l) => l.includes('leaderboard-snapshots.js promote'));
+      expect(promote).toBeGreaterThan(-1);
+      expect(log[promote + 1]).toMatch(/src\/lib\/commit\.js/);
+      expect(log.some((l) => l.includes('leaderboard-snapshots.js rollback'))).toBe(false);
+    }
+  });
+
+  // A rehearsal publishes nothing, so it must not move the baseline either:
+  // tomorrow's run would diff against rankings no reader ever saw.
+  it('does not promote on a no-push run', () => {
+    for (const [args, env] of [
+      [['--skip-push'], {}],
+      [['--analyze'], {}],
+      [['--recover-from', 'merge'], { SKIP_PUSH: '1' }],
+    ]) {
+      fs.rmSync(sb.log, { force: true });
+      const { log } = runRun(args, env);
+      expect(log.length).toBeGreaterThan(0);
+      expect(log.some((l) => l.includes('leaderboard-snapshots.js'))).toBe(false);
+    }
+  });
+
+  it('rolls the promotion back and fails when the commit fails', () => {
+    const r = runRun(['--full'], { STUB_FAIL: 'src/lib/commit.js' });
+    expect(r.status).not.toBe(0);
+    expect(r.log.at(-1)).toMatch(/leaderboard-snapshots\.js rollback/);
+  });
+
+  // The ledger is one output among several: failing to promote it must not
+  // strand a finished report unpublished.
+  it('still publishes when the promotion itself fails', () => {
+    const r = runRun(['--full'], { STUB_FAIL: 'leaderboard-snapshots.js promote' });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/leaderboard snapshot promotion failed/);
+    expect(commitLine(r.log)).toBeDefined();
+  });
+
   // Publishing nothing is a failure, not a quiet success: an empty commit set
   // means the stages did not produce what the run claims to have produced.
   it('fails rather than publishing nothing when no outputs exist', () => {
