@@ -187,15 +187,25 @@ function notableStages(stages) {
  * itself, so by the time the sequencer looks, metadata.json already carries
  * today's date and the stage is satisfied. That made the run state's collect
  * entry constant across every recorded run and hid a degraded collect
- * completely. Returns null when the metadata cannot be read, so a state entry
- * is never replaced by a guess.
+ * completely.
+ *
+ * Metadata that is missing, or dated another day, means collect died before
+ * writing it (staging persists across days, so the file on disk is yesterday's):
+ * reported as `failed` rather than echoing yesterday's health as today's.
  *
  * @param {string} stagingDir
- * @returns {{status: 'ok'|'degraded', error: string|null}|null}
+ * @param {string} date  the run's report date (YYYY-MM-DD)
+ * @returns {{status: 'ok'|'degraded'|'failed', error: string|null}}
  */
-export function collectHealth(stagingDir) {
+export function collectHealth(stagingDir, date) {
   const meta = readJson(path.join(stagingDir, 'metadata.json'));
-  if (!meta || typeof meta !== 'object') return null;
+  const found = meta && typeof meta === 'object' ? meta.date : undefined;
+  if (found !== date) {
+    return {
+      status: 'failed',
+      error: `collect wrote no metadata for ${date} (found ${found ?? 'none'})`,
+    };
+  }
   const sources = meta.sources && typeof meta.sources === 'object' ? meta.sources : {};
   const degraded = Array.isArray(meta.degraded) ? meta.degraded : [];
   // An empty bucket and the chain that emptied it are two measurements of one
@@ -708,18 +718,16 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
   const summary = summarizeStages(parseStageResults(readFileSync(logFile, 'utf8')));
   base.stages = summary.byStage;
   // Replace the sequencer's structurally-constant `collect: skipped` with what
-  // Stage 1 actually produced (see collectHealth). Left alone when the staging
-  // metadata is unreadable — an unknown collect is not a healthy one.
-  const health = collectHealth(path.join(REPO_ROOT, 'data', 'staging'));
-  if (health) {
-    base.stages.collect = {
-      cost_usd: 0,
-      tokens: 0,
-      ...(base.stages.collect ?? {}),
-      status: health.status,
-      error: health.error,
-    };
-  }
+  // Stage 1 actually produced (see collectHealth). This only labels the stage
+  // entry: the run verdict comes from the rc chain below, not from stage status.
+  const health = collectHealth(path.join(REPO_ROOT, 'data', 'staging'), date);
+  base.stages.collect = {
+    cost_usd: 0,
+    tokens: 0,
+    ...(base.stages.collect ?? {}),
+    status: health.status,
+    error: health.error,
+  };
   base.recovery.attempted = summary.attempted;
   base.recovery.retried = summary.retried;
   base.recovery.rerolled = summary.rerolled;

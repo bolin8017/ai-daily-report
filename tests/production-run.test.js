@@ -487,7 +487,9 @@ describe('renderSuccess', () => {
 // feed half and left no trace in the state or the notice.
 describe('collectHealth', () => {
   let dir;
+  let day;
   const write = (meta) => {
+    day = meta.date;
     dir = mkdtempSync(join(tmpdir(), 'collect-health-'));
     writeFileSync(join(dir, 'metadata.json'), JSON.stringify(meta));
     return dir;
@@ -500,7 +502,7 @@ describe('collectHealth', () => {
       sources: { feeds: { ok: true, count: 4563 }, trending: { ok: true, count: 25 } },
       degraded: [],
     });
-    expect(collectHealth(d)).toEqual({ status: 'ok', error: null });
+    expect(collectHealth(d, day)).toEqual({ status: 'ok', error: null });
     cleanup();
   });
 
@@ -510,7 +512,7 @@ describe('collectHealth', () => {
       sources: { feeds: { ok: true, count: 120 } },
       degraded: ['miniflux-feeds'],
     });
-    expect(collectHealth(d)).toEqual({
+    expect(collectHealth(d, day)).toEqual({
       status: 'degraded',
       error: 'degraded sources: miniflux-feeds',
     });
@@ -523,8 +525,8 @@ describe('collectHealth', () => {
       sources: { feeds: { ok: false, count: 0 }, trending: { ok: true, count: 25 } },
       degraded: [],
     });
-    expect(collectHealth(d).status).toBe('degraded');
-    expect(collectHealth(d).error).toMatch(/feeds=empty/);
+    expect(collectHealth(d, day).status).toBe('degraded');
+    expect(collectHealth(d, day).error).toMatch(/feeds=empty/);
     cleanup();
   });
 
@@ -536,7 +538,7 @@ describe('collectHealth', () => {
       sources: { feeds: { ok: true, count: 25 } },
       degraded: ['miniflux-feeds (2/49 unhealthy: oschina erroring, lwn stalled)'],
     });
-    expect(collectHealth(d)).toEqual({
+    expect(collectHealth(d, day)).toEqual({
       status: 'degraded',
       error: 'degraded sources: miniflux-feeds (2/49 unhealthy: oschina erroring, lwn stalled)',
     });
@@ -554,7 +556,7 @@ describe('collectHealth', () => {
       degraded: ['arxiv-cs-ai'],
       source_chains: { feeds: ['hackernews', 'lobsters'], arxiv: ['arxiv-cs-ai'] },
     });
-    expect(collectHealth(d)).toEqual({
+    expect(collectHealth(d, day)).toEqual({
       status: 'degraded',
       error: 'degraded sources: arxiv=empty (arxiv-cs-ai)',
     });
@@ -568,7 +570,7 @@ describe('collectHealth', () => {
       degraded: ['lobsters'],
       source_chains: { feeds: ['hackernews', 'lobsters'] },
     });
-    expect(collectHealth(d).error).toBe('degraded sources: lobsters');
+    expect(collectHealth(d, day).error).toBe('degraded sources: lobsters');
     cleanup();
   });
 
@@ -579,7 +581,7 @@ describe('collectHealth', () => {
       degraded: [],
       source_chains: { arxiv: ['arxiv-cs-ai'] },
     });
-    expect(collectHealth(d).error).toBe('degraded sources: arxiv=empty');
+    expect(collectHealth(d, day).error).toBe('degraded sources: arxiv=empty');
     cleanup();
   });
 
@@ -589,12 +591,30 @@ describe('collectHealth', () => {
       sources: { arxiv: { ok: false, count: 0 } },
       degraded: ['arxiv-cs-ai'],
     });
-    expect(collectHealth(d).error).toBe('degraded sources: arxiv=empty, arxiv-cs-ai');
+    expect(collectHealth(d, day).error).toBe('degraded sources: arxiv=empty, arxiv-cs-ai');
     cleanup();
   });
 
-  it('returns null when the staging metadata is unreadable, leaving the state as-is', () => {
-    expect(collectHealth(join(tmpdir(), 'definitely-not-a-staging-dir'))).toBeNull();
+  // ops-5: collect.js dying before it writes metadata left yesterday's file in
+  // place, and the notice then showed yesterday's `collect: ok` as today's.
+  it("reports failed when the metadata is another day's", () => {
+    const d = write({
+      date: '2026-08-06',
+      sources: { feeds: { ok: true, count: 9 } },
+      degraded: [],
+    });
+    expect(collectHealth(d, '2026-08-07')).toEqual({
+      status: 'failed',
+      error: 'collect wrote no metadata for 2026-08-07 (found 2026-08-06)',
+    });
+    cleanup();
+  });
+
+  it('reports failed when the staging metadata is missing', () => {
+    expect(collectHealth(join(tmpdir(), 'definitely-not-a-staging-dir'), '2026-08-07')).toEqual({
+      status: 'failed',
+      error: 'collect wrote no metadata for 2026-08-07 (found none)',
+    });
   });
 });
 
