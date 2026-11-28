@@ -46,6 +46,8 @@ import {
   getRepoTree,
   makeOctokit,
 } from './lib/github.js';
+import { filterHeadlines, headlineFilterNote } from './lib/headline-filter.js';
+import { headlineTerms, loadInterests } from './lib/interests.js';
 import { DEFAULT_STAGED_PATH as LEADERBOARD_STAGED_PATH } from './lib/leaderboard-snapshots.js';
 import { minifluxConfigured } from './lib/miniflux-client.js';
 import { fetchPackageDownloads } from './lib/registry-downloads.js';
@@ -234,6 +236,32 @@ export function stagedLeaderboardSnapshots(results, sources) {
     if (snap?.key && Array.isArray(snap.ranking)) out[snap.key] = snap.ranking;
   }
   return out;
+}
+
+/**
+ * Run the headline pre-filter with the active theme's vocabulary.
+ *
+ * Fail-soft: if the vocabulary cannot be loaded the items pass through
+ * unfiltered and `error` says why. A broken interests.yaml must cost a larger
+ * prompt, not the three feeds.
+ *
+ * @param {object[]} items - raw feed items
+ * @param {object[]} sources - resolved effective sources
+ * @param {() => Promise<string[]>} [loadTerms] - injectable for tests
+ * @returns {Promise<{items: object[], stats: object, error?: string}>}
+ */
+export async function applyHeadlineFilter(
+  items,
+  sources,
+  loadTerms = async () => headlineTerms(await loadInterests()),
+) {
+  const sourceIds = sources.filter((s) => s.headlineFilter).map((s) => s.id);
+  if (sourceIds.length === 0) return { items, stats: {} };
+  try {
+    return filterHeadlines(items, { sourceIds, terms: await loadTerms() });
+  } catch (err) {
+    return { items, stats: {}, error: err.message };
+  }
 }
 
 const TZ = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
@@ -462,8 +490,23 @@ async function main() {
 
   // Phase 4b — section-aware feed slices (sole feed staging after Plan 5 cutover).
   // Built from RAW feed items, which still carry published/score/_scope.
+  // Sources with `headlineFilter: true` (high-volume general news desks) keep
+  // only items whose title names something the theme follows. Applied here, on
+  // the merged feed items, so it covers the Miniflux pull and the chain-fetch
+  // fallback alike; the snapshot, source-dates and the discoveries funnel above
+  // still see every item. A source filtered down to zero is quiet, not degraded.
   const sectionMap = await loadSectionMap();
-  const sectionSlices = buildSectionFeedSlices(raw.feeds.items, { sectionMap, date });
+  const headline = await applyHeadlineFilter(raw.feeds.items ?? [], allSources);
+  if (headline.error) {
+    banner(`headline filter SKIPPED (feeds pass unfiltered): ${headline.error}`);
+  } else if (Object.keys(headline.stats).length) {
+    banner(`headline filter: ${headlineFilterNote(headline.stats)}`);
+  }
+  const sectionSlices = buildSectionFeedSlices(headline.items, {
+    sectionMap,
+    date,
+    delivered: new Set(Object.keys(headline.stats)),
+  });
   const shippedSlice = buildShippedSlice(condensed);
 
   // Phase 5 — write staging files for Stage 2 (agent analysis)
@@ -543,6 +586,10 @@ async function main() {
       // Per-feed Miniflux health (sibling of `sources`, same invariant): the
       // unhealthy feeds behind a `miniflux-feeds (… unhealthy …)` degraded note.
       ...(raw._feedHealth ? { miniflux_feed_health: raw._feedHealth } : {}),
+      // Per-source yield of the headline pre-filter (sibling of `sources`,
+      // same invariant): how many items each opted-in source delivered, kept
+      // and dropped. Bounded by the number of opted-in sources.
+      ...(Object.keys(headline.stats).length ? { headline_filter: headline.stats } : {}),
       degraded: raw._degraded ?? [],
     },
   };

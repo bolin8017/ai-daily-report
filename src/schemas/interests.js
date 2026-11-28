@@ -5,6 +5,9 @@ const TopicSchema = z.object({
   label: z.string(),
   github: z.array(z.string().min(1)).default([]),
   arxiv: z.array(z.string().min(1)).default([]),
+  // Terms a headline must contain to pass the Stage 1 pre-filter on sources
+  // with `headlineFilter: true` (src/lib/headline-filter.js).
+  headlines: z.array(z.string().min(1)).default([]),
   note: z.string().optional(),
 });
 

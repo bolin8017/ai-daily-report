@@ -1,11 +1,15 @@
 import { hnChain, rssWithCloudFallback } from './presets.js';
 
-function rss(id, label, category, url, extras = {}) {
+// `headlineFilter: true` opts the source into the Stage 1 headline pre-filter
+// (src/lib/headline-filter.js): only items whose title contains a `headlines`
+// term from the theme's interests.yaml reach the curators.
+function rss(id, label, category, url, { headlineFilter, ...extras } = {}) {
   return {
     id,
     label,
     category,
     itemType: 'rss-post',
+    ...(headlineFilter ? { headlineFilter: true } : {}),
     chain: rssWithCloudFallback({ url, sourceName: id, category, ...extras }),
   };
 }
@@ -362,8 +366,14 @@ export default [
   rss('techorange', 'TechOrange', '台灣媒體', 'https://techorange.com/feed/', {
     homepageUrl: 'https://buzzorange.com/techorange/',
   }),
+  // technews-tw, money-udn-tech and techbang are general news desks: ~77, ~87
+  // and ~17 headlines a day, of which the curators picked 3.0%, 3.1% and 2.0%
+  // over 61 reports (2026-09-20 → 2026-11-28). They are pre-filtered by
+  // headline; on those reports the filter keeps 323 of the 328 picked items and
+  // drops 43%, 60% and 44% of what the feeds delivered.
   rss('technews-tw', 'TechNews', '台灣媒體', 'https://technews.tw/feed/', {
     homepageUrl: 'https://technews.tw/',
+    headlineFilter: true,
   }),
   // DIGITIMES dropped 2026-05-25: its RSS (/rss/all.xml) now 404s and the site
   // blocks scrapers, so the chain returned 0 items every run. Replaced by the
@@ -381,10 +391,12 @@ export default [
     'https://money.udn.com/rssfeed/news/1001/5591?ch=money',
     {
       homepageUrl: 'https://money.udn.com/money/cate/5591',
+      headlineFilter: true,
     },
   ),
   rss('techbang', 'T客邦', '台灣媒體', 'https://feeds.feedburner.com/techbang', {
     homepageUrl: 'https://www.techbang.com/',
+    headlineFilter: true,
   }),
 
   // === Market / Policy (4) ===
