@@ -3,6 +3,14 @@
    NYT / FT mobile pattern — editorial anchor belongs in the synthesis tab,
    not as a persistent header above all tabs (which forces scrolling past
    it on every tab visit). #}
+{% macro sourceLinks(links) %}
+{%- if links and (links | length) %}
+        <p class="source-links">
+          <em>來源：</em>
+          {%- for sid in links %}<a href="#{{ sid }}" target="_self" class="xref">{{ sid }}</a>{% if not loop.last %} · {% endif %}{%- endfor %}
+        </p>
+{%- endif %}
+{% endmacro %}
 <section class="section-signals tab-panel active" id="signals" role="tabpanel" aria-labelledby="tab-signals">
 
   {% if report.lead and report.lead.html %}
@@ -31,13 +39,10 @@
         <strong>{{ s.title }}</strong>
         {% if s.body %}<p>{{ s.body }}</p>{% endif %}
         {% if s.mechanism %}<p class="mechanism"><em>機制：</em>{{ s.mechanism }}</p>{% endif %}
+        {% if s.evidence %}<p class="signal-evidence"><em>佐證：</em>{{ s.evidence }}</p>{% endif %}
+        {% if s.cross_source %}<p class="cross-source"><em>跨來源：</em>{{ s.cross_source }} 則</p>{% endif %}
         {% if s.product_opportunity %}<p class="opportunity"><em>機會：</em>{{ s.product_opportunity }}</p>{% endif %}
-        {% if s.source_links and (s.source_links | length) %}
-        <p class="source-links">
-          <em>來源：</em>
-          {%- for sid in s.source_links %}<a href="#{{ sid }}" target="_self" class="xref">{{ sid }}</a>{% if not loop.last %} · {% endif %}{%- endfor %}
-        </p>
-        {% endif %}
+        {{ sourceLinks(s.source_links) }}
       </li>
       {%- endfor %}
     </ol>
@@ -51,6 +56,9 @@
       <span class="signal-marker signal-marker--sleeper">潛力訊號</span>
       <strong>{{ report.signals.sleeper.title }}</strong>
       {% if report.signals.sleeper.body %}<p>{{ report.signals.sleeper.body }}</p>{% endif %}
+      {% if report.signals.sleeper.mechanism %}<p class="mechanism"><em>機制：</em>{{ report.signals.sleeper.mechanism }}</p>{% endif %}
+      {% if report.signals.sleeper.product_opportunity %}<p class="opportunity"><em>機會：</em>{{ report.signals.sleeper.product_opportunity }}</p>{% endif %}
+      {{ sourceLinks(report.signals.sleeper.source_links) }}
     </div>
   </div>
   {% endif %}
@@ -62,6 +70,9 @@
       <span class="signal-marker signal-marker--contrarian">逆向觀點</span>
       <strong>{{ report.signals.contrarian.title }}</strong>
       {% if report.signals.contrarian.body %}<p>{{ report.signals.contrarian.body }}</p>{% endif %}
+      {% if report.signals.contrarian.verification %}<p class="verification"><em>驗證方式：</em>{{ report.signals.contrarian.verification }}</p>{% endif %}
+      {% if report.signals.contrarian.resolution_date %}<p class="verification"><em>驗證期限：</em>{{ report.signals.contrarian.resolution_date }}</p>{% endif %}
+      {{ sourceLinks(report.signals.contrarian.source_links) }}
     </div>
   </div>
   {% endif %}

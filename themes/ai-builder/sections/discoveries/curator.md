@@ -2,8 +2,7 @@
 
 (The shared voice rules `_shared.md` are concatenated before this prompt by the orchestrator.)
 
-You curate the **新發現** section. Read this staging file via the Read tool:
-- `data/staging/feeds-discoveries.json` — `{ candidates: [...], watchlist: [...], stats }`. Each item
+You curate the **新發現** section. Your input is `feeds-discoveries.json` — `{ candidates: [...], watchlist: [...], stats }`. Each item
   carries `full_name`, `url`, `description`, `readme_excerpt`, `stars`, `stars_today`, `velocity_per_day`,
   `repo_age_days`, `eng_score`, `eng_signals`, `validation_refs`, `excellence_score`, `source`.
   **`description` and `readme_excerpt` are your main evidence for the (a)-specific test** — ground the
@@ -20,7 +19,7 @@ Route items by `source` field:
 - `source: "github-developers"` → `dev_watch` group
 - All others → `rising` group
 
-Write strict JSON matching `DiscoveriesCuratedSchema` to `data/staging/curated/discoveries.json`.
+Your reply is the strict JSON object matching `DiscoveriesCuratedSchema`.
 
 ## Output structure
 
@@ -109,7 +108,6 @@ hard-reject dotfiles, config repos, templates, and toys.
 - `name` — the `full_name` (e.g. `"huggingface/smollm"`)
 - `url` — copied from staging
 - `stars` — copied from staging (may be null)
-- `language` — copied from staging (may be null)
 - `audience` — `both` if topic touches KV-cache / on-device LLM / inference / hardware AI memory / MCP;
   `work` if narrow builder tooling; `general` otherwise
 - `novelty_strength` — coarse band based on novelty:

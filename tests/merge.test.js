@@ -6,6 +6,7 @@ import { BENCH_LEADERBOARD_URL } from '../src/lib/leaderboard-urls.js';
 import {
   buildDiscoveriesSection,
   composeReport,
+  dedupeAcrossSections,
   extractIdSpace,
   findDanglingSourceLinks,
   idPrefix,
@@ -441,6 +442,96 @@ describe('composeReport', () => {
 // (often 404) url every day. merge deterministically replaces it with the
 // canonical leaderboard url, and strips the url from a ghost benchmark that has
 // no backing leaderboard (e.g. an MTEB item invented from a stale prompt).
+describe('dedupeAcrossSections', () => {
+  const pulseItem = (i, url) => ({
+    id: `pulse.chinese_community.${i}:technews-tw-0000000${i}`,
+    title: 't',
+    url,
+    audience: 'general',
+  });
+  const marketItem = (i, url) => ({
+    id: `market.taiwan.${i}:technews-tw-1111111${i}`,
+    title: 't',
+    url,
+    audience: 'general',
+  });
+
+  it('drops the pulse.chinese_community copy of a url also in market.taiwan', () => {
+    const curated = {
+      pulse: {
+        chinese_community: [
+          pulseItem(0, 'https://technews.tw/a/?utm_source=x'),
+          pulseItem(1, 'https://technews.tw/b'),
+        ],
+      },
+      market: { taiwan: [marketItem(0, 'https://TECHNEWS.tw/a')] },
+    };
+    const { curated: out, dropped } = dedupeAcrossSections(curated);
+    expect(out.pulse.chinese_community.map((i) => i.url)).toEqual(['https://technews.tw/b']);
+    expect(out.market.taiwan).toHaveLength(1);
+    expect(dropped).toEqual([
+      expect.stringContaining('pulse.chinese_community.0:technews-tw-00000000'),
+    ]);
+    // input untouched
+    expect(curated.pulse.chinese_community).toHaveLength(2);
+  });
+
+  it('is a no-op when sections are absent or urls differ', () => {
+    expect(dedupeAcrossSections({}).dropped).toEqual([]);
+    const curated = {
+      pulse: { chinese_community: [pulseItem(0, 'https://a.example/1')] },
+      market: { taiwan: [marketItem(0, 'https://a.example/2')] },
+    };
+    expect(dedupeAcrossSections(curated).dropped).toEqual([]);
+  });
+});
+
+describe('composeReport cross-section dedup', () => {
+  it('keeps market.taiwan, drops the pulse duplicate, and drops a signal link to it', async () => {
+    const curated = fixtureCurated();
+    curated.pulse.chinese_community = [
+      {
+        id: 'pulse.chinese_community.0:ithome-aaaaaaaa',
+        title: 't',
+        url: 'https://www.ithome.com.tw/news/1',
+        audience: 'general',
+      },
+    ];
+    curated.market.taiwan = [
+      {
+        id: 'market.taiwan.0:ithome-bbbbbbbb',
+        title: 't',
+        url: 'https://www.ithome.com.tw/news/1/',
+        audience: 'general',
+      },
+    ];
+    const report = await composeReport({
+      editorial: fixtureEditorial({
+        signals: {
+          focus: [
+            {
+              id: 'sig.focus.0',
+              title: 's',
+              body: 'b',
+              audience: 'general',
+              source_links: [
+                'pulse.chinese_community.0:ithome-aaaaaaaa',
+                'market.taiwan.0:ithome-bbbbbbbb',
+              ],
+            },
+          ],
+          predictions: [],
+        },
+      }),
+      curated,
+      themeName: 'ai-builder',
+    });
+    expect(report.pulse.chinese_community).toEqual([]);
+    expect(report.market.taiwan).toHaveLength(1);
+    expect(report.signals.focus[0].source_links).toEqual(['market.taiwan.0:ithome-bbbbbbbb']);
+  });
+});
+
 describe('composeReport benchmark URL cure', () => {
   function curatedWithBenchmarks(benchmarks) {
     return {

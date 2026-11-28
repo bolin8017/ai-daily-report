@@ -89,6 +89,22 @@ describe('SignalItem', () => {
     });
     expect(parsed.mechanism).toBe('because Y');
   });
+  it('declares the contrarian resolution_date + verification fields', () => {
+    const parsed = SignalItem.parse({
+      id: 'contrarian-x',
+      title: 'X',
+      resolution_date: '2027-03-31',
+      verification: 'check the 10-Q',
+    });
+    expect(parsed.resolution_date).toBe('2027-03-31');
+    expect(parsed.verification).toBe('check the 10-Q');
+  });
+  it('does not enforce a date format on resolution_date', () => {
+    expect(() => SignalItem.parse({ title: 'X', resolution_date: '2027 Q1' })).not.toThrow();
+  });
+  it('rejects a non-string verification', () => {
+    expect(() => SignalItem.parse({ title: 'X', verification: 3 })).toThrow();
+  });
 });
 
 describe('PredictionItem', () => {

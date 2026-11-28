@@ -100,6 +100,11 @@ export const SignalItem = z
     cross_source: z.number().optional(),
     product_opportunity: z.string().optional(),
     source_links: z.array(z.string()).optional(),
+    // Contrarian-only. The prompt demands both; before they were declared the
+    // model invented key names (`claim`, `prediction`, `status`). Free-form
+    // strings on purpose: archived reports must keep validating.
+    resolution_date: z.string().optional(),
+    verification: z.string().optional(),
   })
   .passthrough();
 
