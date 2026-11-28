@@ -373,6 +373,19 @@ describe('arxivRssProvider (one query per domain)', () => {
     expect(res.meta.failed_domains).toEqual([]);
   });
 
+  it("searches a domain's own categories from interests.yaml, the default ones elsewhere", async () => {
+    const fetchFeed = fixtureFetch();
+    await arxivRssProvider({}, { _fetchFeed: fetchFeed, _sleep: noSleep });
+    const cats = (url) => url.match(/cat:[A-Za-z.-]+/g).map((c) => c.slice(4));
+    for (const [url] of fetchFeed.mock.calls) {
+      if (domainOfUrl(url) === 'storage') {
+        expect(cats(url)).toEqual([...ARXIV_CATEGORIES, 'cs.AR', 'cs.DC', 'cs.OS', 'cs.PF']);
+      } else {
+        expect(cats(url)).toEqual(ARXIV_CATEGORIES);
+      }
+    }
+  });
+
   it('stages a paper only reachable through a storage-only category', async () => {
     const res = await arxivRssProvider({}, { _fetchFeed: fixtureFetch(), _sleep: noSleep });
     // KuroANN (cs.OS, cs.DB): in none of the default categories.
@@ -397,6 +410,24 @@ describe('arxivRssProvider (one query per domain)', () => {
     for (const d of ['generation', 'efficiency', 'agents']) {
       expect(res.meta.domains[d].recent).toBe(res.meta.domains[d].fetched);
     }
+  });
+
+  it('applies the storage quota from interests.yaml', async () => {
+    const thick = await parseFixture('storage');
+    // The three recent storage papers, repeated under new ids: 9 recent in all.
+    const recent = thick.items.slice(0, 3);
+    const more = [7, 8].flatMap((n) =>
+      recent.map((e) => ({
+        ...e,
+        id: e.id.replace('/abs/2611.', `/abs/261${n}.`),
+        link: (e.link ?? e.id).replace('/abs/2611.', `/abs/261${n}.`),
+      })),
+    );
+    const fetchFeed = fixtureFetch({
+      storage: async () => ({ ...thick, items: [...recent, ...more] }),
+    });
+    const res = await arxivRssProvider({}, { _fetchFeed: fetchFeed, _sleep: noSleep });
+    expect(res.meta.domains.storage).toEqual({ fetched: 9, recent: 9, staged: 3 });
   });
 
   it('stages cs.CV-only diffusion papers', async () => {
