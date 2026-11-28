@@ -99,7 +99,7 @@ Read the synthesizer prompt first (job, reader, grounding contract, per-section 
 
 沒有字數 target。唯一的長度規則：**什麼可以刪、刪掉讀者不會失去資訊？**
 
-但要注意：**5 分鐘咖啡 brief 的軟性目標還在**。外審 PM 說上一版讀 lead + signals 要 12 分鐘，signals / predictions 完全跳過。如果你的 lead 超過 3500 字 HTML 或者 predictions 超過 7 條，你很可能在 padding——回去砍一段，或改成更精簡的描述。
+但要注意：**5 分鐘咖啡 brief 的軟性目標還在**。外審 PM 說上一版讀 lead + signals 要 12 分鐘，signals / predictions 完全跳過。如果你的 lead 超過 3500 字 HTML 或者 predictions 超過 3 條，你很可能在 padding——回去砍一段，或改成更精簡的描述。
 
 #### 中文翻譯腔的 anti-patterns（12 個具體 pattern，來自中文編輯的 v1 審稿）
 

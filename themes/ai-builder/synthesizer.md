@@ -57,7 +57,7 @@ Raw staging (for cross-source synthesis when curated isn't enough):
 - `data/staging/arxiv.json` — recently-announced cs.LG / cs.CL papers. Each item's `published` is the arXiv **announcement** date, NOT the submission date: arXiv announces in daily batches, so most items share the *same* timestamp even though the work was often posted days earlier. A shared `published` is therefore **not** evidence of a "same-day" cluster or a research surge. Treat arxiv.json as a rolling pool of recent papers — never write that papers "dropped today", and never frame same-`published` papers as a temporal signal.
 
 Bounded cross-day context:
-- `data/staging/report-context.md` — local-only Hermes Wiki context selected for today's curated evidence. Use it to avoid forgetting tracked themes, predictions, and do-not-repeat warnings. Do not read the full Wiki.
+- `data/staging/report-context.md` — local-only Hermes Wiki context selected for today's curated evidence, plus this brief's own past predictions that are due for resolution today. Use it to avoid forgetting tracked themes and do-not-repeat warnings. Do not read the full Wiki.
 
 Recency (computed in code — do NOT do date math yourself):
 - `data/staging/source-ages.json` — each source URL's age in days (today − publish date). Use this for recency / "this-week" judgements; NEVER compute or infer dates yourself.
@@ -89,7 +89,8 @@ Recency (computed in code — do NOT do date math yourself):
     "focus": [/* 3-4 SignalItem */],
     "sleeper": {/* optional SignalItem */},
     "contrarian": {/* optional SignalItem */},
-    "predictions": [/* 5-7 PredictionItem */]
+    "predictions": [/* at most 3 PredictionItem */],
+    "prediction_updates": [/* one PredictionUpdate per due prediction in report-context.md */]
   }
 }
 ```
@@ -125,22 +126,23 @@ Use the same `SignalItem` field names as `focus`: `id`, `title`, `body`, `mechan
 
 Falsifiable binary prediction against consensus. Use exactly these `SignalItem` keys: `id`, `title`, `body` (the argument), `resolution_date` (string, ISO YYYY-MM-DD), `verification` (how to check it: which source, what counts as right or wrong), and `source_links` (stable curated ids). Do not invent other key names such as `claim`, `prediction` or `status`.
 
-## `signals.predictions` (5-7 entries)
+## `signals.predictions` (at most 3 entries)
 
 Binary predictions. Each **must** have `resolution_date` (ISO YYYY-MM-DD) — schema-enforced. Pipeline aborts if missing.
 
-**`status` is a strict enum.** ONLY these 4 string values are allowed; any other value (including `needs_revision`, `revised`, `partial`, `cancelled`, `superseded`, etc.) will cause schema rejection and abort the entire run:
+Three is a ceiling, not a target. Every prediction here is checked against the outcome on its `resolution_date` and scored in public as 命中 or 落空, so write only the ones you would stake the score on: a thin day gets one or two, and anything past the third is dropped by the merge step.
 
-- `"pending"` — not yet resolvable (default for new predictions)
-- `"resolved-yes"` — outcome happened by `resolution_date`
-- `"resolved-no"` — outcome did NOT happen by `resolution_date`
-- `"unverifiable"` — `resolution_date` passed but the outcome cannot be objectively determined (use this — NOT a made-up value — if the prediction's framing turned out ambiguous or the world changed in a way that makes the original question moot)
+`status` is always `"pending"` on a new prediction. Do not use any other value here; a past prediction is resolved through `prediction_updates`, never by re-emitting it.
 
 ## `signals.prediction_updates`
 
-Optional. Use it only when `data/staging/report-context.md` includes an explicit open prediction that today's evidence materially resolves or weakens.
+`data/staging/report-context.md` has a section **Predictions due for resolution**: past predictions of this brief whose `resolution_date` has arrived. For **each** one listed, return one entry `{id, status, note}`:
 
-If you include an update, emit a complete `PredictionItem` with `id`, `text`, `resolution_date`, `created` when available, and a strict enum `status`. Do not invent status values.
+- `id` — copied verbatim from that list (it looks like `2026-09-20:pred-some-slug`). Never write an id that is not in the list; the merge step drops it.
+- `status` — `"hit"` (the predicted outcome happened by its date), `"miss"` (it did not), or `"unclear"`.
+- `note` — one sentence in Traditional Chinese naming what settles it: the specific item in today's inputs, or what your Grep / Read lookup in staging found. Same prose rules as everywhere else — no ids or slugs in the sentence.
+
+Answer `"unclear"` whenever today's material does not settle the question; say in `note` what is missing. Do not settle a prediction from training knowledge or from how likely it seemed — a guessed verdict becomes a published score. An `unclear` prediction is offered again on a later day. If the section says none are due, omit `prediction_updates`.
 
 ## Cross-day context handling
 
@@ -156,6 +158,7 @@ Do not update persistent memory in this stage. Cross-day state is maintained by 
 - [ ] No 同週 / 同時 / 本週 / 今天 on any source whose `source-ages.json` age > 7; no claim / magnitude / "confirmed / 已量產" attributed to a named source beyond what its `takeaway` states; no `N倍` the source didn't state
 - [ ] No forward-looking number (future-year TAM, projected score) stated as fact — each carries 預計 / 預估 / 將 / 上看 / 有望
 - [ ] Every signals.focus entry has `mechanism` + `product_opportunity` + ≥2 source_links; thin day → fewer signals, not welded ones
-- [ ] Every prediction has ISO `resolution_date` (YYYY-MM-DD) and a strict-enum `status`
+- [ ] At most 3 predictions, each with ISO `resolution_date` (YYYY-MM-DD) and `status: "pending"`
+- [ ] One `prediction_updates` entry per due prediction listed in report-context, id copied verbatim; `unclear` wherever today's inputs do not settle it
 - [ ] lead.html passes the `quality.md` slop test (delete-test on every sentence); reader is the builder, not their boss
 - [ ] editorial.json excludes discoveries / pulse / market / tech sections; `schema_version: "2.1-editorial"`; `date` matches metadata.json
