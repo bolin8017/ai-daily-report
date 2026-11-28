@@ -9,6 +9,7 @@ import {
   arxivDomainNote,
   bucketSourceIds,
   HF_PAPERS_CAP,
+  hfListNote,
   mapResultsToLegacyShape,
   stagedLeaderboardSnapshots,
 } from '../src/collect.js';
@@ -256,5 +257,32 @@ describe('arxiv domain queries in the legacy shape', () => {
     expect(arxivDomainNote({ 'arxiv-cs-ai': { ok: true, items: [], meta: meta([]) } })).toBeNull();
     expect(arxivDomainNote({ 'arxiv-cs-ai': { ok: false, items: [], tier_used: -1 } })).toBeNull();
     expect(arxivDomainNote({})).toBeNull();
+  });
+});
+
+describe('hfListNote', () => {
+  const lists = ['global', 'text-to-image', 'text-to-video', 'image-to-video'];
+  it('names a failed HF list in the bounded-note style', () => {
+    const results = {
+      'hf-trending': {
+        ok: true,
+        items: [],
+        meta: {
+          queried_lists: lists,
+          failed_lists: [{ list: 'text-to-video', error: 'HTTP 503' }],
+        },
+      },
+    };
+    expect(hfListNote(results)).toBe('hf-trending (1/4 lists failed: text-to-video)');
+  });
+
+  it('adds no note when no list failed or the whole chain failed', () => {
+    expect(
+      hfListNote({
+        'hf-trending': { ok: true, items: [], meta: { queried_lists: lists, failed_lists: [] } },
+      }),
+    ).toBeNull();
+    expect(hfListNote({ 'hf-trending': { ok: false, items: [] } })).toBeNull();
+    expect(hfListNote({})).toBeNull();
   });
 });
