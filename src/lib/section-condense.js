@@ -33,6 +33,10 @@ const WINDOW_OVERRIDES = {
   // cleared the window at all.
   'comfyui-releases': 10,
   'diffusers-releases': 14,
+  // Low-frequency blogs (a post every 1-3 months); under the 4-day default they
+  // would never reach the curator.
+  'sander-dieleman': 30,
+  'fal-blog': 30,
 };
 
 const MS_PER_DAY = 86_400_000;

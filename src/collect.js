@@ -18,7 +18,7 @@ import './fetchers/providers/github-developers-api.js';
 import './fetchers/providers/github-developers-html.js';
 import './fetchers/providers/github-search-api.js';
 import './fetchers/providers/github-trending-html.js';
-import './fetchers/providers/hf-trending-json.js';
+import { capHfTrending } from './fetchers/providers/hf-trending-json.js';
 import './fetchers/providers/hn-firebase.js';
 import './fetchers/providers/jina-reader.js';
 import './fetchers/providers/leaderboard-html.js';
@@ -240,6 +240,25 @@ export function arxivDomainNote(results) {
 }
 
 /**
+ * One `metadata.degraded` note naming the HF trending lists whose query failed
+ * while the others still staged, e.g.
+ * `hf-trending (1/4 lists failed: text-to-video)`. Null when none failed, and
+ * when the whole chain failed (runAll already reports that by chain id).
+ *
+ * @param {Record<string, object>} results - runAll results by source id
+ * @returns {string|null}
+ */
+export function hfListNote(results) {
+  const r = results['hf-trending'];
+  const failed = r?.ok ? (r.meta?.failed_lists ?? []) : [];
+  if (failed.length === 0) return null;
+  const total = r.meta?.queried_lists?.length ?? failed.length;
+  return `hf-trending (${failed.length}/${total} lists failed: ${failed
+    .map((f) => f.list)
+    .join(', ')})`;
+}
+
+/**
  * Today's rankings, keyed like the ledger (`data/leaderboard-snapshots.json`),
  * for the publish step to promote. Only boards whose chain returned a ranking
  * appear: a failed or skipped board stages nothing and keeps its ledger entry.
@@ -343,6 +362,12 @@ async function main() {
   }
   // A failed arXiv domain query leaves the chain ok (the other domains still
   // stage), so it has to be named here or it leaves no trace.
+  const hfNote = hfListNote(results);
+  if (hfNote) {
+    banner(`hf-trending: ${hfNote}`);
+    raw._degraded ??= [];
+    raw._degraded.push(hfNote);
+  }
   const arxivNote = arxivDomainNote(results);
   if (arxivNote) {
     banner(`arxiv: ${arxivNote}`);
@@ -546,7 +571,7 @@ async function main() {
 
   // New IA-redesign fetchers are written raw (no condense step) since their
   // payloads are small + structured (leaderboards: 5 snapshots; mops: tracked
-  // tickers only; hf_trending: capped to 15; arxiv: ≤32 keyword-query papers by domain + ≤15 HF-only).
+  // tickers only; hf_trending: 15 global + 10 image/video-list items; arxiv: ≤32 keyword-query papers by domain + ≤15 HF-only).
   const files = {
     'data/staging/leaderboards.json': raw.leaderboards ?? { ok: false, items: [] },
     // Today's rankings, staged for run.sh's publish tail to promote into
@@ -556,7 +581,7 @@ async function main() {
     'data/staging/mops.json': raw.mops ?? { ok: false, items: [] },
     'data/staging/hf_trending.json': {
       ...(raw.hf_trending ?? { ok: false, items: [] }),
-      items: (raw.hf_trending?.items ?? []).slice(0, 15),
+      items: capHfTrending(raw.hf_trending?.items ?? []),
     },
     'data/staging/arxiv.json': raw.arxiv ?? { ok: false, items: [] },
     // Section slices are the sole feed staging (Plan 5 cutover — unified.json

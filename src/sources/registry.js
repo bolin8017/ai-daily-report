@@ -246,6 +246,54 @@ export default [
     {
       homepageUrl: 'https://github.com/leejet/stable-diffusion.cpp',
     },
+  ), // Blogs, measured 2026-11-28 (all HTTP 200): sander.ai 10 entries, newest post
+  // 2026-08-24 (a few posts a year, but the ones that explain how diffusion
+  // models work); blog.fal.ai 7 entries, newest 2026-10-20 (serving and
+  // inference engineering for image/video models); stable-diffusion-art.com 10
+  // entries, newest 2026-11-19 (hands-on workflow tutorials).
+  // stable-diffusion-art.com's robots.txt answers a Cloudflare challenge (403)
+  // from this host, so it cannot be read; the feed itself answers 200 to the
+  // default and the Miniflux user agent, and nothing disallows it explicitly.
+  rss('sander-dieleman', 'Sander Dieleman', 'diffusion-research', 'https://sander.ai/feed.xml', {
+    homepageUrl: 'https://sander.ai/',
+  }),
+  rss('fal-blog', 'fal Blog', 'diffusion-research', 'https://blog.fal.ai/rss/', {
+    homepageUrl: 'https://blog.fal.ai/',
+  }),
+  rss(
+    'stable-diffusion-art',
+    'Stable Diffusion Art',
+    'diffusion-research',
+    'https://stable-diffusion-art.com/feed/',
+    {
+      homepageUrl: 'https://stable-diffusion-art.com/',
+    },
+  ),
+
+  // GitHub Discussions of the two local-diffusion runtimes: the practitioner
+  // channel left after r/StableDiffusion was retired (2026-11-28). Measured
+  // 2026-11-28: HTTP 200, 25 entries (the Atom cap), ~0.5 new per day each.
+  // The `discussions_q=sort:date_created` query string is required: without it
+  // the feed is ordered by last activity, not by when a thread was opened.
+  // No title filter: help requests and measurements share the feed and there is
+  // no measured basis for a rule, so the tech curator prompt does the picking.
+  rss(
+    'comfyui-discussions',
+    'ComfyUI Discussions',
+    'diffusion-research',
+    'https://github.com/Comfy-Org/ComfyUI/discussions.atom?discussions_q=sort%3Adate_created',
+    {
+      homepageUrl: 'https://github.com/Comfy-Org/ComfyUI/discussions',
+    },
+  ),
+  rss(
+    'sdcpp-discussions',
+    'stable-diffusion.cpp Discussions',
+    'diffusion-research',
+    'https://github.com/leejet/stable-diffusion.cpp/discussions.atom?discussions_q=sort%3Adate_created',
+    {
+      homepageUrl: 'https://github.com/leejet/stable-diffusion.cpp/discussions',
+    },
   ),
 
   // === Video generation (2) ===
