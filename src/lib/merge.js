@@ -12,6 +12,7 @@
 import { EditorialSchema } from '../schemas/editorial.js';
 import { buildReportSchema } from '../schemas/report.js';
 import { BENCH_LEADERBOARD_URL, benchOf } from './leaderboard-urls.js';
+import { MAX_NEW_PREDICTIONS } from './predictions.js';
 import { canonicalRepoKey } from './repo-key.js';
 import { computeConfidence } from './report-confidence.js';
 import { lintReport } from './report-lint.js';
@@ -285,6 +286,9 @@ export function buildDiscoveriesSection(curatedDiscoveries, discoveriesStaging) 
  * @param {object} args.curated
  * @param {object} [args.meta]  optional report.meta observability block
  * @param {string} args.themeName  default "ai-builder"
+ * @param {{resolved: object[], scoreboard: object}|null} [args.predictionDay]
+ *   the day's prediction-ledger result (predictions.js stagePredictionDay);
+ *   null when the ledger could not be used
  * @returns {Promise<object>}  validated v2.1 report
  */
 export async function composeReport({
@@ -293,6 +297,7 @@ export async function composeReport({
   meta,
   themeName = 'ai-builder',
   discoveriesStaging = null,
+  predictionDay = null,
 }) {
   // 1. Validate editorial
   const editorialParsed = EditorialSchema.parse(editorial);
@@ -325,12 +330,25 @@ export async function composeReport({
     console.warn(`[merge] rewrote ${rewritten} source_link reference(s) to canonical curated ids`);
   }
 
-  // 4. Compose
+  // 4. Compose. The editorial's raw `prediction_updates` ({id, status, note}
+  // verdicts) never reach the report: the ledger turns the valid ones into the
+  // full resolved entries + running score the page renders.
+  const { prediction_updates: _verdicts, ...signals } = cured.signals;
+  if (signals.predictions.length > MAX_NEW_PREDICTIONS) {
+    console.warn(
+      `[merge] ${signals.predictions.length} new predictions — keeping the first ${MAX_NEW_PREDICTIONS}`,
+    );
+    signals.predictions = signals.predictions.slice(0, MAX_NEW_PREDICTIONS);
+  }
+  if (predictionDay) {
+    if (predictionDay.resolved.length > 0) signals.prediction_updates = predictionDay.resolved;
+    signals.prediction_scoreboard = predictionDay.scoreboard;
+  }
   const composed = {
     schema_version: 2.1,
     date: cured.date,
     lead: cured.lead,
-    signals: cured.signals,
+    signals,
   };
   // Observability block (assembled by the caller from per-stage sidecars).
   // Optional + pre-shaped; the report schema validates it as meta?.optional().

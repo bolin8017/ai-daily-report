@@ -38,6 +38,10 @@ commit_outputs() {
   fi
   local report_file="data/reports/${date}.json"
   local commit_paths=()
+  # The prediction ledger advances at publish too (see the leaderboard note
+  # below): merge only staged it, so a rehearsal's verdicts never become fact.
+  node src/lib/predictions.js promote "$date" ||
+    echo "[run] WARN: prediction ledger promotion failed — ledger not advanced" >&2
   # The leaderboard baseline advances here and nowhere else: collect only stages
   # today's rankings, so a run that never reaches this line (failed stage,
   # SKIP_PUSH rehearsal) leaves the ledger at the last published state and the
@@ -51,13 +55,16 @@ commit_outputs() {
   [ -f "data/seen-items.json" ] && commit_paths+=("data/seen-items.json")
   [ -f "data/star-history.json" ] && commit_paths+=("data/star-history.json")
   [ -f "data/leaderboard-snapshots.json" ] && commit_paths+=("data/leaderboard-snapshots.json")
+  [ -f "data/predictions.json" ] && commit_paths+=("data/predictions.json")
   if [ "${#commit_paths[@]}" -eq 0 ]; then
     echo "[run] no outputs to commit — exiting nonzero" >&2
     return 1
   fi
   echo "[run] committing ${#commit_paths[@]} files to data branch..."
   if ! node src/lib/commit.js "$date" "report: ${date} daily creative brief" "${commit_paths[@]}"; then
-    # Nothing was published, so the baseline goes back too.
+    # Nothing was published, so the ledgers go back too.
+    node src/lib/predictions.js rollback ||
+      echo "[run] WARN: prediction ledger rollback failed" >&2
     node src/lib/leaderboard-snapshots.js rollback ||
       echo "[run] WARN: leaderboard snapshot rollback failed" >&2
     return 1

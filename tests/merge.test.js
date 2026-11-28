@@ -544,6 +544,73 @@ describe('composeReport benchmark URL cure', () => {
   });
 });
 
+describe('composeReport — predictions', () => {
+  const pred = (id) => ({ id, text: `t ${id}`, resolution_date: '2026-09-01', status: 'pending' });
+  const editorialWith = (signals) => {
+    const ed = fixtureEditorial();
+    return { ...ed, signals: { ...ed.signals, ...signals } };
+  };
+
+  it('puts the ledger result in signals and never the raw verdicts', async () => {
+    const resolved = [
+      {
+        id: '2026-03-01:pred-a',
+        issued: '2026-03-01',
+        source_report: '2026-03-01',
+        text: 'A ships',
+        resolution_date: '2026-05-01',
+        status: 'hit',
+        resolved_on: '2026-05-24',
+        note: 'shipped',
+        unclear_on: [],
+      },
+    ];
+    const scoreboard = { hit: 1, miss: 0, unclear: 0, pending: 4 };
+    const report = await composeReport({
+      editorial: editorialWith({
+        prediction_updates: [
+          { id: '2026-03-01:pred-a', status: 'hit', note: 'shipped' },
+          { id: 'pred-invented', status: 'miss', note: 'x' },
+        ],
+      }),
+      curated: fixtureCurated(),
+      predictionDay: { resolved, scoreboard },
+    });
+    expect(report.signals.prediction_updates).toEqual(resolved);
+    expect(report.signals.prediction_scoreboard).toEqual(scoreboard);
+  });
+
+  it('omits both keys when the ledger was unavailable', async () => {
+    const report = await composeReport({
+      editorial: editorialWith({
+        prediction_updates: [{ id: '2026-03-01:pred-a', status: 'hit', note: 'shipped' }],
+      }),
+      curated: fixtureCurated(),
+    });
+    expect(report.signals).not.toHaveProperty('prediction_updates');
+    expect(report.signals).not.toHaveProperty('prediction_scoreboard');
+  });
+
+  it('omits prediction_updates when nothing was resolved, keeps the scoreboard', async () => {
+    const scoreboard = { hit: 0, miss: 0, unclear: 0, pending: 2 };
+    const report = await composeReport({
+      editorial: fixtureEditorial(),
+      curated: fixtureCurated(),
+      predictionDay: { resolved: [], scoreboard },
+    });
+    expect(report.signals).not.toHaveProperty('prediction_updates');
+    expect(report.signals.prediction_scoreboard).toEqual(scoreboard);
+  });
+
+  it('caps new predictions at 3 a day', async () => {
+    const report = await composeReport({
+      editorial: editorialWith({ predictions: ['a', 'b', 'c', 'd', 'e'].map(pred) }),
+      curated: fixtureCurated(),
+    });
+    expect(report.signals.predictions.map((p) => p.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
 describe('buildDiscoveriesSection', () => {
   const staging = {
     candidates: [

@@ -109,3 +109,13 @@ export const PredictionItem = z
     rationale: z.string().optional(),
   })
   .passthrough();
+
+// The verdict on one past prediction that report-context.md listed as due.
+// `id` is the ledger id copied verbatim from that list (never invented);
+// `unclear` means today's material does not settle it. Stage 4 drops an update
+// whose id is not in the day's due set.
+export const PredictionUpdate = z.object({
+  id: z.string(),
+  status: z.enum(['hit', 'miss', 'unclear']),
+  note: z.string(),
+});

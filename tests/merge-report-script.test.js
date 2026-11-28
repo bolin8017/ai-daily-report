@@ -90,6 +90,8 @@ function makeSandbox() {
     staging,
     ledger: path.join(root, 'data', 'seen-repos.json'),
     itemsLedger: path.join(root, 'data', 'seen-items.json'),
+    predictions: path.join(root, 'data', 'predictions.json'),
+    predictionsNext: path.join(staging, 'predictions.next.json'),
   };
 }
 
@@ -176,6 +178,85 @@ describe('merge-report.sh', () => {
     expect(readReport().pulse.hn).toHaveLength(1);
     expect(r.stderr).toMatch(/seen-items ledger NOT updated/);
     expect(fs.existsSync(sb.itemsLedger)).toBe(false);
+  });
+
+  // The prediction ledger: verdicts on due predictions are applied, an invented
+  // id is dropped (not fatal), today's predictions are appended — all staged
+  // under staging/ while the published ledger stays byte-identical, so a
+  // rehearsal cannot advance it. run.sh promotes the staged file at publish.
+  it('stages the prediction ledger and writes resolved items + scoreboard into the report', () => {
+    fs.writeFileSync(sb.ledger, '[]');
+    const entry = (id, resolution_date) => ({
+      id: `2025-12-01:${id}`,
+      issued: '2025-12-01',
+      source_report: '2025-12-01',
+      text: `text ${id}`,
+      resolution_date,
+      status: 'pending',
+      resolved_on: null,
+      note: null,
+      unclear_on: [],
+    });
+    const published = JSON.stringify({
+      updated: '2026-01-14',
+      predictions: [entry('pred-due', '2026-01-10'), entry('pred-later', '2026-06-01')],
+    });
+    fs.writeFileSync(sb.predictions, published);
+    const editorial = structuredClone(EDITORIAL);
+    editorial.signals.predictions = [
+      { id: 'pred-new', text: 'new one', resolution_date: '2026-04-01', status: 'pending' },
+    ];
+    editorial.signals.prediction_updates = [
+      { id: '2025-12-01:pred-due', status: 'miss', note: '到期日前沒有發布。' },
+      { id: 'pred-invented', status: 'hit', note: 'x' },
+    ];
+    fs.writeFileSync(path.join(sb.staging, 'editorial.json'), JSON.stringify(editorial));
+
+    const r = runMerge();
+    expect(r.stderr).not.toMatch(/syntax error/);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/dropped prediction_update for an id not due today: pred-invented/);
+    expect(r.stdout).toMatch(
+      /predictions \(local\) \+1 new, 1 resolved \(total 3: hit 0 \/ miss 1 \/ unclear 0 \/ pending 2\)/,
+    );
+
+    const { signals } = readReport();
+    expect(signals.prediction_updates).toHaveLength(1);
+    expect(signals.prediction_updates[0]).toMatchObject({
+      id: '2025-12-01:pred-due',
+      text: 'text pred-due',
+      status: 'miss',
+      note: '到期日前沒有發布。',
+      resolved_on: DATE,
+    });
+    expect(signals.prediction_scoreboard).toEqual({ hit: 0, miss: 1, unclear: 0, pending: 2 });
+
+    expect(fs.readFileSync(sb.predictions, 'utf8')).toBe(published);
+    const staged = fs.readFileSync(sb.predictionsNext, 'utf8');
+    expect(JSON.parse(staged).predictions.map((e) => [e.id, e.status])).toEqual([
+      ['2025-12-01:pred-due', 'miss'],
+      ['2025-12-01:pred-later', 'pending'],
+      [`${DATE}:pred-new`, 'pending'],
+    ]);
+
+    const report = fs.readFileSync(path.join(sb.root, 'data', 'reports', `${DATE}.json`), 'utf8');
+    expect(runMerge().status).toBe(0);
+    expect(fs.readFileSync(sb.predictionsNext, 'utf8')).toBe(staged);
+    const strip = (s) => s.replace(/"generated_at": "[^"]+"/, '');
+    expect(
+      strip(fs.readFileSync(path.join(sb.root, 'data', 'reports', `${DATE}.json`), 'utf8')),
+    ).toBe(strip(report));
+  });
+
+  // The sandbox is not a git repo: with no local ledger the data branch is
+  // unknowable, so nothing is staged and the report carries no prediction score.
+  it('still writes the report when the prediction ledger state is unknowable', () => {
+    fs.writeFileSync(sb.ledger, '[]');
+    const r = runMerge();
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/prediction ledger NOT updated/);
+    expect(readReport().signals).not.toHaveProperty('prediction_scoreboard');
+    expect(fs.existsSync(sb.predictionsNext)).toBe(false);
   });
 
   it('exits 1 when the editorial input is missing', () => {

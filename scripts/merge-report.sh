@@ -59,6 +59,7 @@ import {composeReport} from "./src/lib/merge.js";
 import {aggregateMeta} from "./src/lib/report-meta.js";
 import {appendSeen} from "./src/lib/seen-repos.js";
 import {recordShown} from "./src/lib/seen-items.js";
+import {stagePredictionDay} from "./src/lib/predictions.js";
 import {canonicalRepoKey} from "./src/lib/repo-key.js";
 
 const EDITORIAL_FILE = process.env.MERGE_EDITORIAL_FILE;
@@ -104,8 +105,26 @@ const meta = aggregateMeta({
   generatedAt: new Date().toISOString(),
 });
 
+// Prediction ledger: apply the verdicts on past predictions + append the new
+// ones, staged under STAGING_DIR for run.sh to promote at publish (a rehearsal
+// never advances data/predictions.json). Best-effort like the ledgers below:
+// on any failure the report is composed without resolved items or scoreboard.
+let predictionDay = null;
 try {
-  const report = await composeReport({editorial, curated, themeName: THEME, meta, discoveriesStaging});
+  predictionDay = stagePredictionDay(editorial.signals, DATE, {stagingDir: STAGING_DIR});
+  if (!predictionDay) {
+    console.error("[merge-report] WARN: prediction ledger NOT updated — report still written, without resolved predictions or scoreboard");
+  } else {
+    for (const id of predictionDay.dropped) console.error("[merge-report] WARN: dropped prediction_update for an id not due today: " + id);
+    const b = predictionDay.scoreboard;
+    console.log("[merge-report] predictions (" + predictionDay.provenance + ") +" + predictionDay.added + " new, " + predictionDay.resolved.length + " resolved (total " + predictionDay.total + ": hit " + b.hit + " / miss " + b.miss + " / unclear " + b.unclear + " / pending " + b.pending + ")");
+  }
+} catch (e) {
+  console.error("[merge-report] WARN: prediction ledger update failed (report still written): " + e.message);
+}
+
+try {
+  const report = await composeReport({editorial, curated, themeName: THEME, meta, discoveriesStaging, predictionDay});
   writeFileSync(REPORT_FILE, JSON.stringify(report, null, 2) + "\n");
   console.log("[merge-report] wrote " + REPORT_FILE + " schema_version=" + report.schema_version + (meta ? " meta=yes stages=" + Object.keys(meta.stages || {}).length : " meta=no"));
   try {
