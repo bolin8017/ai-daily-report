@@ -29,7 +29,7 @@ Every `cap N` below is a ceiling, not a quota: feed / model / paper items shown 
 
 ### vendor (cap 8) — 大廠技術
 
-Source: feeds items, matched by each item's `source` id: `anthropic-news`, `google-ai-blog`, `openai`, `microsoft-research-ai`, `aws-ml-blog`, `nvidia-developer-blog`, `meta-research`, the accelerator-vendor feeds (`trt-model-optimizer-releases`, `openvino-releases`, `rocm-blog`, `rocm-releases`), plus the image/video-generation feeds (`nvlabs-sana-commits`, `fastvideo-commits`, `nvidia-cosmos-commits`, `comfy-blog`, `comfyui-releases`, `diffusers-releases`, `sdcpp-commits`).
+Source: feeds items, matched by each item's `source` id: `anthropic-news`, `google-ai-blog`, `openai`, `microsoft-research-ai`, `aws-ml-blog`, `nvidia-developer-blog`, `meta-research`, the accelerator-vendor feeds (`trt-model-optimizer-releases`, `openvino-releases`, `rocm-blog`, `rocm-releases`), plus the image/video-generation feeds (`nvlabs-sana-commits`, `fastvideo-commits`, `nvidia-cosmos-commits`, `comfy-blog`, `comfyui-releases`, `diffusers-releases`, `sdcpp-commits`, `comfyui-discussions`, `sdcpp-discussions`).
 
 - **Substance test (include):** post contains model card details, API feature specs with quantitative claims, OSS releases, paper links, OR benchmark numbers.
 - **Marketing-fluff test (exclude):** post is "X enables Y for customers" / "partner X chose us" / pure case study without technical substance.

@@ -22,11 +22,11 @@ import '../src/fetchers/providers/native-rss.js';
 import '../src/fetchers/providers/rsshub.js';
 
 describe('source registry', () => {
-  it('all 63 sources validate against RegistrySchema', () => {
+  it('all 65 sources validate against RegistrySchema', () => {
     const result = RegistrySchema.safeParse(sources);
     if (!result.success) console.error(JSON.stringify(result.error.issues, null, 2));
     expect(result.success).toBe(true);
-    expect(sources).toHaveLength(63);
+    expect(sources).toHaveLength(65);
   });
 
   // Retired 2026-11-28: Epoch's ECI CSV no longer carries an HLE benchmark, and

@@ -247,6 +247,31 @@ export default [
       homepageUrl: 'https://github.com/leejet/stable-diffusion.cpp',
     },
   ),
+  // GitHub Discussions of the two local-diffusion runtimes: the practitioner
+  // channel left after r/StableDiffusion was retired (2026-11-28). Measured
+  // 2026-11-28: HTTP 200, 25 entries (the Atom cap), ~0.5 new per day each.
+  // The `discussions_q=sort:date_created` query string is required: without it
+  // the feed is ordered by last activity, not by when a thread was opened.
+  // No title filter: help requests and measurements share the feed and there is
+  // no measured basis for a rule, so the tech curator prompt does the picking.
+  rss(
+    'comfyui-discussions',
+    'ComfyUI Discussions',
+    'diffusion-research',
+    'https://github.com/Comfy-Org/ComfyUI/discussions.atom?discussions_q=sort%3Adate_created',
+    {
+      homepageUrl: 'https://github.com/Comfy-Org/ComfyUI/discussions',
+    },
+  ),
+  rss(
+    'sdcpp-discussions',
+    'stable-diffusion.cpp Discussions',
+    'diffusion-research',
+    'https://github.com/leejet/stable-diffusion.cpp/discussions.atom?discussions_q=sort%3Adate_created',
+    {
+      homepageUrl: 'https://github.com/leejet/stable-diffusion.cpp/discussions',
+    },
+  ),
 
   // === Video generation (2) ===
   // Both feeds here watch commits, not releases, because that is where a
