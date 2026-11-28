@@ -119,9 +119,11 @@ The temporal-welding, named-attribution, and abstention rules in **Grounding** a
 
 Under-the-radar high-leverage signal. Uncrowded thesis. Recently surfaced, not yet popular.
 
+Use the same `SignalItem` field names as `focus`: `id`, `title`, `body`, `mechanism` (the *why*), `product_opportunity` (1 sentence on what to build / watch), and `source_links` (stable curated ids).
+
 ## `signals.contrarian` (optional, 1 entry)
 
-Falsifiable binary prediction against consensus. MUST include `resolution_date` and a verification criterion.
+Falsifiable binary prediction against consensus. Use exactly these `SignalItem` keys: `id`, `title`, `body` (the argument), `resolution_date` (string, ISO YYYY-MM-DD), `verification` (how to check it: which source, what counts as right or wrong), and `source_links` (stable curated ids). Do not invent other key names such as `claim`, `prediction` or `status`.
 
 ## `signals.predictions` (5-7 entries)
 
