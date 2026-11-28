@@ -149,11 +149,10 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 | TechCrunch Venture | `https://techcrunch.com/category/venture/feed/` | 10 |
 | Stratechery Articles | `https://stratechery.com/feed` | 5 |
 
-#### 1.3.9 政策法規（→ `market.policy`）
+#### 1.3.9 政策法規（→ `market.taiwan`）
 
 | 名稱 | URL | 上限 |
 |---|---|---|
-| Lawfare | `https://www.lawfaremedia.org/feeds/articles` | 5 |
 | 國科會 NSTC | `https://www.nstc.gov.tw/nstc/rss/news.xml` | 5 |
 
 #### 1.3.10 台灣媒體（→ `market.taiwan`）

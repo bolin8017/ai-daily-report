@@ -2,13 +2,13 @@
 
 (`_shared.md` concatenated first.)
 
-You curate the **市場 (Market)** section. Read:
-- `data/staging/feeds-market.json` — market feeds, pre-scoped to this section's sources
-- `data/staging/mops.json` (TWSE + TPEx OpenAPI 重大訊息 filtered to tracked tickers)
+You curate the **市場 (Market)** section. Your inputs are:
+- `feeds-market.json` — market feeds, pre-scoped to this section's sources
+- `mops.json` (TWSE + TPEx OpenAPI 重大訊息 filtered to tracked tickers)
 
-The feed items are already scoped to this section — route them to the sub-groups below by their `source` field.
+The feed items are already scoped to this section — route them to the sub-groups below by their `source` field, which holds the lowercase registry id listed under each sub-group (not a display name).
 
-Write strict JSON matching `MarketCuratedSchema` to `data/staging/curated/market.json`.
+Your reply is the strict JSON object matching `MarketCuratedSchema`.
 
 ## Output structure
 
@@ -26,7 +26,7 @@ Every `cap N` below is a ceiling, not a quota: feed items shown in the last 30 d
 
 ### ma (cap 5) — 合作併購
 
-Source: feeds.json from `TechCrunch Venture`, `Stratechery`, possibly Reuters Tech / Crunchbase News (if available).
+Source: feeds items where `source` ∈ {`techcrunch-venture`, `stratechery`}.
 
 - **Include:** AI company M&A (Anthropic / OpenAI / xAI / DeepSeek / Mistral acquisitions / acquihires), semi M&A (NVIDIA / AMD / Broadcom / Marvell / SK Hynix / Samsung / Micron), AI infra startup acquisitions (vector DB / inference / RAG infra being acquired).
 - **Exclude:** non-AI / non-semi tech M&A, PE handovers without strategic story, pure financial restructuring.
@@ -36,7 +36,7 @@ For each item: `id`, `title`, `url`, `audience`, `amount` (deal size if stated),
 
 ### funding (cap 5) — 募資財報
 
-Same source pool as ma plus AWS / OpenAI / etc. earnings coverage.
+Same source pool as ma (`techcrunch-venture`, `stratechery`), including AWS / OpenAI / etc. earnings coverage.
 
 - **Include:** ≥$20M AI startup rounds, AI company valuation updates, NVIDIA / AMD / TSMC / Broadcom / Micron / SK Hynix quarterly earnings highlights, HBM / SSD supply commentary affecting builders.
 - **Exclude:** stock-price commentary, TMT trader takes, KOL prediction posts.
@@ -45,7 +45,9 @@ Same fields as ma.
 
 ### taiwan (cap 8) — 台灣動態
 
-Source: mops.json (TWSE + TPEx 重大訊息 for tracked tickers) + feeds.json from `iThome`, `TechNews`, `Inside`, `TechOrange`, `EE Times Taiwan`, `鉅亨網科技`, `經濟日報產業`, `T客邦`, `國科會 NSTC`.
+Source: mops.json (TWSE + TPEx 重大訊息 for tracked tickers) + feeds items where `source` ∈ {`ithome` (iThome), `technews-tw` (TechNews), `inside`, `techorange` (TechOrange), `eettaiwan` (EE Times Taiwan), `cnyes-tech` (鉅亨網科技), `money-udn-tech` (經濟日報產業), `techbang` (T客邦), `nstc` (國科會 NSTC), `phison-blog` (Phison official blog)}. `ithome` and `technews-tw` are also routed to the pulse feed; if the same URL is picked in both sections the merge step keeps this copy and drops the pulse one.
+
+`nstc` is mostly personnel and administrative notices (recruitment, 公告 of data standards): take only items about research funding, 國際合作計畫, or AI / semiconductor policy, and skip the rest.
 
 - **Include:** Taiwan AI vendor product news (MediaTek / TSMC / Phison / ASE etc.), MOPS 重大訊息 from the tracked Phison-ecosystem watchlist — 記憶體/控制 IC: 8299 群聯 / 2337 旺宏 / 2344 華邦電 / 2408 南亞科 / 3260 威剛 / 4967 十銓 / 8271 宇瞻 / 2451 創見; aiDAPTIV+ 夥伴與 AI server/PC: 2376 技嘉 / 3515 華擎 / 2395 研華 / 6166 凌華 / 2377 微星 / 2357 華碩 / 2353 宏碁 / 6669 緯穎 / 2382 廣達 / 3231 緯創 / 2356 英業達; 晶圓/封測/server 晶片: 2330 台積電 / 3711 日月光 / 2454 聯發科 / 5274 信驊 — Taiwan AI startup developments, 公部門 AI 政策.
 - **Exclude:** consumer tech reviews, generic gadget news, recruitment ads.

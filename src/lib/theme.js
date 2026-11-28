@@ -64,7 +64,6 @@ export async function loadTheme(name) {
     ui_strings: uiStrings,
     sections: manifest.sections ?? [],
     persona: manifest.persona,
-    llm: manifest.llm,
   };
 }
 

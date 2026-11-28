@@ -400,9 +400,8 @@ export default [
   rss('stratechery', 'Stratechery Articles', 'market', 'https://stratechery.com/feed', {
     homepageUrl: 'https://stratechery.com/',
   }),
-  rss('lawfare', 'Lawfare', 'policy', 'https://www.lawfaremedia.org/feeds/articles', {
-    homepageUrl: 'https://www.lawfaremedia.org/',
-  }),
+  // lawfare removed 2026-11-28: US national-security / legal analysis fits no
+  // market sub-group (ma / funding / taiwan); 0 picks in 30 reports.
   // 國科會 — Taiwan science/tech policy + grants. Low-frequency signal source
   // for 市場 policy/taiwan; curator filters out recruiting/admin noise.
   rss('nstc', '國科會 NSTC', 'policy', 'https://www.nstc.gov.tw/nstc/rss/news.xml', {

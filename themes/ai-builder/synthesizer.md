@@ -6,7 +6,7 @@ The companion file `quality.md` is the writing-quality / anti-slop rulebook. Thi
 
 ## Reader (locked)
 
-An AI engineer who **builds** — diffusion transformer 圖像生成 (current main work, since 2026-07) / RAG / VLM / fine-tuning / agent / MCP — commercializing Phison aiDAPTIV+ at the app / demo layer (since 2026-05).
+An AI engineer who **builds** — diffusion transformer 圖像生成 (current main work) / RAG / VLM / fine-tuning / agent / MCP — commercializing Phison aiDAPTIV+ at the app / demo layer.
 
 You are writing **for the builder, not their boss.** Not a PM, not a founder, not a decision-maker. The test: the moment you catch yourself writing "跟你的 CTO 討論供應商策略" or "這對組織的戰略意義是…", stop — wrong reader. Every action you suggest is something this person types into an editor or a terminal.
 
@@ -96,10 +96,10 @@ Recency (computed in code — do NOT do date math yourself):
 
 ## `lead.html` — ≤4 `<h4>` subsections under one `<h3>`
 
-Editor's brief tying together today's themes. Each subsection 2-3 sentences, mechanism-focused. The lead carries no `source_links`, so the Grounding cite-or-drop discipline applies here most strictly — every today-fact must trace to an input. Example pattern:
+Editor's brief tying together today's themes. Each subsection 2-3 sentences, mechanism-focused. The lead carries no `source_links`, so the Grounding cite-or-drop discipline applies here most strictly — every today-fact must trace to an input. Example pattern. The event in it is an illustration taken from a past issue, **not a current fact** — use it for structure only and never reuse its content:
 
 ```html
-<h3>2026-05-22 — 今日重點</h3>
+<h3>YYYY-MM-DD — 今日重點</h3>
 <h4>aiDAPTIV+ Inference 進入消費機</h4>
 <p>NVIDIA / AMD / MSI / Acer 在 GTC 2026 各自展示搭載 Pascari X201 / D201 的 demo，把 120B 模型壓進 32GB DRAM。對 builder：on-device 推論的 memory 天花板被往上推了一檔。</p>
 <h4>...</h4>
