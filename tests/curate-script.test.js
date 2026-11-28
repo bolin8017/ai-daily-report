@@ -26,6 +26,10 @@ SEC=""
 for s in discoveries pulse market tech; do
   if printf '%s' "$IN" | grep -q "curated/$s.json"; then SEC="$s"; break; fi
 done
+# The repair call is the only one given Read,Write tools.
+if [ -n "\${MOCK_FAIL_REPAIR:-}" ]; then
+  case "$*" in *Read,Write*) echo "mock claude: simulated repair failure" >&2; exit 1 ;; esac
+fi
 case " \${MOCK_FAIL_SECTIONS:-} " in
   *" $SEC "*) echo "mock claude: simulated failure for $SEC" >&2; exit 1 ;;
 esac
@@ -139,6 +143,16 @@ describe('curate.sh per-section invocation (the sequencer path)', () => {
     expect(JSON.parse(fs.readFileSync(path.join(sb.curated, 'market.json'), 'utf8'))).toEqual(
       VALID.market,
     );
+  });
+
+  // ops-7: the repair call itself dying returned before the rm -f the
+  // validation-failed path has, leaving the rejected file for a resume to adopt.
+  it('removes an output that failed validation when the repair call itself fails', () => {
+    setEnvelope('market', SCHEMA_INVALID_MARKET);
+    const r = runCurate(['market'], { MOCK_FAIL_REPAIR: '1' });
+    expect(r.stdout).toMatch(/repair FAILED/);
+    expect(r.status).not.toBe(0);
+    expect(fs.existsSync(path.join(sb.curated, 'market.json'))).toBe(false);
   });
 
   it('quarantines the rejected output before removing it', () => {
