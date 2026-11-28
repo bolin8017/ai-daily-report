@@ -1,11 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import sanitizeHtml from 'sanitize-html';
 import YAML from 'yaml';
 import { groupByMonth, neighborsOf, selectSwitchable } from './src/lib/report-nav.js';
+import { sanitizeReport } from './src/lib/sanitize-report.js';
 import { loadSectionMap } from './src/lib/section-map.js';
-import { rfc822Date, scrubUrls } from './src/lib/site-url.js';
+import { rfc822Date } from './src/lib/site-url.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const reportsDir = path.join(__dirname, 'data', 'reports');
@@ -93,61 +93,6 @@ export default function (eleventyConfig) {
   // it. Both list walks happen here instead, against the tested module.
   eleventyConfig.addFilter('reportNeighbors', (list, date) => neighborsOf(list ?? [], date));
   eleventyConfig.addFilter('groupByMonth', (list) => groupByMonth(list ?? []));
-
-  // --- HTML sanitization ---
-  // LLM-generated HTML is sanitized at data-load time to close the indirect
-  // XSS path (compromised RSS → prompt injection → malicious HTML in report).
-  // Allows only safe tags/attributes used by the agent's output format.
-
-  const SANITIZE_OPTS = {
-    allowedTags: sanitizeHtml.defaults.allowedTags.concat(['h3', 'h4', 'h5', 'details', 'summary']),
-    allowedAttributes: {
-      ...sanitizeHtml.defaults.allowedAttributes,
-      a: ['href', 'target', 'rel'],
-    },
-    allowedSchemes: ['http', 'https'],
-  };
-
-  function sanitizeReport(report) {
-    if (!report || typeof report !== 'object') return report;
-    // url-named fields render into href= across the templates; drop any that
-    // aren't http(s) so a javascript: link never depends on CSP alone.
-    scrubUrls(report);
-    const s = (v) => (typeof v === 'string' ? sanitizeHtml(v, SANITIZE_OPTS) : v);
-
-    if (report.lead?.html) report.lead.html = s(report.lead.html);
-
-    // v2.x (schema_version 2 or 2.1): signals is an object; predictions live inside it.
-    // 2.1 = post-output-split format (editorial.json + merge); same shape as 2.0
-    // for renderers — the difference is in the upstream pipeline, not the on-disk shape.
-    if (report.schema_version === 2 || report.schema_version === 2.1) {
-      const sig = report.signals ?? {};
-      for (const focus of sig.focus ?? []) {
-        if (focus.body) focus.body = s(focus.body);
-        if (focus.evidence) focus.evidence = s(focus.evidence);
-      }
-      if (sig.sleeper?.body) sig.sleeper.body = s(sig.sleeper.body);
-      if (sig.contrarian?.body) sig.contrarian.body = s(sig.contrarian.body);
-      for (const pred of sig.predictions ?? []) {
-        if (pred.text) pred.text = s(pred.text);
-        if (pred.rationale) pred.rationale = s(pred.rationale);
-      }
-      return report;
-    }
-
-    // Legacy v1.x: signals is a flat array, predictions at top level.
-    if (report.contrarian?.body) report.contrarian.body = s(report.contrarian.body);
-    if (report.sleeper?.body) report.sleeper.body = s(report.sleeper.body);
-    for (const sig of report.signals ?? []) {
-      if (sig.body) sig.body = s(sig.body);
-      if (sig.evidence) sig.evidence = s(sig.evidence);
-    }
-    for (const pred of report.predictions ?? []) {
-      if (pred.text) pred.text = s(pred.text);
-      if (pred.prediction) pred.prediction = s(pred.prediction);
-    }
-    return report;
-  }
 
   // --- Global data ---
 
