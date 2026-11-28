@@ -56,8 +56,11 @@
       {%- endfor %}
     </div>
     {% endif %}
-    {% if report.meta and report.meta.confidence and report.meta.confidence.band %}
-    {% set conf = report.meta.confidence %}
+    {# archive pages bind their own report as the pagination alias `archiveReport`;
+       the layout cannot see archive.njk's content-scoped `set report`. #}
+    {% set pageReport = archiveReport or report %}
+    {% if pageReport.meta and pageReport.meta.confidence and pageReport.meta.confidence.band %}
+    {% set conf = pageReport.meta.confidence %}
     <div class="confidence-badge {{ conf.band }}"
          {% if conf.cited_signals != null %}title="{{ conf.cited_signals }} 訊號有出處"{% endif %}>
       {% if conf.band == 'reliable' %}來源紮實{% elif conf.band == 'moderate' %}來源中等{% else %}今日訊號偏少{% endif %}
