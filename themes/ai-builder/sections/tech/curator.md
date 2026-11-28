@@ -25,6 +25,8 @@ Write strict JSON matching `TechCuratedSchema` to `data/staging/curated/tech.jso
 
 ## Sub-groups
 
+Every `cap N` below is a ceiling, not a quota: feed / model / paper items shown in the last 30 days are already removed from your input, so when little is new return fewer items — or `[]` for a sub-group — rather than padding to the cap.
+
 ### vendor (cap 8) — 大廠技術
 
 Source: feeds.json, matched by each item's `source` id: `anthropic-news`, `google-ai-blog`, `openai`, `microsoft-research-ai`, `aws-ml-blog`, `nvidia-developer-blog`, `meta-research`, the accelerator-vendor feeds (`trt-model-optimizer-releases`, `openvino-releases`, `rocm-blog`, `rocm-releases`), plus the image/video-generation feeds (`nvlabs-sana-commits`, `fastvideo-commits`, `nvidia-cosmos-commits`, `comfy-blog`, `comfyui-releases`, `diffusers-releases`, `sdcpp-commits`) and the practitioner community feed (`reddit-stablediffusion`).

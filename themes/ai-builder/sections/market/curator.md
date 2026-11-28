@@ -22,6 +22,8 @@ Write strict JSON matching `MarketCuratedSchema` to `data/staging/curated/market
 
 ## Sub-groups
 
+Every `cap N` below is a ceiling, not a quota: feed items shown in the last 30 days are already removed from your input, so when little is new return fewer items — or `[]` for a sub-group — rather than padding to the cap.
+
 ### ma (cap 5) — 合作併購
 
 Source: feeds.json from `TechCrunch Venture`, `Stratechery`, possibly Reuters Tech / Crunchbase News (if available).
