@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  arxivDomainNote,
   bucketSourceIds,
   HF_PAPERS_CAP,
   mapResultsToLegacyShape,
@@ -190,5 +191,70 @@ describe('mapResultsToLegacyShape: hf-daily-papers', () => {
     const out = mapResultsToLegacyShape({}, papersSources);
     expect(out.arxiv).toEqual({ ok: false, items: [] });
     expect(bucketSourceIds(papersSources).arxiv).toEqual(['arxiv-cs-ai', 'hf-daily-papers']);
+  });
+});
+
+describe('arxiv domain queries in the legacy shape', () => {
+  const paper = (id, extra = {}) => ({
+    paper_id: id,
+    url: `https://arxiv.org/abs/${id}v1`,
+    title: id,
+    ...extra,
+  });
+  const meta = (failed) => ({
+    domains: {
+      generation: { fetched: 64, staged: 16 },
+      efficiency: { fetched: 64, staged: 8 },
+      agents: { fetched: 64, staged: 8 },
+      storage: { fetched: 0, staged: 0 },
+    },
+    failed_domains: failed,
+  });
+
+  it('keeps domain / domains on keyword papers through the HF merge and its dedup', () => {
+    const out = mapResultsToLegacyShape(
+      {
+        'arxiv-cs-ai': {
+          ok: true,
+          items: [
+            paper('2611.00001', { domain: 'generation', domains: ['generation', 'efficiency'] }),
+            paper('2611.00002', { domain: 'agents', domains: ['agents'] }),
+          ],
+          meta: meta([]),
+        },
+        'hf-daily-papers': {
+          ok: true,
+          items: [
+            { paper_id: '2611.00001', url: 'https://arxiv.org/abs/2611.00001', title: 'dup' },
+            { paper_id: '2611.00009', url: 'https://arxiv.org/abs/2611.00009', title: 'hf only' },
+          ],
+        },
+      },
+      sources,
+    );
+    expect(out.arxiv.items.map((p) => [p.paper_id, p.source, p.domain])).toEqual([
+      ['2611.00001', 'arxiv-cs-ai', 'generation'],
+      ['2611.00002', 'arxiv-cs-ai', 'agents'],
+      ['2611.00009', 'hf-daily-papers', undefined],
+    ]);
+    expect(out.arxiv.items[0].domains).toEqual(['generation', 'efficiency']);
+    expect(out.arxiv.items[0].hf_daily_papers).toBe(true);
+  });
+
+  it('names a failed domain query in a degraded note, in the bounded-note style', () => {
+    const results = {
+      'arxiv-cs-ai': {
+        ok: true,
+        items: [paper('2611.00001')],
+        meta: meta([{ domain: 'storage', error: 'Status code 500' }]),
+      },
+    };
+    expect(arxivDomainNote(results)).toBe('arxiv-cs-ai (1/4 domain queries failed: storage)');
+  });
+
+  it('adds no note when every domain query succeeded or the whole chain failed', () => {
+    expect(arxivDomainNote({ 'arxiv-cs-ai': { ok: true, items: [], meta: meta([]) } })).toBeNull();
+    expect(arxivDomainNote({ 'arxiv-cs-ai': { ok: false, items: [], tier_used: -1 } })).toBeNull();
+    expect(arxivDomainNote({})).toBeNull();
   });
 });
