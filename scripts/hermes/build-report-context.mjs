@@ -2,11 +2,11 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadPredictions, rewindDay, selectDue } from '../../src/lib/predictions.js';
 
 const DEFAULT_SECTIONS = ['discoveries', 'pulse', 'market', 'tech'];
 const DEFAULT_MAX_ITEMS_PER_SECTION = 8;
 const DEFAULT_MAX_TRACKING_ITEMS = 6;
-const DEFAULT_MAX_PREDICTIONS = 6;
 const DEFAULT_MAX_CHARS = 60_000;
 
 async function readText(file, fallback = '') {
@@ -146,6 +146,25 @@ async function selectedMarkdownBlocks({ file, evidenceText, limit, emptyLabel })
   return selected.map((block) => block.body);
 }
 
+// Past predictions whose resolution date has arrived, from the repo-owned
+// ledger (data/predictions.json) — the only part of it the synthesizer sees.
+// Fail-soft: a ledger problem must never cost the day's report.
+function duePredictionLines(date, opts) {
+  try {
+    const { ledger, provenance } = loadPredictions(date, opts);
+    if (provenance === 'unavailable') return ['- none (prediction ledger unavailable)'];
+    const due = selectDue(rewindDay(ledger.predictions, date), date);
+    if (due.length === 0) return ['- none due'];
+    return due.map(
+      (e) =>
+        `- \`${e.id}\` (issued ${e.issued}; due ${e.resolution_date}) — ${oneLine(e.text, 600)}`,
+    );
+  } catch (error) {
+    console.error(`[build-report-context] prediction ledger skipped: ${error.message}`);
+    return ['- none (prediction ledger unavailable)'];
+  }
+}
+
 async function resolveDate(date, stagingDir) {
   if (date) return date;
   const metadata = await readJson(path.join(stagingDir, 'metadata.json'), {});
@@ -185,6 +204,7 @@ export async function buildReportContext({
   stagingDir = 'data/staging',
   wikiRoot = requireWikiRoot(),
   maxChars = DEFAULT_MAX_CHARS,
+  predictions = {},
 } = {}) {
   date = await resolveDate(date, stagingDir);
 
@@ -196,12 +216,6 @@ export async function buildReportContext({
     file: path.join(wikiRoot, 'tracking', 'active.md'),
     evidenceText,
     limit: DEFAULT_MAX_TRACKING_ITEMS,
-    emptyLabel: 'none selected',
-  });
-  const predictionBlocks = await selectedMarkdownBlocks({
-    file: path.join(wikiRoot, 'predictions', 'open.md'),
-    evidenceText,
-    limit: DEFAULT_MAX_PREDICTIONS,
     emptyLabel: 'none selected',
   });
 
@@ -216,9 +230,9 @@ export async function buildReportContext({
     '',
     ...trackingBlocks,
     '',
-    '## Open predictions due or relevant today',
+    '## Predictions due for resolution',
     '',
-    ...predictionBlocks,
+    ...duePredictionLines(date, predictions),
     '',
     '## Do-not-repeat warnings',
     '- Do not frame arXiv shared `published` timestamps as same-day research bursts.',
@@ -236,9 +250,10 @@ export async function writeReportContext({
   date,
   stagingDir = 'data/staging',
   wikiRoot = requireWikiRoot(),
+  predictions = {},
 } = {}) {
   date = await resolveDate(date, stagingDir);
-  const markdown = await buildReportContext({ date, stagingDir, wikiRoot });
+  const markdown = await buildReportContext({ date, stagingDir, wikiRoot, predictions });
   const outputPath = path.join(stagingDir, 'report-context.md');
   const archivePath = path.join(wikiRoot, 'report-context', `${date}.md`);
   await mkdir(path.dirname(outputPath), { recursive: true });
