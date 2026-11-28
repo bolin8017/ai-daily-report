@@ -58,6 +58,10 @@ export async function leaderboardHtmlProvider(cfg, _ctx) {
     // let every run that failed after collect consume that day's rank changes.
     const prev = await loadPrevSnapshot(snapshotKey);
     const meta = { snapshot: { key: snapshotKey, ranking } };
+    // The upstream's own freshness date, where the parser could read one (see
+    // withUpstreamDate): collect flags a board whose upstream stopped updating,
+    // which "ok, no rank change" alone cannot tell from a quiet day.
+    if (ranking.upstream_date) meta.upstream_date = ranking.upstream_date;
     if (cfg.snapshot && !prev?.length) {
       return { ok: true, items: [], meta };
     }

@@ -125,15 +125,50 @@ export function mapResultsToLegacyShape(results, sources) {
   for (const [bucket, id] of Object.entries(SINGLE_CHAIN_BUCKETS)) {
     out[bucket] = results[id] ?? { ok: false, items: [] };
   }
-  const leaderboardIds = leaderboardIdsOf(sources);
+  // ok is derived from the chains, not from the item count: the boards are
+  // event-driven, so an unchanged board is ok with zero items. A hardcoded true
+  // reported {ok: true, count: 0} with every board down.
+  const okBoards = leaderboardIdsOf(sources)
+    .map((id) => results[id])
+    .filter((r) => r?.ok);
   out.leaderboards = {
-    ok: true,
-    items: leaderboardIds
-      .map((id) => results[id])
-      .filter((r) => r?.ok)
-      .flatMap((r) => r.items ?? []),
+    ok: okBoards.length > 0,
+    items: okBoards.flatMap((r) => r.items ?? []),
   };
   return out;
+}
+
+// A board whose upstream's own date is older than this is flagged as stale.
+export const LEADERBOARD_STALE_DAYS = 60;
+const STALE_NOTE_MAX = 5;
+
+/**
+ * One bounded `metadata.degraded` note naming the boards whose upstream
+ * stopped updating, e.g. `leaderboards (2/4 stale: livebench 156d, bfcl 70d)`.
+ * The denominator is the boards that reported an upstream date this run —
+ * boards whose parser has no cheap date, and boards that failed, are not
+ * assessed and not counted. Returns null when nothing is stale.
+ *
+ * @param {Record<string, object>} results - runAll results by source id
+ * @param {object[]} sources - resolved effective sources
+ * @param {string} today - YYYY-MM-DD
+ * @returns {string|null}
+ */
+export function leaderboardStalenessNote(results, sources, today) {
+  const dated = leaderboardIdsOf(sources)
+    .filter((id) => results[id]?.ok && results[id].meta?.upstream_date)
+    .map((id) => ({
+      name: id.replace(/^leaderboard-/, ''),
+      days: Math.round((Date.parse(today) - Date.parse(results[id].meta.upstream_date)) / 864e5),
+    }));
+  const stale = dated
+    .filter((b) => b.days > LEADERBOARD_STALE_DAYS)
+    .sort((a, b) => b.days - a.days);
+  if (stale.length === 0) return null;
+  const named = stale.slice(0, STALE_NOTE_MAX).map((b) => `${b.name} ${b.days}d`);
+  const more = stale.length - named.length;
+  if (more > 0) named.push(`+${more} more`);
+  return `leaderboards (${stale.length}/${dated.length} stale: ${named.join(', ')})`;
 }
 
 /**
@@ -204,6 +239,14 @@ async function main() {
   });
   const raw = mapResultsToLegacyShape(results, sources);
   if (degraded.length) raw._degraded = degraded;
+  // A board that is ok with no rank change looks the same whether its upstream
+  // is quiet or has stopped updating; the upstream's own date tells them apart.
+  const staleNote = leaderboardStalenessNote(results, sources, date);
+  if (staleNote) {
+    banner(`leaderboard staleness: ${staleNote}`);
+    raw._degraded ??= [];
+    raw._degraded.push(staleNote);
+  }
 
   // Pull the native-RSS feed half from Miniflux and merge into the feeds bucket.
   // No chain fallback for these by design (graceful degrade): if Miniflux is down
