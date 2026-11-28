@@ -38,6 +38,13 @@ commit_outputs() {
   fi
   local report_file="data/reports/${date}.json"
   local commit_paths=()
+  # The leaderboard baseline advances here and nowhere else: collect only stages
+  # today's rankings, so a run that never reaches this line (failed stage,
+  # SKIP_PUSH rehearsal) leaves the ledger at the last published state and the
+  # next run still reports the rank changes. Best-effort — a ledger that cannot
+  # be promoted must not strand a finished report.
+  node src/lib/leaderboard-snapshots.js promote ||
+    echo "[run] WARN: leaderboard snapshot promotion failed — baseline not advanced" >&2
   [ -f "$report_file" ] && commit_paths+=("$report_file")
   [ -f "data/feeds-snapshot.json" ] && commit_paths+=("data/feeds-snapshot.json")
   [ -f "data/seen-repos.json" ] && commit_paths+=("data/seen-repos.json")
@@ -49,7 +56,12 @@ commit_outputs() {
     return 1
   fi
   echo "[run] committing ${#commit_paths[@]} files to data branch..."
-  node src/lib/commit.js "$date" "report: ${date} daily creative brief" "${commit_paths[@]}"
+  if ! node src/lib/commit.js "$date" "report: ${date} daily creative brief" "${commit_paths[@]}"; then
+    # Nothing was published, so the baseline goes back too.
+    node src/lib/leaderboard-snapshots.js rollback ||
+      echo "[run] WARN: leaderboard snapshot rollback failed" >&2
+    return 1
+  fi
 }
 
 # Capture any caller-supplied SKIP_PUSH intent BEFORE we set the script default,

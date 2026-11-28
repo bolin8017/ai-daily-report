@@ -1,11 +1,7 @@
-import { getPrev, saveSnapshot as saveLedgerSnapshot } from '../../../lib/leaderboard-snapshots.js';
+import { getPrev } from '../../../lib/leaderboard-snapshots.js';
 
 export async function loadPrevSnapshot(bench) {
   return getPrev(bench);
-}
-
-export async function saveSnapshot(bench, snapshot) {
-  return saveLedgerSnapshot(bench, snapshot);
 }
 
 export function diffSnapshots(prev, curr) {

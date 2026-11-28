@@ -5,7 +5,11 @@
 // rendering the feed half green on a day it collected nothing.
 
 import { describe, expect, it } from 'vitest';
-import { bucketSourceIds, mapResultsToLegacyShape } from '../src/collect.js';
+import {
+  bucketSourceIds,
+  mapResultsToLegacyShape,
+  stagedLeaderboardSnapshots,
+} from '../src/collect.js';
 
 const sources = [
   { id: 'feed-a', itemType: 'rss-post' },
@@ -65,5 +69,40 @@ describe('bucketSourceIds', () => {
   it('covers every bucket mapResultsToLegacyShape produces', () => {
     const out = mapResultsToLegacyShape({}, sources);
     expect(Object.keys(bucketSourceIds(sources)).sort()).toEqual(Object.keys(out).sort());
+  });
+});
+
+// col-5: collect stages today's rankings for the publish step to promote; it
+// never writes the ledger itself.
+describe('stagedLeaderboardSnapshots', () => {
+  const boards = [
+    { id: 'leaderboard-bfcl', itemType: 'leaderboard-entry' },
+    { id: 'leaderboard-lmarena', itemType: 'leaderboard-entry' },
+    { id: 'leaderboard-gaia', itemType: 'leaderboard-entry' },
+    { id: 'leaderboard-aa', itemType: 'leaderboard-entry' },
+    { id: 'hn', itemType: 'hn-story' },
+  ];
+  const ranking = [{ model_id: 'A', rank: 1, score: 1 }];
+
+  it('keys each ok board by its snapshot key; failed and skipped boards stage nothing', () => {
+    const staged = stagedLeaderboardSnapshots(
+      {
+        'leaderboard-bfcl': { ok: true, items: [], meta: { snapshot: { key: 'bfcl', ranking } } },
+        'leaderboard-lmarena': {
+          ok: true,
+          items: [{ bench: 'lmarena' }],
+          meta: { snapshot: { key: 'lmarena-hf', ranking } },
+        },
+        'leaderboard-gaia': { ok: false, items: [], tier_used: -1 },
+        'leaderboard-aa': { ok: true, items: [], meta: { skipped: 'AA_API_KEY not set' } },
+        hn: { ok: true, items: [], meta: { snapshot: { key: 'hn', ranking } } },
+      },
+      boards,
+    );
+    expect(staged).toEqual({ bfcl: ranking, 'lmarena-hf': ranking });
+  });
+
+  it('stages an empty object when every board failed', () => {
+    expect(stagedLeaderboardSnapshots({}, boards)).toEqual({});
   });
 });
