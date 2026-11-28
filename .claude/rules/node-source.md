@@ -18,16 +18,24 @@ paths:
 - Line width 100 (see `biome.json`)
 - Run `npm run lint` / `npm run format` before committing JS changes
 
-## Fetcher dual-mode pattern
+## Fetcher provider pattern
 
-Every file in `src/fetchers/` is both importable and a standalone CLI:
+Providers in `src/fetchers/providers/` are importable functions, not CLIs (only `src/fetchers/miniflux.js` has a CLI mode: `node src/fetchers/miniflux.js [--health]`):
 
-1. Export a named async function (e.g., `fetchTrending`)
-2. At the bottom, call `runAsStandalone(import.meta.url, fn)` from `_dispatch.js`
-3. The fetcher function itself never calls `process.stdout.write` or `process.exit`
-4. Return envelope shape: `{ ok: boolean, items: Array, ...meta }`
+1. Export a named async function (e.g., `githubSearchApiProvider`) that returns `{ ok: boolean, items: Array, ...meta }`
+2. At the bottom, register it: `defineProvider('<name>', fn)` from `src/fetchers/providers/_registry.js`
+3. The function never calls `process.stdout.write` or `process.exit`; failures are `{ ok: false, items: [], error }`
 
-When adding a new provider, register it with `src/fetchers/providers/_registry.js` and add a side-effect import in `src/collect.js`; `src/fetchers/run-all.js` runs the registered chains in parallel.
+When adding a new provider, add a side-effect import in `src/collect.js`; `src/fetchers/run-all.js` runs the registered chains in parallel.
+
+To run one provider standalone, write a throwaway `.mjs` that imports the exported function and prints the result, and run it with `node --env-file=.env` (providers do not load `.env` themselves; `scripts/run.sh` does):
+
+```js
+import { githubSearchApiProvider } from './src/fetchers/providers/github-search-api.js';
+console.log(JSON.stringify(await githubSearchApiProvider({}, {}), null, 2));
+```
+
+Pass the `(config, ctx)` that provider reads; some ignore both.
 
 ## Condense dual-mode pattern
 
