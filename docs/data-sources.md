@@ -166,6 +166,8 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 | 經濟日報產業 | `https://money.udn.com/rssfeed/news/1001/5591?ch=money` | 10 |
 | T客邦 | `https://feeds.feedburner.com/techbang` | 8 |
 
+> TechNews、經濟日報產業、T客邦這三個 feed 在 collect 階段會先用標題關鍵字過濾（registry 的 `headlineFilter: true`）：標題要含有 `themes/ai-builder/interests.yaml` 裡任一個未關閉的 interest（這份報告追蹤的主題，一個主題一筆，`level` 不是 `off` 就算未關閉）的 `headlines` 詞（AI、半導體、記憶體與儲存、伺服器，以及列在裡面的公司名），這則才會送到 curator。三個 feed 每天各約 77、87、17 則，61 份報告（2026-09-20 到 2026-11-28）裡 curator 選用的比例是 3.0%、3.1%、2.0%；拿同一段期間 Miniflux 存下的 11,281 個標題來量，curator 實際選用過的 328 則裡有 323 則通過過濾（5 則會被擋掉），三個 feed 送進來的標題則分別少掉 43.0%、60.0%、44.5%。要調整過濾範圍就改 `interests.yaml` 的 `headlines`，不用改程式。每次 collect 各來源送進來、留下、丟掉的則數記在 `metadata.json` 的 `headline_filter`。
+>
 > DIGITIMES 已於 2026-05-25 移除：其 RSS 端點 404、且網站封鎖爬蟲，每次抓取皆 0 筆。Inside 改用 native feed（舊 feedburner 端點失效）。
 
 #### 1.3.11 MOPS 重大訊息（→ `market.taiwan`）
