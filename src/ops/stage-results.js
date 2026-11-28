@@ -116,26 +116,3 @@ export function summarizeStages(records) {
     lastStage: records.length ? records[records.length - 1].stage : null,
   };
 }
-
-/**
- * One-line-per-stage human summary, e.g. for a Telegram failure notice.
- *
- * @param {ReturnType<typeof summarizeStages>} summary
- * @returns {string}
- */
-export function formatStageSummary(summary) {
-  const lines = [];
-  if (summary.runId) lines.push(`repo_run_id: ${summary.runId}`);
-  if (summary.retried.length) lines.push(`auto-recovered: ${summary.retried.join(', ')}`);
-  const failedRetries = (summary.attempted ?? []).filter((s) => !summary.retried.includes(s));
-  if (failedRetries.length) lines.push(`retry attempted (failed): ${failedRetries.join(', ')}`);
-  if (summary.rerolled?.length) lines.push(`empty re-rolled: ${summary.rerolled.join(', ')}`);
-  for (const stage of summary.order) {
-    const s = summary.byStage[stage];
-    const mark = BAD.has(s.status) ? '✗' : WARN.has(s.status) ? '!' : '·';
-    const err = s.error ? ` — ${s.error}` : '';
-    lines.push(`${mark} ${stage}: ${s.status}${err}`);
-  }
-  lines.push(`total: $${summary.totalCostUsd.toFixed(4)} / ${summary.totalTokens} tok`);
-  return lines.join('\n');
-}
