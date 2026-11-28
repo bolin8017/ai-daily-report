@@ -128,4 +128,17 @@ describe('build-report-context', () => {
       'Report Context for 2026-06-04',
     );
   });
+
+  it('fails with a clear message when no wiki root is given or set', async () => {
+    const { stagingDir } = await fixtureRoot();
+    const saved = process.env.AI_DAILY_REPORT_WIKI_ROOT;
+    delete process.env.AI_DAILY_REPORT_WIKI_ROOT;
+    try {
+      await expect(writeReportContext({ date: '2026-06-03', stagingDir })).rejects.toThrow(
+        /wiki root not set/,
+      );
+    } finally {
+      if (saved !== undefined) process.env.AI_DAILY_REPORT_WIKI_ROOT = saved;
+    }
+  });
 });
