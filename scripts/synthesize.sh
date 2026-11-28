@@ -27,8 +27,11 @@ FALLBACK_MODEL="${SYNTH_FALLBACK_MODEL:-sonnet}"
 # three LLM stage scripts: see llm-settings.sh.
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/llm-settings.sh"
+# --effort pins the thinking budget so it does not follow the operator's
+# interactive effortLevel / modelSettings. `high` is what the synthesizer ran at
+# (inherited) through 2026-11.
 LEAN_FLAGS=(--strict-mcp-config --mcp-config '{"mcpServers":{}}'
-  --settings "$(llm_settings_json)")
+  --settings "$(llm_settings_json)" --effort high)
 # Same timezone source as run.sh / merge-report.sh — the date the LLM writes
 # into editorial.date becomes report.date, while merge-report.sh names the
 # report file from REPORT_TIMEZONE; deriving them differently can split

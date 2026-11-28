@@ -20,6 +20,21 @@
 #   resolve from the repo root, where run.sh runs every stage; elsewhere the
 #   exclude simply matches nothing.
 
+# The pipeline must not inherit the operator's interactive preferences from
+# ~/.claude/settings.json. Measured 2026-11-29: an `advisorModel` set there for
+# interactive use made every stage consult a second, larger model with its whole
+# input (discoveries: $1.01 for the stage model + $4.37 for the advisor; run
+# total ~$11.9 against a $3.6 median; curate.discoveries 941 s against 297 s).
+# This documented switch ignores any configured advisor
+# (https://code.claude.com/docs/en/advisor.md). An inline
+# `"advisorModel": null` is NOT an alternative: it fails validation and the
+# whole --settings object is then dropped, deny-list included.
+export CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1
+# Effort is pinned per stage with --effort (see each script). The environment
+# variable outranks that flag, so make sure a stray one cannot override it
+# (https://code.claude.com/docs/en/model-config.md).
+unset CLAUDE_CODE_EFFORT_LEVEL
+
 llm_settings_json() {
   local deny=(
     'Read(**/.env)' 'Read(**/.env.*)'

@@ -155,6 +155,7 @@ Optional:
 - `REPORT_TIMEZONE` — default `Asia/Taipei`.
 - `CLAUDE_MODEL` — Stage 3 model, default `claude-sonnet-5`. `CURATE_MODEL` — Stage 2 curators, default `claude-haiku-4-5`. `FAITHFULNESS_MODEL` — Stage 3.5 judge, same default as `CLAUDE_MODEL`. The production host overrides the first two in `.env` (`claude-opus-5` / `claude-sonnet-5`), so run-state cost figures reflect that, not these defaults.
 - `AI_DAILY_REPORT_WIKI_ROOT` — Hermes Wiki directory for Stage 2.5 (same as `--wiki-root`; required, no default).
+- **Pipeline LLM calls ignore the operator's interactive preferences**: `scripts/llm-settings.sh` exports `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1` and each stage passes its own `--effort` (curators and judge `medium`, synthesizer `high`), so an `advisorModel` / `effortLevel` in `~/.claude/settings.json` does not change the run's cost or output.
 - `SKIP_PUSH=1` — skip `git push` (also `--skip-push` on `src/collect.js`).
 - `ACTIVE_THEME` — default `ai-builder`. `HOT_DAYS` — default `60`. `HYDRATE_MONTHS` — default `12` (months of archive the CI build pulls back).
 - `AA_API_KEY` — Artificial Analysis API key (free tier); empty skips that board.

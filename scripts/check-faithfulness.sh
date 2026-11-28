@@ -23,8 +23,11 @@ FALLBACK_MODEL="${FAITHFULNESS_FALLBACK_MODEL:-sonnet}"
 # three LLM stage scripts: see llm-settings.sh.
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/llm-settings.sh"
+# --effort pins the thinking budget so it does not follow the operator's
+# interactive effortLevel / modelSettings. `medium` is what the judge ran at
+# (inherited) through 2026-11.
 LEAN_FLAGS=(--strict-mcp-config --mcp-config '{"mcpServers":{}}'
-  --settings "$(llm_settings_json)")
+  --settings "$(llm_settings_json)" --effort medium)
 STAGING_DIR="${STAGING_DIR:-data/staging}"
 CURATED_DIR="${CURATED_DIR:-${STAGING_DIR}/curated}"
 EDITORIAL_FILE="${STAGING_DIR}/editorial.json"
