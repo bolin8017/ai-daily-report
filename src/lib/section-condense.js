@@ -21,7 +21,6 @@ const DESC_MAX = 200;
 const WINDOW_DEFAULT_DAYS = 4;
 const WINDOW_OVERRIDES = {
   lwn: 10,
-  nstc: 14,
   'gary-marcus': 7,
   'simon-willison': 7,
   'lilian-weng': 14,
@@ -145,7 +144,7 @@ function trimToCeiling(items, hardCeiling) {
 }
 
 export function buildSectionFeedSlices(feedItems, opts) {
-  const { sectionMap, date, hardCeiling = HARD_CEILING, descMax = DESC_MAX } = opts;
+  const { sectionMap, date, delivered, hardCeiling = HARD_CEILING, descMax = DESC_MAX } = opts;
   const slices = {};
   for (const section of FEED_SECTIONS) {
     const srcIds = new Set(sectionMap.sourcesForSection(section));
@@ -163,7 +162,9 @@ export function buildSectionFeedSlices(feedItems, opts) {
     if (estimateTokens(JSON.stringify({ ok: true, items: projected })) > hardCeiling) {
       projected = trimToCeiling(projected, hardCeiling);
     }
-    const degraded = [...srcIds].filter((id) => !present.has(id));
+    // `delivered`: sources that did deliver this run but whose items may all
+    // have been dropped upstream by the headline pre-filter. Quiet, not degraded.
+    const degraded = [...srcIds].filter((id) => !present.has(id) && !delivered?.has(id));
     slices[section] = { ok: projected.length > 0, items: projected, degraded };
   }
   return slices;

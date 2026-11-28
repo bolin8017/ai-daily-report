@@ -1,11 +1,15 @@
 import { hnChain, rssWithCloudFallback } from './presets.js';
 
-function rss(id, label, category, url, extras = {}) {
+// `headlineFilter: true` opts the source into the Stage 1 headline pre-filter
+// (src/lib/headline-filter.js): only items whose title contains a `headlines`
+// term from the theme's interests.yaml reach the curators.
+function rss(id, label, category, url, { headlineFilter, ...extras } = {}) {
   return {
     id,
     label,
     category,
     itemType: 'rss-post',
+    ...(headlineFilter ? { headlineFilter: true } : {}),
     chain: rssWithCloudFallback({ url, sourceName: id, category, ...extras }),
   };
 }
@@ -168,15 +172,10 @@ export default [
   rss('meta-research', 'Meta Research', '大廠技術', 'https://research.facebook.com/feed', {
     homepageUrl: 'https://research.facebook.com/',
   }),
-  rss(
-    'samsung-semiconductor',
-    'Samsung Semiconductor',
-    'aidaptiv',
-    'https://news.samsung.com/global/feed',
-    {
-      homepageUrl: 'https://news.samsung.com/global/',
-    },
-  ),
+  // samsung-semiconductor removed 2026-11-28: the feed is Samsung's general
+  // consumer newsroom (Galaxy, SmartThings), not a semiconductor feed; 1 pick
+  // in 61 reports. The Samsung memory items those reports did carry came from
+  // the Taiwan media feeds (technews-tw, money-udn-tech, techbang).
   rss(
     'blocksandfiles',
     'BlocksAndFiles',
@@ -362,8 +361,14 @@ export default [
   rss('techorange', 'TechOrange', '台灣媒體', 'https://techorange.com/feed/', {
     homepageUrl: 'https://buzzorange.com/techorange/',
   }),
+  // technews-tw, money-udn-tech and techbang are general news desks: ~77, ~87
+  // and ~17 headlines a day, of which the curators picked 3.0%, 3.1% and 2.0%
+  // over 61 reports (2026-09-20 → 2026-11-28). They are pre-filtered by
+  // headline; on those reports the filter keeps 323 of the 328 picked items and
+  // drops 43%, 60% and 44% of what the feeds delivered.
   rss('technews-tw', 'TechNews', '台灣媒體', 'https://technews.tw/feed/', {
     homepageUrl: 'https://technews.tw/',
+    headlineFilter: true,
   }),
   // DIGITIMES dropped 2026-05-25: its RSS (/rss/all.xml) now 404s and the site
   // blocks scrapers, so the chain returned 0 items every run. Replaced by the
@@ -381,13 +386,15 @@ export default [
     'https://money.udn.com/rssfeed/news/1001/5591?ch=money',
     {
       homepageUrl: 'https://money.udn.com/money/cate/5591',
+      headlineFilter: true,
     },
   ),
   rss('techbang', 'T客邦', '台灣媒體', 'https://feeds.feedburner.com/techbang', {
     homepageUrl: 'https://www.techbang.com/',
+    headlineFilter: true,
   }),
 
-  // === Market / Policy (4) ===
+  // === Market (2) ===
   rss(
     'techcrunch-venture',
     'TechCrunch Venture',
@@ -402,11 +409,8 @@ export default [
   }),
   // lawfare removed 2026-11-28: US national-security / legal analysis fits no
   // market sub-group (ma / funding / taiwan); 0 picks in 30 reports.
-  // 國科會 — Taiwan science/tech policy + grants. Low-frequency signal source
-  // for 市場 policy/taiwan; curator filters out recruiting/admin noise.
-  rss('nstc', '國科會 NSTC', 'policy', 'https://www.nstc.gov.tw/nstc/rss/news.xml', {
-    homepageUrl: 'https://www.nstc.gov.tw/',
-  }),
+  // nstc (國科會) removed 2026-11-28: mostly recruitment and administrative
+  // notices; 0 picks in 61 reports.
 
   // === 論文 / Research (2) ===
   {

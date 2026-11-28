@@ -13,6 +13,9 @@ const TopicSchema = z.object({
   // Which arXiv query this interest's keywords join. Defaults to the broadest
   // domain so an interest added without one is still queried.
   domain: z.enum(ARXIV_DOMAINS).default('agents'),
+  // Terms a headline must contain to pass the Stage 1 pre-filter on sources
+  // with `headlineFilter: true` (src/lib/headline-filter.js).
+  headlines: z.array(z.string().min(1)).default([]),
   note: z.string().optional(),
 });
 

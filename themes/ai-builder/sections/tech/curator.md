@@ -108,10 +108,9 @@ For each item: `id`, `title` (e.g. "BFCL: <model> enters top-5"), `audience`, `t
 
 ### aidaptiv (cap 6) — aiDAPTIV 相關
 
-Source: feeds items where `source` ∈ {`vllm-releases`, `lmcache-releases`, `aidaptiv-phison-releases`, `sk-hynix-news` (SK Hynix News), `blocksandfiles` (BlocksAndFiles), `phison-blog` (Phison official blog), `samsung-semiconductor`}, plus `nvidia-developer-blog` posts that are KV-cache-tagged, + arxiv.json items matching `kv cache` / `memory-augmented LLM` / `inference quantization` / `sparse attention` / `flash attention` / `paged attention`.
+Source: feeds items where `source` ∈ {`vllm-releases`, `lmcache-releases`, `aidaptiv-phison-releases`, `sk-hynix-news` (SK Hynix News), `blocksandfiles` (BlocksAndFiles), `phison-blog` (Phison official blog)}, plus `nvidia-developer-blog` posts that are KV-cache-tagged, + arxiv.json items matching `kv cache` / `memory-augmented LLM` / `inference quantization` / `sparse attention` / `flash attention` / `paged attention`.
 
 - **Include:** KV-cache mechanisms, SSD-as-memory architectures, on-device LLM frameworks, hardware AI accelerator news, HBM / DRAM industry events, **Phison aiDAPTIV+ Inference product news** (new aiDAPTIV+ releases, Pascari SSD launches, trade-show announcements, demos of large models running on small DRAM with SSD offload).
-- **`samsung-semiconductor` filter:** the feed is Samsung's global newsroom and is mostly consumer product PR (Galaxy devices, SmartThings, campaigns). Admit an item only when it is about memory, HBM, DRAM / NAND, SSD or foundry technology; skip the rest.
 - **Audience:** ALL items in this sub-group default `work` or `both`. NEVER pure `general`.
 
 For each item: `id`, `title`, `url`, `audience` (only `work` | `both`), `takeaway`.
