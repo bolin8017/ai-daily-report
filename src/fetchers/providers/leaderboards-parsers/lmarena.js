@@ -1,18 +1,27 @@
-import { fetchJson, fetchText } from './_base.js';
+import { asyncBufferFromUrl, parquetReadObjects } from 'hyparquet';
 
-const BASE = 'https://raw.githubusercontent.com/oolong-tea-2026/arena-ai-leaderboards/main/data';
+// LMArena's own dataset. The third-party GitHub mirror read until 2026-11 stopped
+// producing data on 2026-10-08 (its dated directories hold only an _index.json).
+// One row per (model, category); `overall` is the headline text leaderboard.
+const PARQUET =
+  'https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/resolve/main/text/latest-00000-of-00001.parquet';
+const CATEGORY = 'overall';
 
-// Pure: parse text.json → [{ model_id, rank, score }] sorted by rank.
-export function parseLmarena(jsonText) {
-  const d = JSON.parse(jsonText);
-  return (d.models ?? [])
-    .map((m) => ({ model_id: m.model, rank: m.rank, score: m.score }))
+// Pure: parquet rows → [{ model_id, rank, score }] for the overall category,
+// sorted by the published rank.
+export function rankLmarena(rows) {
+  return rows
+    .filter((r) => r.category === CATEGORY && r.rank != null) // Number(null) === 0
+    .map((r) => ({ model_id: r.model_name, rank: Number(r.rank), score: Number(r.rating) }))
     .filter((e) => e.model_id && Number.isFinite(e.rank))
     .sort((a, b) => a.rank - b.rank);
 }
 
 export async function fetchLmarena() {
-  const ptr = await fetchJson(`${BASE}/latest.json`); // { date, path }
-  if (!ptr?.path) throw new Error('lmarena latest.json missing .path');
-  return parseLmarena(await fetchText(`${BASE}/${ptr.path}/text.json`));
+  const file = await asyncBufferFromUrl({ url: PARQUET });
+  const rows = await parquetReadObjects({
+    file,
+    columns: ['model_name', 'rating', 'rank', 'category'],
+  });
+  return rankLmarena(rows);
 }

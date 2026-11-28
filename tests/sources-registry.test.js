@@ -22,11 +22,19 @@ import '../src/fetchers/providers/native-rss.js';
 import '../src/fetchers/providers/rsshub.js';
 
 describe('source registry', () => {
-  it('all 69 sources validate against RegistrySchema', () => {
+  it('all 67 sources validate against RegistrySchema', () => {
     const result = RegistrySchema.safeParse(sources);
     if (!result.success) console.error(JSON.stringify(result.error.issues, null, 2));
     expect(result.success).toBe(true);
-    expect(sources).toHaveLength(69);
+    expect(sources).toHaveLength(67);
+  });
+
+  // Retired 2026-11-28: Epoch's ECI CSV no longer carries an HLE benchmark, and
+  // Reddit's .rss endpoints answer 404.
+  it('no longer lists the retired hle board and reddit feed', () => {
+    const ids = sources.map((s) => s.id);
+    expect(ids).not.toContain('leaderboard-epoch-hle');
+    expect(ids).not.toContain('reddit-stablediffusion');
   });
 
   it('every itemType referenced exists in ItemSchemas', () => {

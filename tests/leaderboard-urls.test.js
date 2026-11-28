@@ -35,6 +35,12 @@ describe('benchOf', () => {
     expect(benchOf({ title: 'Aider polyglot: Opus 4.5 tops code editing' })).toBeNull();
   });
 
+  it('returns null for the retired epoch-hle board (removed 2026-11-28)', () => {
+    expect(benchOf({ bench: 'epoch-hle' })).toBeNull();
+    expect(benchOf({ title: 'HLE (Epoch): GPT-6 Astra takes #1' })).toBeNull();
+    expect(benchOf({ title: "Humanity's Last Exam: new leader" })).toBeNull();
+  });
+
   it('ignores an unknown explicit bench, falling back to the title token', () => {
     expect(benchOf({ bench: 'mteb', title: 'BFCL: x' })).toBe('bfcl');
     expect(benchOf({ bench: 'mteb', title: 'no recognizable token' })).toBeNull();
@@ -86,7 +92,6 @@ describe('benchOf', () => {
       'artificial-analysis',
       'bfcl',
       'epoch-gpqa',
-      'epoch-hle',
       'gaia',
       'livebench',
       'lmarena',
