@@ -258,9 +258,9 @@ Topics 由 `themes/ai-builder/interests.yaml`（interest-subscription registry�
 | 名稱 | URL | 說明 |
 |---|---|---|
 | BFCL | `https://gorilla.cs.berkeley.edu/leaderboard.html` | Berkeley Function-Calling Leaderboard；靜默參考（僅在排名異動時輸出） |
-| LMArena | `https://lmarena.ai/leaderboard` | Chatbot Arena ELO 排行（crowd-sourced）|
+| LMArena | `https://lmarena.ai/leaderboard` | Chatbot Arena ELO 排行（crowd-sourced）；資料讀官方 HF dataset `lmarena-ai/leaderboard-dataset` 的 `overall` 類別 |
 | LiveBench | `https://livebench.ai/` | 無污染動態題庫排行 |
-| SWE-bench-Live | `https://swe-bench-live.github.io/` | 持續更新的 SWE-bench 子集 |
+| SWE-bench-Live | `https://swe-bench-live.github.io/` | 持續更新的 SWE-bench 子集；`verified` 與 `lite` 兩組中取最新一筆提交較新的那組來排名 |
 | GPQA Diamond (Epoch) | `https://epoch.ai/benchmarks/gpqa-diamond` | 博士級科學問答 |
 | tau2-bench | `https://taubench.com/` | Tool-use agent 基準測試 |
 | GAIA | `https://huggingface.co/spaces/gaia-benchmark/leaderboard` | General AI Assistants，via parquet decode（`hyparquet`） |
