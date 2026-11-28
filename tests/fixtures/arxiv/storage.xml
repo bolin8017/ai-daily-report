@@ -1,0 +1,142 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/7iYt7aPQVnG6yaKc4FfQst4Oa8o</id>
+  <title>arXiv Query: search_query=(abs:"kv cache offload" OR abs:"memory-augmented LLM" OR abs:"CPU offload" OR abs:"SSD LLM" OR abs:"kv cache" OR abs:kv-cache OR abs:"paged attention" OR abs:CXL OR abs:"memory tiering" OR abs:HBM OR abs:"high bandwidth memory") AND (cat:cs.AI OR cat:cs.CL OR cat:cs.LG OR cat:cs.IR OR cat:cs.CV)&amp;id_list=&amp;start=0&amp;max_results=64</title>
+  <updated>2026-11-28T15:38:36Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=(abs:%22kv+cache+offload%22+OR+(abs:%22memory-augmented+LLM%22+OR+(abs:%22CPU+offload%22+OR+(abs:%22SSD+LLM%22+OR+(abs:%22kv+cache%22+OR+(abs:kv-cache+OR+(abs:%22paged+attention%22+OR+(abs:CXL+OR+(abs:%22memory+tiering%22+OR+(abs:HBM+OR+abs:%22high+bandwidth+memory%22))))))))))+AND+(cat:cs.AI+OR+(cat:cs.CL+OR+(cat:cs.LG+OR+(cat:cs.IR+OR+cat:cs.CV))))&amp;start=0&amp;max_results=64&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>64</opensearch:itemsPerPage>
+  <opensearch:totalResults>2369</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/2611.34912v1</id>
+    <title>LiveVAE: Causal Window Attention Makes Efficient Streaming Video VAE</title>
+    <updated>2026-11-25T18:57:14Z</updated>
+    <link href="https://arxiv.org/abs/2611.34912v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.34912v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>While video diffusion models have grown faster and increasingly streamable, the video VAE remains a primary latency bottleneck across interactive generation and editing pipelines. Existing VAEs and their acceleration methods rely mainly on heavy convolutions or full frame attention, and most focus only on decoding, leaving encoding costly for streaming conditional generation and editing. This raises a natural question: Do video VAE encoding and decoding actually require such global spatiotemporal modeling? By analyzing the effective receptive fields of pretrained video VAEs, we find that both encoding and decoding a patch rely almost entirely on its spatial and temporal neighbors. To exploit this strong locality, we introduce LiveVAE, a streaming encoder and decoder built on causal window attention, which cuts per frame compute while keeping the temporal KV cache bounded for streaming. Decoupled encoder/decoder distillation followed by joint finetuning preserves the pretrained latent space, making LiveVAE a drop-in replacement for the original VAE. On MiniMax-H3, LiveVAE achieves 5.2-6.2x faster encoding and 3.0-3.3x faster decoding than the official VAE with higher PSNR. Paired with our dedicated inference infrastructure, LiveVAE pushes the speedup to 13.4x with almost no quality loss. Code and models will be released.</summary>
+    <category term="cs.CV" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-25T18:57:14Z</published>
+    <arxiv:comment>Project page: https://livevae.github.io/ Code: https://github.com/MeiGen-AI/LiveVAE</arxiv:comment>
+    <arxiv:primary_category term="cs.CV"/>
+    <author>
+      <name>Jiachen An</name>
+    </author>
+    <author>
+      <name>Sijie Zhao</name>
+    </author>
+    <author>
+      <name>Le Li</name>
+    </author>
+    <author>
+      <name>Hongyu Liu</name>
+    </author>
+    <author>
+      <name>Zhiyuan Li</name>
+    </author>
+    <author>
+      <name>Tianyu Yang</name>
+    </author>
+    <author>
+      <name>Xiaoyu Kong</name>
+    </author>
+    <author>
+      <name>Xunliang Cai</name>
+    </author>
+    <author>
+      <name>Yong Zhang</name>
+    </author>
+    <author>
+      <name>Chi-Man Pun</name>
+    </author>
+    <author>
+      <name>Xiaoming Wei</name>
+    </author>
+    <author>
+      <name>Xiaodong Cun</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.34821v1</id>
+    <title>LoopTitan: What Does Parameter Revisit Buy a Mixture-of-Experts?</title>
+    <updated>2026-11-25T18:04:31Z</updated>
+    <link href="https://arxiv.org/abs/2611.34821v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.34821v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Looped Mixture-of-Experts (MoE) architectures revisit layer parameters across depths. This design increases effective depth without adding parameters. Recent looped MoE studies report substantial gains over the standard MoE at matched budgets (parameters, FLOPs and KV cache). However, the reported gains still confound parameter revisit with other design choices, e.g., network shape and residual scale. We ask, what does parameter revisit itself buy? Using matched non-revisit controls, we find that parameter revisit itself buys almost nothing. We argue that revisit only offers a freedom an MoE already has, i.e., trading experts for depth (more layers, fewer experts each) at fixed parameters. First, at matched budgets, we decompose the state-of-the-art looped recipe, with revisit last. A non-revisit control retains all the gain. Most comes from network shape, and the rest from residual scale. We prove this scale acts as a lower learning rate on revisited layers. This helps under AdamW's uneven layer step sizes, but disappears under Muon, which keeps them nearly equal. Second, beyond matched budgets, we evaluate revisit by adding compute at fixed parameters. One extra visit gains more than doubling the experts. Yet without revisit, a deeper standard MoE at equal parameters and compute obtains 90.2% of that gain under Muon. Overall, gains come from network shape, the optimizer and added compute, which a standard MoE can adopt. Accordingly, we propose LoopTitan-Base as a stronger MoE baseline. Under Muon, it matches the strongest looped recipe without revisit or residual scale. We open-source LoopTitan and release 17 pretrained models (including LoopTitan-Base and the control). Our experiment record is public as GitHub issues, with predictions pre-registered and the full exploration history kept. This is our Phase 1 technical report, laying the foundation for follow-up studies.</summary>
+    <category term="cs.LG" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-25T18:04:31Z</published>
+    <arxiv:comment>45 pages. Phase 1 technical report. Project page: https://datamllab.github.io/LoopTitan/ ; code: https://github.com/datamllab/LoopTitan ; models: https://huggingface.co/NaturalScale</arxiv:comment>
+    <arxiv:primary_category term="cs.LG"/>
+    <author>
+      <name>Zichen Tian</name>
+    </author>
+    <author>
+      <name>Yudong Lu</name>
+    </author>
+    <author>
+      <name>Xuansheng Wu</name>
+    </author>
+    <author>
+      <name>Na Zou</name>
+    </author>
+    <author>
+      <name>Xia Hu</name>
+    </author>
+    <author>
+      <name>Guanchu Wang</name>
+    </author>
+    <author>
+      <name>Qianru Sun</name>
+    </author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2611.34776v1</id>
+    <title>DFly2: Turbocharging Long-Context Speculative Decoding by Sharing the Target's Sparsity</title>
+    <updated>2026-11-25T17:37:49Z</updated>
+    <link href="https://arxiv.org/abs/2611.34776v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2611.34776v1" rel="related" type="application/pdf" title="pdf"/>
+    <summary>To avoid the quadratic cost of dense attention over long contexts, models such as DeepSeek-V4 and Hy4 have turned natively sparse, and speculative decoding, which matters most where decoding is slowest, increasingly runs on them. Their drafters, however, still keep a context cache of their own, over the whole prompt or a sliding window. Beyond memory, such a cache costs prefill time, prefix-cache hits and decode concurrency. Drafters that read the target's cache avoid one of their own, but settle only which cache, not which positions, and still read everything or a recent window. Neither rule is made for the query at hand, and computing a selection per query in the drafter would cost more as the context grows. Yet a natively sparse target already picks positions for each query, over a cache it keeps anyway. Both of the drafter's choices are therefore already made, and paid for, by the target: its cache and its selection. We measure how far one selection carries: made a step early, it still covers close to nine tenths of what each later token selects on DS-V4.1-Flash. We present DFly2, a block-parallel drafter that shares the target's sparsity. Each draft layer reads the KV its paired target layer cached (KV sharing), at the positions that layer's indexer selected, a fixed number anywhere in the context (Index sharing). DFly2 thus runs no scoring pass and keeps no cache of its own. On DS-V4.1-Flash, GLM-5.3-Flash and Hy4~flash, whose sparse attention and architecture differ, it accepts more tokens per step than DFlash and DSpark trained on the same recipe, over general, long-context and agentic benchmarks. Its margin over the stronger baseline widens from 3.9%-10.5% on general workloads to 10.0%-31.5% on long-context and agentic ones. At high concurrency on DS-V4.1-Flash, at matched per-user decode speed, its throughput is 62% and 81% higher on two 64K sets.</summary>
+    <category term="cs.CL" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2026-11-25T17:37:49Z</published>
+    <arxiv:comment>20 pages, 8 figures</arxiv:comment>
+    <arxiv:primary_category term="cs.CL"/>
+    <author>
+      <name>Hong Liu</name>
+    </author>
+    <author>
+      <name>Rui Cen</name>
+    </author>
+    <author>
+      <name>Junhan Shi</name>
+    </author>
+    <author>
+      <name>Lin Niu</name>
+    </author>
+    <author>
+      <name>Runzhi Fan</name>
+    </author>
+    <author>
+      <name>Zhaojing Zhou</name>
+    </author>
+    <author>
+      <name>Haodi Lei</name>
+    </author>
+    <author>
+      <name>Jiebin Zhang</name>
+    </author>
+    <author>
+      <name>Saiyong Yang</name>
+    </author>
+    <author>
+      <name>Junqiang Zheng</name>
+    </author>
+    <author>
+      <name>Zhenghai Xue</name>
+    </author>
+    <author>
+      <name>Guanghua Yu</name>
+    </author>
+    <author>
+      <name>Jianchen Zhu</name>
+    </author>
+  </entry>
+</feed>

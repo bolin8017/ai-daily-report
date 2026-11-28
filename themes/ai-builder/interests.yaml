@@ -2,9 +2,9 @@
 # Interest subscription registry  ·  ai-builder theme
 # ─────────────────────────────────────────────────────────────────────────
 # This file is the single place to manage "what the brief pays attention to".
-# WIRED: it drives the GitHub topic search (src/lib/interests.js →
-# github-search-api.js). NOT YET WIRED: the arxiv topic-lock (arxivKeywords()
-# is built here but consumed by a later condense-redesign plan).
+# It drives the GitHub topic search (src/lib/interests.js →
+# github-search-api.js) and the arXiv keyword queries (arxivKeywordGroups() →
+# arxiv-rss.js).
 #
 # To subscribe/unsubscribe a topic, edit its `level:`
 #   core     = every day (always fetched / searched / keyword-locked)
@@ -14,7 +14,18 @@
 #
 # Each topic may drive:
 #   github: [...]  → GitHub topic search terms
-#   arxiv:  [...]  → arxiv search-query keywords (topic-lock)
+#   arxiv:  [...]  → arxiv search-query keywords (topic-lock). Every non-off
+#                    interest's keywords are sent, core and rotating alike.
+#   domain:        → which arXiv query the keywords join (one per interest):
+#                      generation = image & video generation / diffusion
+#                      efficiency = quantization, distillation, on-device,
+#                                   local inference, fine-tuning / LoRA
+#                      agents     = agents & LLM systems: RAG, MCP, memory,
+#                                   tool use, evals (the default when omitted)
+#                      storage    = SSD, flash, CXL, HBM, KV-cache offload
+#                    One query per domain, each with an equal share of the
+#                    staged papers (src/fetchers/providers/arxiv-rss.js). Set
+#                    it on every interest that has `arxiv:` keywords.
 #   note:          → source-backed interests (driven by feeds, not search)
 #
 # Curated 2026-06-05 with the operator. Core = AI agents + foundations
@@ -25,13 +36,25 @@
 # Re-curated 2026-09-09: video-generation added as core, local-diffusion-runtime
 # as rotating — the operator wants a newly-released video-gen technique to reach
 # the next morning's brief.
+# Re-levelled 2026-11-28 by measured yield (published 新發現 picks whose repo
+# carries the term, over the 70 days to 2026-11-28):
+#   - promoted rotating → core: local-llm (39 picks in 28 searched days),
+#     local-diffusion-runtime (comfyui: 22 in 28), quantization (18 in 22);
+#     each beat core `rag` (16 picks in 70 days).
+#   - new GitHub terms: gguf, llama-cpp (local-llm), comfyui-nodes
+#     (local-diffusion-runtime), image-editing (diffusion).
+#   - dropped from GitHub search, zero picks: captcha-solver, cloudflare-bypass,
+#     stealth, crawling, scraping, llm-eval, vector-database. Only the `github:`
+#     terms went; the interests and their arxiv keywords stay.
+#   - code-generation and llm-memory (2 picks each as core) moved to rotating
+#     interests of their own, so ai-coding and agent-memory stay core.
 
 # How many rotating interests (those with `github:` terms) are searched per
 # day. This is the only place the number lives; the code reads it. The picks
 # are a date-indexed round-robin over the rotating ids in sorted order, so with
 # R such interests each one is searched exactly `rotating_per_day` days in
-# every R, and never waits more than ceil(R / rotating_per_day) days (8 of 21
-# → 8 days in every 21, at most 3 days apart). Adding, removing or renaming a
+# every R, and never waits more than ceil(R / rotating_per_day) days (8 of 19
+# → 8 days in every 19, at most 3 days apart). Adding, removing or renaming a
 # rotating interest re-phases the rotation from that day on; coverage stays
 # even. Reordering this file changes nothing.
 rotation:
@@ -39,79 +62,89 @@ rotation:
 
 interests:
   # ── Agents  (PRIMARY focus — current main work) → CORE ────────────────
-  agent:              { level: core,     label: "AI Agent",                github: [agent, ai-agent],            arxiv: ["LLM agent", agentic] }
-  agent-memory:       { level: core,     label: "Agent 記憶體/記憶管理",    github: [agent-memory, llm-memory],   arxiv: ["agent memory", "long-term memory", "memory-augmented", "episodic memory"] }
-  agent-applications: { level: core,     label: "Agent 應用 / agentic 工作流", github: [autonomous-agents, ai-agent], arxiv: ["agentic workflow", "LLM agents", "autonomous agent", "tool use"] }
-  multi-agent:        { level: core,     label: "多 Agent 協作",            github: [multi-agent],                arxiv: ["multi-agent", "multi agent"] }
-  mcp:                { level: core,     label: "MCP (Model Context Protocol)", github: [mcp, model-context-protocol], arxiv: ["model context protocol"] }
-  ai-coding:          { level: core,     label: "AI 寫程式 / coding agents", github: [ai-coding, code-generation], arxiv: ["code generation", "coding agent", "code LLM"] }
+  agent:              { level: core,     label: "AI Agent",                github: [agent, ai-agent],            domain: agents, arxiv: ["LLM agent", agentic] }
+  agent-memory:       { level: core,     label: "Agent 記憶體/記憶管理",    github: [agent-memory],               domain: agents, arxiv: ["agent memory", "long-term memory", "memory-augmented", "episodic memory"] }
+  agent-applications: { level: core,     label: "Agent 應用 / agentic 工作流", github: [autonomous-agents, ai-agent], domain: agents, arxiv: ["agentic workflow", "LLM agents", "autonomous agent", "tool use"] }
+  multi-agent:        { level: core,     label: "多 Agent 協作",            github: [multi-agent],                domain: agents, arxiv: ["multi-agent", "multi agent"] }
+  mcp:                { level: core,     label: "MCP (Model Context Protocol)", github: [mcp, model-context-protocol], domain: agents, arxiv: ["model context protocol"] }
+  ai-coding:          { level: core,     label: "AI 寫程式 / coding agents", github: [ai-coding],                  domain: agents, arxiv: ["code generation", "coding agent", "code LLM"] }
+  # Split out 2026-11-28: as core terms these two yielded 2 picks each in 70
+  # days. GitHub search only — their arxiv keywords stay with agent-memory and
+  # ai-coding above.
+  llm-memory:         { level: rotating, label: "LLM 記憶 (GitHub topic)",  github: [llm-memory],                 arxiv: [] }
+  code-generation:    { level: rotating, label: "程式碼生成 (GitHub topic)", github: [code-generation],            arxiv: [] }
 
   # ── Foundational for agents → CORE ────────────────────────────────────
-  rag:                { level: core,     label: "RAG / 檢索增強",           github: [rag],                        arxiv: [retrieval, RAG, "retrieval-augmented"] }
-  llm:                { level: core,     label: "LLM (通用)",              github: [llm],                        arxiv: ["large language model"] }
+  rag:                { level: core,     label: "RAG / 檢索增強",           github: [rag],                        domain: agents, arxiv: [retrieval, RAG, "retrieval-augmented"] }
+  llm:                { level: core,     label: "LLM (通用)",              github: [llm],                        domain: agents, arxiv: ["large language model"] }
 
   # ── Diffusion / 圖像生成  (current main work, 2026-07-24) → CORE ──────
-  diffusion:          { level: core,     label: "擴散 / 圖像生成 (DiT)",    github: [diffusion-models, text-to-image, image-generation], arxiv: ["diffusion transformer", DiT, diffusion, "image generation", "text-to-image", "flow matching", "rectified flow", "latent diffusion"] }
+  diffusion:          { level: core,     label: "擴散 / 圖像生成 (DiT)",    github: [diffusion-models, text-to-image, image-generation, image-editing], domain: generation, arxiv: ["diffusion transformer", DiT, diffusion, "image generation", "text-to-image", "flow matching", "rectified flow", "latent diffusion"] }
 
   # ── 影片生成  (2026-09-09) → CORE ──────────────────────────────────────
   # The operator wants a newly-released video-gen technique in the next
   # morning's brief. `core` (not rotating) is the requirement: a rotating
-  # interest is searched 8 days in every 21 and can wait up to 3 days between
+  # interest is searched 8 days in every 19 and can wait up to 3 days between
   # searches, which cannot meet a next-morning bar.
-  video-generation:   { level: core,     label: "影片生成 (video diffusion)", github: [video-generation, text-to-video, image-to-video, video-diffusion], arxiv: ["video generation", "video diffusion", "text-to-video", "image-to-video", "temporal consistency", "video acceleration"] }
+  video-generation:   { level: core,     label: "影片生成 (video diffusion)", github: [video-generation, text-to-video, image-to-video, video-diffusion], domain: generation, arxiv: ["video generation", "video diffusion", "text-to-video", "image-to-video", "temporal consistency", "video acceleration"] }
 
-  # ── 本地 diffusion 執行環境 (ComfyUI / sdcpp) → ROTATING ───────────────
-  local-diffusion-runtime: { level: rotating, label: "本地 diffusion 執行環境", note: "source-backed: comfy-blog, comfyui-releases, sdcpp-releases", github: [comfyui, stable-diffusion], arxiv: [] }
+  # ── 本地 diffusion 執行環境 (ComfyUI / sdcpp) → CORE (2026-11-28) ──────
+  # `stable-diffusion` rides along with the interest; its own yield was not
+  # measured separately.
+  local-diffusion-runtime: { level: core,     label: "本地 diffusion 執行環境", note: "source-backed: comfy-blog, comfyui-releases, sdcpp-releases", github: [comfyui, comfyui-nodes, stable-diffusion], arxiv: [] }
+
+  # ── 本地推論 / 量化  (promoted 2026-11-28, measured yield) → CORE ──────
+  quantization:       { level: core,     label: "量化",                    github: [quantization],               domain: efficiency, arxiv: [quantization, "low-bit", FP8, INT8] }
+  local-llm:          { level: core,     label: "本地 LLM",                github: [local-llm, gguf, llama-cpp], arxiv: [] }
 
   # ── Phison aiDAPTIV+ memory/KV-cache  (job) → ROTATING ────────────────
-  aidaptiv-offload:   { level: rotating, label: "aiDAPTIV+ / KV-cache 卸載", note: "source-backed: vllm-releases, lmcache-releases, aidaptiv-phison-releases", arxiv: ["kv cache offload", "memory-augmented LLM", "CPU offload", "SSD LLM"] }
-  kv-cache:           { level: rotating, label: "KV-cache",                github: [kv-cache],                   arxiv: ["kv cache", "kv-cache", "paged attention"] }
+  aidaptiv-offload:   { level: rotating, label: "aiDAPTIV+ / KV-cache 卸載", note: "source-backed: vllm-releases, lmcache-releases, aidaptiv-phison-releases", domain: storage, arxiv: ["kv cache offload", "memory-augmented LLM", "CPU offload", "SSD LLM"] }
+  kv-cache:           { level: rotating, label: "KV-cache",                github: [kv-cache],                   domain: storage, arxiv: ["kv cache", "kv-cache", "paged attention"] }
   memory-storage-vendors: { level: rotating, label: "記憶體/SSD 廠商",       note: "source-backed: phison-blog, sk-hynix-news, blocksandfiles", github: [], arxiv: [] }
 
   # ── Web data & scraping  (incl. anti-detection / bypass) → ROTATING ───
-  web-scraping:       { level: rotating, label: "網路爬蟲 / 抓取",          github: [web-scraping, scraping, crawler, crawling], arxiv: [] }
-  scraping-evasion:   { level: rotating, label: "爬蟲反偵測 / 繞過檢測",     github: [anti-bot, bot-detection, cloudflare-bypass, captcha-solver, stealth], arxiv: [] }
-  browser-automation: { level: rotating, label: "瀏覽器自動化 / web agent",  github: [browser-automation],         arxiv: ["web agent", "GUI agent"] }
-  computer-use:       { level: rotating, label: "Computer use",             github: [computer-use],               arxiv: ["computer use", "GUI agent"] }
+  web-scraping:       { level: rotating, label: "網路爬蟲 / 抓取",          github: [web-scraping, crawler],      arxiv: [] }
+  scraping-evasion:   { level: rotating, label: "爬蟲反偵測 / 繞過檢測",     github: [anti-bot, bot-detection],   arxiv: [] }
+  browser-automation: { level: rotating, label: "瀏覽器自動化 / web agent",  github: [browser-automation],         domain: agents, arxiv: ["web agent", "GUI agent"] }
+  computer-use:       { level: rotating, label: "Computer use",             github: [computer-use],               domain: agents, arxiv: ["computer use", "GUI agent"] }
 
   # ── Retrieval & context → ROTATING ────────────────────────────────────
-  long-context:       { level: rotating, label: "長上下文",                 github: [long-context],               arxiv: ["long context", "context window", "long-context"] }
-  context-engineering: { level: rotating, label: "Context engineering",      github: [],                           arxiv: ["context engineering", "in-context"] }
-  vector-database:    { level: rotating, label: "向量資料庫",               github: [vector-database],            arxiv: ["vector search", "approximate nearest neighbor"] }
-  embedding:          { level: rotating, label: "Embedding",                github: [embedding],                  arxiv: [embedding, "representation learning"] }
-  reranking:          { level: rotating, label: "Reranking",               github: [reranking],                  arxiv: [reranking, "re-ranking"] }
+  long-context:       { level: rotating, label: "長上下文",                 github: [long-context],               domain: agents, arxiv: ["long context", "context window", "long-context"] }
+  context-engineering: { level: rotating, label: "Context engineering",      github: [],                           domain: agents, arxiv: ["context engineering", "in-context"] }
+  # github: [] since 2026-11-28 (zero picks); still rotating for its arxiv keywords.
+  vector-database:    { level: rotating, label: "向量資料庫",               github: [],                           domain: agents, arxiv: ["vector search", "approximate nearest neighbor"] }
+  embedding:          { level: rotating, label: "Embedding",                github: [embedding],                  domain: agents, arxiv: [embedding, "representation learning"] }
+  reranking:          { level: rotating, label: "Reranking",               github: [reranking],                  domain: agents, arxiv: [reranking, "re-ranking"] }
 
   # ── Inference & serving → ROTATING (kv-cache stays core above) ────────
-  inference-engine:   { level: rotating, label: "推論引擎 / serving (vLLM/SGLang)", github: [inference-engine],   arxiv: [inference, serving, throughput] }
-  quantization:       { level: rotating, label: "量化",                    github: [quantization],               arxiv: [quantization, "low-bit", FP8, INT8] }
-  local-llm:          { level: rotating, label: "本地 LLM",                github: [local-llm],                  arxiv: [] }
-  on-device-ai:       { level: rotating, label: "裝置端 AI",               github: [on-device-ai, edge-ai],      arxiv: ["on-device", "edge inference"] }
-  attention-opt:      { level: rotating, label: "Attention 優化 (flash/paged/sparse)", github: [],               arxiv: ["flash attention", "paged attention", "sparse attention"] }
-  speculative-decoding: { level: rotating, label: "Speculative decoding",   github: [],                           arxiv: ["speculative decoding", "speculative sampling"] }
-  inference-economics: { level: rotating, label: "推論成本 / serving 經濟學", github: [],                          arxiv: ["inference cost", "serving cost"] }
-  cxl-memory-tiering: { level: rotating, label: "CXL / 記憶體分層",         github: [],                           arxiv: [CXL, "memory tiering"] }
-  hbm:                { level: rotating, label: "HBM 高頻寬記憶體",         github: [],                           arxiv: [HBM, "high bandwidth memory"] }
+  inference-engine:   { level: rotating, label: "推論引擎 / serving (vLLM/SGLang)", github: [inference-engine],   domain: efficiency, arxiv: [inference, serving, throughput] }
+  on-device-ai:       { level: rotating, label: "裝置端 AI",               github: [on-device-ai, edge-ai],      domain: efficiency, arxiv: ["on-device", "edge inference"] }
+  attention-opt:      { level: rotating, label: "Attention 優化 (flash/paged/sparse)", github: [],               domain: efficiency, arxiv: ["flash attention", "paged attention", "sparse attention"] }
+  speculative-decoding: { level: rotating, label: "Speculative decoding",   github: [],                           domain: efficiency, arxiv: ["speculative decoding", "speculative sampling"] }
+  inference-economics: { level: rotating, label: "推論成本 / serving 經濟學", github: [],                          domain: efficiency, arxiv: ["inference cost", "serving cost"] }
+  cxl-memory-tiering: { level: rotating, label: "CXL / 記憶體分層",         github: [],                           domain: storage, arxiv: [CXL, "memory tiering"] }
+  hbm:                { level: rotating, label: "HBM 高頻寬記憶體",         github: [],                           domain: storage, arxiv: [HBM, "high bandwidth memory"] }
 
   # ── Models & training → ROTATING ──────────────────────────────────────
-  fine-tuning:        { level: rotating, label: "Fine-tuning (LoRA/PEFT)", github: [fine-tuning],                arxiv: ["fine-tuning", LoRA, PEFT, "instruction tuning"] }
+  fine-tuning:        { level: rotating, label: "Fine-tuning (LoRA/PEFT)", github: [fine-tuning],                domain: efficiency, arxiv: ["fine-tuning", LoRA, PEFT, "instruction tuning"] }
   open-weight-releases: { level: rotating, label: "開源模型發布",            note: "source-backed: vendor blogs + HF; curator's model list", arxiv: [] }
-  reasoning:          { level: rotating, label: "推理 / test-time compute", github: [],                           arxiv: [reasoning, "chain of thought", "test-time compute"] }
-  small-language-models: { level: rotating, label: "小模型 (SLM)",          github: [],                           arxiv: ["small language model", "efficient LLM"] }
-  moe:                { level: rotating, label: "MoE 混合專家",            github: [],                           arxiv: ["mixture of experts", MoE] }
-  distillation:       { level: rotating, label: "知識蒸餾",                github: [],                           arxiv: ["knowledge distillation"] }
-  post-training:      { level: rotating, label: "後訓練 (RLHF/DPO)",       github: [],                           arxiv: [RLHF, DPO, "preference optimization"] }
-  synthetic-data:     { level: rotating, label: "合成資料",                github: [synthetic-data],             arxiv: ["synthetic data"] }
+  reasoning:          { level: rotating, label: "推理 / test-time compute", github: [],                           domain: agents, arxiv: [reasoning, "chain of thought", "test-time compute"] }
+  small-language-models: { level: rotating, label: "小模型 (SLM)",          github: [],                           domain: efficiency, arxiv: ["small language model", "efficient LLM"] }
+  moe:                { level: rotating, label: "MoE 混合專家",            github: [],                           domain: efficiency, arxiv: ["mixture of experts", MoE] }
+  distillation:       { level: rotating, label: "知識蒸餾",                github: [],                           domain: efficiency, arxiv: ["knowledge distillation"] }
+  post-training:      { level: rotating, label: "後訓練 (RLHF/DPO)",       github: [],                           domain: efficiency, arxiv: [RLHF, DPO, "preference optimization"] }
+  synthetic-data:     { level: rotating, label: "合成資料",                github: [synthetic-data],             domain: efficiency, arxiv: ["synthetic data"] }
 
   # ── Multimodal → ROTATING ─────────────────────────────────────────────
-  vlm:                { level: rotating, label: "VLM 視覺語言模型",        github: [vlm],                        arxiv: [VLM, "vision-language", "vision language model"] }
-  multimodal:         { level: rotating, label: "多模態",                  github: [multimodal],                 arxiv: [multimodal] }
-  ocr:                { level: rotating, label: "OCR",                     github: [ocr],                        arxiv: [OCR] }
-  document-ai:        { level: rotating, label: "Document AI",            github: [document-ai],                arxiv: ["document understanding"] }
+  vlm:                { level: rotating, label: "VLM 視覺語言模型",        github: [vlm],                        domain: agents, arxiv: [VLM, "vision-language", "vision language model"] }
+  multimodal:         { level: rotating, label: "多模態",                  github: [multimodal],                 domain: agents, arxiv: [multimodal] }
+  ocr:                { level: rotating, label: "OCR",                     github: [ocr],                        domain: agents, arxiv: [OCR] }
+  document-ai:        { level: rotating, label: "Document AI",            github: [document-ai],                domain: agents, arxiv: ["document understanding"] }
 
   # ── Evals & observability → ROTATING ──────────────────────────────────
-  evaluation:         { level: rotating, label: "評測 / LLM eval",         github: [evaluation, llm-eval],       arxiv: [evaluation, benchmark] }
-  benchmarks:         { level: rotating, label: "Benchmark 排行",          note: "source-backed: leaderboards", arxiv: [benchmark] }
-  observability:      { level: rotating, label: "可觀測性 / tracing",      github: [],                           arxiv: ["LLM observability"] }
+  evaluation:         { level: rotating, label: "評測 / LLM eval",         github: [evaluation],                 domain: agents, arxiv: [evaluation, benchmark] }
+  benchmarks:         { level: rotating, label: "Benchmark 排行",          note: "source-backed: leaderboards", domain: agents, arxiv: [benchmark] }
+  observability:      { level: rotating, label: "可觀測性 / tracing",      github: [],                           domain: agents, arxiv: ["LLM observability"] }
 
   # ── Closed (off) ──────────────────────────────────────────────────────
   tts:                { level: off,      label: "語音合成 TTS",            github: [text-to-speech],             arxiv: [TTS] }

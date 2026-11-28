@@ -9,7 +9,8 @@ function dates(start, count) {
   );
 }
 
-// 21 rotating interests, 8 per day: the production shape on 2026-11-28.
+// 21 rotating interests, 8 per day: the production shape before the 2026-11-28
+// re-level (19 since). The ring length is arbitrary for what these tests check.
 function makeReg(n, perDay) {
   const interests = { core1: { level: 'core', label: 'C', github: ['core-term'], arxiv: [] } };
   for (let i = 0; i < n; i++) {

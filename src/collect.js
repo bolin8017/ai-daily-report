@@ -94,7 +94,7 @@ const SINGLE_CHAIN_BUCKETS = {
 const ARXIV_CHAIN = 'arxiv-cs-ai';
 const HF_PAPERS_CHAIN = 'hf-daily-papers';
 // HF-only papers kept per day (those not already in the keyword-query results).
-// Bounds the bucket at <=30 + 15, the same size class as hf_trending's cap.
+// Bounds the bucket at <=32 + 15, the same size class as hf_trending's cap.
 export const HF_PAPERS_CAP = 15;
 
 const feedIdsOf = (sources) =>
@@ -219,6 +219,25 @@ export function leaderboardStalenessNote(results, sources, today) {
 }
 
 /**
+ * One `metadata.degraded` note naming the arXiv domain queries that failed
+ * while the others still staged papers, e.g.
+ * `arxiv-cs-ai (1/4 domain queries failed: storage)`. Null when none failed —
+ * and when the whole chain failed, which runAll already reports by chain id.
+ *
+ * @param {Record<string, object>} results - runAll results by source id
+ * @returns {string|null}
+ */
+export function arxivDomainNote(results) {
+  const meta = results[ARXIV_CHAIN]?.ok ? results[ARXIV_CHAIN].meta : null;
+  const failed = meta?.failed_domains ?? [];
+  if (failed.length === 0) return null;
+  const total = Object.keys(meta.domains ?? {}).length;
+  return `${ARXIV_CHAIN} (${failed.length}/${total} domain queries failed: ${failed
+    .map((f) => f.domain)
+    .join(', ')})`;
+}
+
+/**
  * Today's rankings, keyed like the ledger (`data/leaderboard-snapshots.json`),
  * for the publish step to promote. Only boards whose chain returned a ranking
  * appear: a failed or skipped board stages nothing and keeps its ledger entry.
@@ -293,6 +312,14 @@ async function main() {
     banner(`leaderboard staleness: ${staleNote}`);
     raw._degraded ??= [];
     raw._degraded.push(staleNote);
+  }
+  // A failed arXiv domain query leaves the chain ok (the other domains still
+  // stage), so it has to be named here or it leaves no trace.
+  const arxivNote = arxivDomainNote(results);
+  if (arxivNote) {
+    banner(`arxiv: ${arxivNote}`);
+    raw._degraded ??= [];
+    raw._degraded.push(arxivNote);
   }
 
   // Pull the native-RSS feed half from Miniflux and merge into the feeds bucket.
@@ -476,7 +503,7 @@ async function main() {
 
   // New IA-redesign fetchers are written raw (no condense step) since their
   // payloads are small + structured (leaderboards: 5 snapshots; mops: tracked
-  // tickers only; hf_trending: capped to 15; arxiv: topic-locked (≤30 on-theme)).
+  // tickers only; hf_trending: capped to 15; arxiv: ≤32 keyword-query papers by domain + ≤15 HF-only).
   const files = {
     'data/staging/leaderboards.json': raw.leaderboards ?? { ok: false, items: [] },
     // Today's rankings, staged for run.sh's publish tail to promote into
