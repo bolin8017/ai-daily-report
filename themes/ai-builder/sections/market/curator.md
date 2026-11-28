@@ -45,7 +45,7 @@ Same fields as ma.
 
 ### taiwan (cap 8) — 台灣動態
 
-Source: mops.json (TWSE + TPEx 重大訊息 for tracked tickers) + feeds items where `source` ∈ {`ithome` (iThome), `technews-tw` (TechNews), `inside`, `techorange` (TechOrange), `eettaiwan` (EE Times Taiwan), `cnyes-tech` (鉅亨網科技), `money-udn-tech` (經濟日報產業), `techbang` (T客邦), `nstc` (國科會 NSTC), `phison-blog` (Phison official blog)}. `ithome` and `technews-tw` are also routed to the pulse feed; if the same URL is picked in both sections the merge step keeps this copy and drops the pulse one.
+Source: mops.json (TWSE + TPEx 重大訊息 for tracked tickers) + feeds items where `source` ∈ {`ithome` (iThome), `technews-tw` (TechNews), `inside`, `techorange` (TechOrange), `eettaiwan` (EE Times Taiwan), `cnyes-tech` (鉅亨網科技), `money-udn-tech` (經濟日報產業), `techbang` (T客邦), `nstc` (國科會 NSTC)}. `ithome` and `technews-tw` are also routed to the pulse feed; if the same URL is picked in both sections the merge step keeps this copy and drops the pulse one.
 
 `nstc` is mostly personnel and administrative notices (recruitment, 公告 of data standards): take only items about research funding, 國際合作計畫, or AI / semiconductor policy, and skip the rest.
 
