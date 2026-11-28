@@ -53,7 +53,12 @@ case "$url" in
     emit "$body" "$status"
     ;;
   */releases/assets/*)
-    emit '' 204
+    aid="\${url##*/}"
+    if [ "$method" = "GET" ] && [ -f "$MOCK_DIR/assets-by-id/$aid" ]; then
+      cp "$MOCK_DIR/assets-by-id/$aid" "\${out:-/dev/stdout}"
+    else
+      emit '' 204
+    fi
     ;;
   */releases)
     emit '{"id": 111}' 201
@@ -94,6 +99,7 @@ function makeSandbox() {
   const mockDir = path.join(root, 'mock');
   fs.mkdirSync(path.join(mockDir, 'tags'), { recursive: true });
   fs.mkdirSync(path.join(mockDir, 'assets'), { recursive: true });
+  fs.mkdirSync(path.join(mockDir, 'assets-by-id'), { recursive: true });
   for (const s of ['archive-month.sh', 'hydrate-archive.sh']) {
     fs.copyFileSync(path.join(REPO_ROOT, 'scripts', s), path.join(root, 'scripts', s));
   }
@@ -244,6 +250,86 @@ describe('archive-month.sh', () => {
     const removeLine = log.match(/^node .*--remove.*$/m)?.[0] ?? '';
     expect(removeLine).toContain('data/reports/2026-04-01.json');
     expect(removeLine).toContain('data/reports/2026-04-02.json');
+    expect(r.status).toBe(0);
+  });
+
+  // An existing, complete release (tarball + sha256) holding exactly `members`
+  // (file names under data/reports). Assets are served by id (API download).
+  function stageCompleteRelease(ym, members) {
+    const src = path.join(sb.root, 'rel-src');
+    fs.mkdirSync(src, { recursive: true });
+    for (const m of members) fs.writeFileSync(path.join(src, m), `{"date":"${m}"}\n`);
+    const tarPath = path.join(sb.root, `rel-${ym}.tar.gz`);
+    execFileSync('tar', ['-czf', tarPath, '-C', src, ...members]);
+    const tarball = fs.readFileSync(tarPath);
+    const sha = createHash('sha256').update(tarball).digest('hex');
+    fs.writeFileSync(path.join(sb.mockDir, 'assets-by-id', '501'), tarball);
+    fs.writeFileSync(
+      path.join(sb.mockDir, 'assets-by-id', '502'),
+      `${sha}  reports-${ym}.tar.gz\n`,
+    );
+    setTag(`archive-${ym}`, 200, {
+      id: 222,
+      assets: [
+        { name: `reports-${ym}.tar.gz`, id: 501 },
+        { name: `reports-${ym}.sha256`, id: 502 },
+      ],
+    });
+  }
+
+  // arc-2: uploads succeeded, the --remove push failed; the rerun must finish
+  // the cleanup instead of skipping the month forever.
+  it('removes files still on the branch when the release is complete (arc-2)', () => {
+    writeReport('2026-04-01');
+    writeReport('2026-04-02');
+    stageCompleteRelease('2026-04', ['2026-04-01.json', '2026-04-02.json']);
+
+    const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
+
+    const log = calls();
+    expect(log).not.toMatch(/uploads\.github\.com/);
+    expect(log).not.toMatch(/DELETE /);
+    const removeLine = log.match(/^node .*--remove.*$/m)?.[0] ?? '';
+    expect(removeLine).toContain('data/reports/2026-04-01.json');
+    expect(removeLine).toContain('data/reports/2026-04-02.json');
+    expect(r.status).toBe(0);
+  });
+
+  // arc-1 guard: a short tarball must never license removing the month.
+  it('refuses to remove anything when the release tarball is short (arc-1)', () => {
+    writeReport('2026-04-01');
+    writeReport('2026-04-02');
+    writeReport('2026-04-03');
+    stageCompleteRelease('2026-04', ['2026-04-01.json']);
+
+    const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
+
+    const log = calls();
+    expect(log).not.toMatch(/^node /m);
+    expect(log).not.toMatch(/uploads\.github\.com/);
+    expect(log).not.toMatch(/DELETE /);
+    expect(r.stderr).toMatch(/archive-2026-04 is short: 2 of 3 report/);
+    expect(r.status).toBe(2);
+  });
+
+  it('says nothing newly archived when the release is complete and the branch is clean (arc-2)', () => {
+    stageCompleteRelease('2026-04', ['2026-04-01.json']);
+    writeReport('2026-07-20'); // recent, stays hot
+
+    const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
+
+    expect(calls()).not.toMatch(/^node /m);
+    expect(r.status).toBe(0);
+  });
+
+  it('dry-run reports the cleanup without removing (arc-2)', () => {
+    writeReport('2026-04-01');
+    stageCompleteRelease('2026-04', ['2026-04-01.json']);
+
+    const r = runScript('archive-month.sh', ['--ref', '2026-07-21', '--dry-run']);
+
+    expect(calls()).not.toMatch(/^node /m);
+    expect(r.stdout).toMatch(/DRY-RUN/);
     expect(r.status).toBe(0);
   });
 });
