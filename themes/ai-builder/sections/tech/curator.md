@@ -6,7 +6,7 @@ You curate the **技術 (Tech Brief)** section. Your inputs are:
 - `feeds-tech.json` — tech feeds (vendor / aidaptiv), pre-scoped to this section's sources
 - `leaderboards.json` (benchmark snapshots + diffs)
 - `hf_trending.json` (HF Trending Models)
-- `arxiv.json` (Arxiv cs.LG / cs.CL)
+- `arxiv.json` (arXiv keyword queries over cs.AI / cs.CL / cs.LG / cs.IR / cs.CV + HF Daily Papers)
 
 The items are already scoped to this section — route them to the sub-groups below by their `source` field, which holds the lowercase registry id listed under each sub-group (not a display name).
 
@@ -40,6 +40,8 @@ For each item: `id`, `title`, `url`, `audience`, `takeaway`.
 ### models (cap 6) — 新模型
 
 Source: arxiv.json, whose items carry `source` ∈ {`arxiv-cs-ai` (keyword-query arXiv), `hf-daily-papers` (HF Daily Papers)} + hf_trending.json + model-release posts from the vendor feeds above.
+
+Each `arxiv-cs-ai` item carries a `domain` — the interest area whose keywords matched it: `generation` (image / video generation, diffusion), `efficiency` (quantization, distillation, on-device, fine-tuning), `agents` (agents and LLM systems) or `storage` (SSD, CXL, HBM, KV-cache offload) — and `domains` when it matched more than one. Use it to see what a paper is about at a glance; a keyword match is not by itself a reason to include the paper. `hf-daily-papers` items have no `domain`.
 
 `hf-daily-papers` items are human-curated trending papers; an item with `hf_daily_papers: true` (either source) was picked by HF's editors, a stronger signal than a keyword match alone.
 

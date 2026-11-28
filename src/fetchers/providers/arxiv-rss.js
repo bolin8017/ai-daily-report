@@ -1,13 +1,38 @@
 import RSSParser from 'rss-parser';
-import { arxivKeywords, loadInterests } from '../../lib/interests.js';
+import { arxivKeywordGroups, loadInterests } from '../../lib/interests.js';
 import { defineProvider } from './_registry.js';
 
-const parser = new RSSParser({ timeout: 20_000, headers: { 'User-Agent': 'ai-daily-report/1.0' } });
+const parser = new RSSParser({
+  timeout: 20_000,
+  headers: { 'User-Agent': 'ai-daily-report/1.0' },
+  // rss-parser drops Atom <category term="…"/> unless asked for it; without
+  // this every staged paper had `categories: []`.
+  customFields: { item: [['category', 'categories', { keepArray: true }]] },
+});
+
+// Parse an export-API Atom body the way the provider's own fetch does.
+export const parseArxivXml = (xml) => parser.parseString(xml);
 const ABSTRACT_MAX_CHARS = 400;
-const MAX_RESULTS = 30;
-const ARXIV_CATEGORIES = ['cs.AI', 'cs.CL', 'cs.LG', 'cs.IR'];
-const MAX_KEYWORDS = 40;
+// Keyword-query papers staged per day, shared equally between the domains
+// (4 domains x 8). HF Daily Papers are merged in later by collect, outside it.
+export const STAGED_TOTAL = 32;
+// Papers fetched per domain. Twice the staged total: a domain can be handed
+// every slot (the others empty or failed) while up to a full total of its
+// newest papers were already counted against earlier domains.
+const FETCH_DEPTH = STAGED_TOTAL * 2;
+// cs.CV added 2026-11-28: on 2026-11-24, 44 of the 74 cs.CV papers matching
+// the diffusion keywords were not cross-listed into the other four.
+export const ARXIV_CATEGORIES = ['cs.AI', 'cs.CL', 'cs.LG', 'cs.IR', 'cs.CV'];
+// Longest search_query sent in one request. Measured 2026-11-28: the export
+// API answers 400 "Request Line is too large (4098 > 4094)" — a 4,081-char
+// URL passed, a 4,117-char one failed. 2,000 leaves half of that spare; a
+// longer keyword list is split across requests rather than truncated.
+export const MAX_QUERY_CHARS = 2000;
 const API_BASE = 'https://export.arxiv.org/api/query';
+// "In cases where the API needs to be called multiple times in a row, we
+// encourage you to play nice and incorporate a 3 second delay in your code."
+// https://info.arxiv.org/help/api/user-manual.html
+const REQUEST_GAP_MS = 3_000;
 const RETRIES = 2;
 const RETRY_BASE_DELAY_MS = 3_000;
 
@@ -28,21 +53,34 @@ async function fetchFeedWithRetry(fetchFeed, url, { retries, baseDelayMs, sleep 
   }
 }
 
-// Build an arxiv-API search_query (URL-encoded) from interest keywords:
+// One arxiv-API search_query (URL-encoded) from keywords:
 //   (abs:"kw1" OR abs:kw2 OR ...) AND (cat:cs.AI OR cat:cs.CL OR ...)
-// Multi-word phrases are quoted. Returns null when there are no keywords.
-export function buildArxivSearchQuery(keywords, opts = {}) {
-  const max = opts.maxKeywords ?? MAX_KEYWORDS;
-  const cats = opts.categories ?? ARXIV_CATEGORIES;
-  const kws = (keywords ?? []).filter(Boolean).slice(0, max);
-  if (kws.length === 0) return null;
+// Phrases are quoted (%22) and the grouping parentheses escaped (%28 %29), as
+// the API manual's query-construction appendix prescribes.
+function buildQuery(keywords, cats) {
   const enc = (kw) => {
     const term = kw.includes(' ') ? `"${kw}"` : kw;
     return `abs:${encodeURIComponent(term).replace(/%20/g, '+')}`;
   };
-  const kwClause = `(${kws.map(enc).join('+OR+')})`;
-  const catClause = `(${cats.map((c) => `cat:${c}`).join('+OR+')})`;
+  const kwClause = `%28${keywords.map(enc).join('+OR+')}%29`;
+  const catClause = `%28${cats.map((c) => `cat:${c}`).join('+OR+')}%29`;
   return `${kwClause}+AND+${catClause}`;
+}
+
+// The search_query strings that together carry every keyword: one when it fits
+// MAX_QUERY_CHARS, otherwise the list is halved until each part fits. No
+// keyword is ever dropped. Returns [] when there are no keywords.
+export function buildArxivSearchQueries(keywords, opts = {}) {
+  const cats = opts.categories ?? ARXIV_CATEGORIES;
+  const kws = (keywords ?? []).filter(Boolean);
+  if (kws.length === 0) return [];
+  const query = buildQuery(kws, cats);
+  if (query.length <= MAX_QUERY_CHARS || kws.length === 1) return [query];
+  const mid = Math.ceil(kws.length / 2);
+  return [
+    ...buildArxivSearchQueries(kws.slice(0, mid), opts),
+    ...buildArxivSearchQueries(kws.slice(mid), opts),
+  ];
 }
 
 function parseEntry(entry) {
@@ -56,7 +94,10 @@ function parseEntry(entry) {
   } else if (entry['dc:creator']) authors = String(entry['dc:creator']).split(/,\s*/);
   let cats = [];
   if (Array.isArray(entry.categories)) {
-    cats = entry.categories.flatMap((c) => (typeof c === 'string' ? [c] : c?._ ? [c._] : []));
+    cats = entry.categories.flatMap((c) => {
+      const term = typeof c === 'string' ? c : (c?.$?.term ?? c?._);
+      return term ? [term] : [];
+    });
   }
   const abstract = (entry.summary ?? entry.contentSnippet ?? entry.content ?? '').trim();
   return {
@@ -77,36 +118,159 @@ export function parseArxivEntries(parsed) {
   return (parsed.items ?? []).map(parseEntry);
 }
 
+// Identity of a paper across the domain queries: the arXiv id, else the url.
+const paperKey = (p) => p.paper_id ?? p.url;
+
+// "Errors are returned as Atom feeds with a single entry representing the
+// error" (API manual 3.4), its id under arxiv.org/api/errors. Without this
+// check that entry would be staged as a paper.
+function throwOnErrorFeed(parsed) {
+  const bad = (parsed.items ?? []).find((e) =>
+    /arxiv\.org\/api\/errors/.test(`${e.id ?? ''} ${e.link ?? ''}`),
+  );
+  if (bad) throw new Error(`arxiv api error: ${(bad.summary ?? bad.title ?? 'unknown').trim()}`);
+}
+
+/**
+ * Pick the staged papers from the per-domain result lists.
+ *
+ * Each domain first takes its equal share (`floor(total / domains)`) of its
+ * newest papers, in the order given. Slots a thin or failed domain leaves are
+ * then handed out one at a time, cycling the domains in that same order. A
+ * paper in several lists is kept once, by the first domain that takes it; its
+ * `domains` names every list it appeared in. That is the lists as fetched
+ * (the newest FETCH_DEPTH of each domain), so for a busy domain, whose list
+ * spans only a few hours, a missing name does not prove the paper would not
+ * match that domain's keywords.
+ *
+ * @param {{domain: string, items: object[]}[]} groups - newest-first lists, in precedence order
+ * @param {number} total - papers to stage across all domains
+ * @returns {object[]} staged papers, grouped by domain in the given order
+ */
+export function allocateByDomain(groups, total) {
+  const matched = new Map();
+  for (const g of groups) {
+    for (const p of g.items) {
+      const k = paperKey(p);
+      if (!matched.has(k)) matched.set(k, []);
+      if (!matched.get(k).includes(g.domain)) matched.get(k).push(g.domain);
+    }
+  }
+  const taken = new Set();
+  const staged = groups.map(() => []);
+  const cursor = groups.map(() => 0);
+  const takeNext = (gi) => {
+    const { domain, items } = groups[gi];
+    while (cursor[gi] < items.length) {
+      const p = items[cursor[gi]++];
+      const k = paperKey(p);
+      if (taken.has(k)) continue;
+      taken.add(k);
+      staged[gi].push({ ...p, domain, domains: matched.get(k) });
+      return true;
+    }
+    return false;
+  };
+
+  const quota = groups.length > 0 ? Math.floor(total / groups.length) : 0;
+  for (let gi = 0; gi < groups.length; gi++) {
+    for (let n = 0; n < quota; n++) if (!takeNext(gi)) break;
+  }
+  for (let progressed = true; progressed && taken.size < total; ) {
+    progressed = false;
+    for (let gi = 0; gi < groups.length && taken.size < total; gi++) {
+      if (takeNext(gi)) progressed = true;
+    }
+  }
+  return staged.flat();
+}
+
+const byNewest = (a, b) => String(b.published ?? '').localeCompare(String(a.published ?? ''));
+
 export async function arxivRssProvider(cfg = {}, ctx = {}) {
-  let keywords = cfg.keywords;
-  if (!keywords) {
+  let groups = cfg.groups;
+  if (!groups) {
     try {
-      keywords = arxivKeywords(await loadInterests());
+      groups = arxivKeywordGroups(await loadInterests());
     } catch (err) {
       return { ok: false, items: [], error: `interests load failed: ${err.message}` };
     }
   }
-  const query = buildArxivSearchQuery(keywords, {
-    maxKeywords: cfg.maxKeywords ?? MAX_KEYWORDS,
-    categories: cfg.categories ?? ARXIV_CATEGORIES,
-  });
-  if (!query) return { ok: false, items: [], error: 'no arxiv keywords (all interests off?)' };
+  // One request per domain (more only if a domain's keywords outgrow one URL).
+  const requests = groups.flatMap((g) =>
+    buildArxivSearchQueries(g.keywords, { categories: cfg.categories }).map((query) => ({
+      domain: g.domain,
+      query,
+    })),
+  );
+  if (requests.length === 0) {
+    return { ok: false, items: [], error: 'no arxiv keywords (all interests off?)' };
+  }
 
-  const max = cfg.maxResults ?? MAX_RESULTS;
-  const url = `${API_BASE}?search_query=${query}&start=0&max_results=${max}&sortBy=submittedDate&sortOrder=descending`;
   const fetchFeed = ctx._fetchFeed ?? ((u) => parser.parseURL(u));
   const sleep = ctx._sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-  try {
-    const parsed = await fetchFeedWithRetry(fetchFeed, url, {
-      retries: cfg.retries ?? RETRIES,
-      baseDelayMs: cfg.retryDelayMs ?? RETRY_BASE_DELAY_MS,
-      sleep,
-    });
-    const items = parseArxivEntries(parsed).slice(0, max); // defensive cap (max_results already bounds the API)
-    return { ok: items.length > 0, items };
-  } catch (err) {
-    return { ok: false, items: [], error: err.message };
+  const lists = new Map(groups.map((g) => [g.domain, []]));
+  const errors = new Map();
+  for (let i = 0; i < requests.length; i++) {
+    const { domain, query } = requests[i];
+    if (i > 0) await sleep(REQUEST_GAP_MS);
+    // A domain is all-or-nothing: half its keywords would pass for the whole.
+    if (errors.has(domain)) continue;
+    const url = `${API_BASE}?search_query=${query}&start=0&max_results=${FETCH_DEPTH}&sortBy=submittedDate&sortOrder=descending`;
+    try {
+      const parsed = await fetchFeedWithRetry(fetchFeed, url, {
+        retries: cfg.retries ?? RETRIES,
+        baseDelayMs: cfg.retryDelayMs ?? RETRY_BASE_DELAY_MS,
+        sleep,
+      });
+      throwOnErrorFeed(parsed);
+      lists.get(domain).push(...parseArxivEntries(parsed));
+    } catch (err) {
+      errors.set(domain, err.message);
+      lists.set(domain, []);
+    }
   }
+
+  const failed = [...errors].map(([domain, error]) => ({ domain, error }));
+  if (failed.length === groups.length) {
+    return {
+      ok: false,
+      items: [],
+      error: `all ${failed.length} arxiv domain queries failed: ${failed
+        .map((f) => `${f.domain}: ${f.error}`)
+        .join('; ')}`,
+    };
+  }
+
+  // A split domain's parts arrive as separate newest-first lists: dedupe and
+  // re-sort them into one before cutting to the fetch depth.
+  const fetched = groups.map(({ domain }) => {
+    const seen = new Set();
+    const items = lists
+      .get(domain)
+      .filter((p) => !seen.has(paperKey(p)) && seen.add(paperKey(p)))
+      .sort(byNewest)
+      .slice(0, FETCH_DEPTH);
+    return { domain, items };
+  });
+  const items = allocateByDomain(fetched, STAGED_TOTAL);
+  return {
+    ok: items.length > 0,
+    items,
+    // run-chain forwards only `meta`, so this is what reaches collect's results.
+    meta: {
+      domains: Object.fromEntries(
+        fetched.map((g) => [
+          g.domain,
+          {
+            fetched: g.items.length,
+            staged: items.filter((p) => p.domain === g.domain).length,
+          },
+        ]),
+      ),
+      failed_domains: failed,
+    },
+  };
 }
 
 defineProvider('arxiv-rss', arxivRssProvider);

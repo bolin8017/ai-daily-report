@@ -1,10 +1,10 @@
 // Reads themes/<theme>/interests.yaml (the topic-subscription registry) and
-// projects it to fetch inputs: GitHub topic terms + arxiv keyword union.
+// projects it to fetch inputs: GitHub topic terms + arxiv keywords by domain.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { InterestsSchema } from '../schemas/interests.js';
+import { ARXIV_DOMAINS, InterestsSchema } from '../schemas/interests.js';
 import { ACTIVE_THEME } from './config.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -76,12 +76,19 @@ export function githubTopicsForDate(reg, dateString) {
   return [...new Set(terms)];
 }
 
-// Union of arxiv keywords across all non-off interests. Deduped.
-export function arxivKeywords(reg) {
-  const terms = Object.values(reg.interests)
-    .filter((e) => e.level !== 'off')
-    .flatMap((e) => e.arxiv ?? []);
-  return [...new Set(terms)];
+// arXiv keywords of every non-off interest, grouped by the interest's
+// `domain`: `[{ domain, keywords }]` in ARXIV_DOMAINS order, keywords deduped
+// within a group, domains with no keywords left out. A keyword two interests
+// of different domains share is sent with both groups.
+export function arxivKeywordGroups(reg) {
+  const byDomain = new Map(ARXIV_DOMAINS.map((d) => [d, new Set()]));
+  for (const e of Object.values(reg.interests)) {
+    if (e.level === 'off') continue;
+    for (const kw of e.arxiv ?? []) byDomain.get(e.domain ?? 'agents').add(kw);
+  }
+  return ARXIV_DOMAINS.map((domain) => ({ domain, keywords: [...byDomain.get(domain)] })).filter(
+    (g) => g.keywords.length > 0,
+  );
 }
 
 // Union of headline terms across all non-off interests. Deduped. The whole
