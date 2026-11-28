@@ -32,7 +32,7 @@ Source: feeds items where `source` ∈ {`techcrunch-venture`, `stratechery`}.
 - **Exclude:** non-AI / non-semi tech M&A, PE handovers without strategic story, pure financial restructuring.
 - **Audience upgrade:** SSD / memory / HBM / Phison upstream-downstream involved → `both`.
 
-For each item: `id`, `title`, `url`, `audience`, `amount` (deal size if stated), `companies` (array), `region` (`us`/`eu`/`global`), `takeaway`.
+For each item: `id`, `title`, `url`, `audience`, `amount` (deal size if stated), `companies` (array), `takeaway`.
 
 ### funding (cap 5) — 募資財報
 
@@ -53,7 +53,7 @@ Source: mops.json (TWSE + TPEx 重大訊息 for tracked tickers) + feeds items w
 - **Exclude:** consumer tech reviews, generic gadget news, recruitment ads.
 - **Audience auto-upgrade:** items mentioning Phison / SK Hynix / Micron / Samsung / memory / SSD / KV-cache / on-device / aiDAPTIV / HBM auto-upgrade from `general` to `both`.
 
-For each item: `id`, `title`, `url`, `audience`, `companies`, `region: "taiwan"`, `amount` (if applicable), `takeaway`.
+For each item: `id`, `title`, `url`, `audience`, `companies`, `amount` (if applicable), `takeaway`.
 
 For MOPS items: prefer the headline (`主旨`) as title; `companies` = [`公司名稱`]; `url` can be a synthetic mops disclosure page link.
 

@@ -178,7 +178,7 @@ The pipeline reads persona, voice, anti-slop rules, sources and section definiti
 - **Schema-first**: when changing report sections, update `themes/<theme>/sections/<id>/schema.js` first (the composer picks it up), then the curator prompt, then `partial.njk`.
 - **Git push auth**: see `GITHUB_TOKEN`; the archive job's Releases uploads use plain `curl` with the same token.
 - **Provider-chain fetchers**: `src/fetchers/providers/*` register providers; theme-aware ones (`rsshub.js`, `github-search-api.js`, `github-developers-api.js`) read `themes/<theme>/sources.yaml` via `getThemeSources()`. `run-all.js` tolerates a fraction of sources failing.
-- **Report sections** (schema 2.1, five tabs): **訊號** (signals: focus / sleeper / contrarian / predictions), **新發現** (discoveries: rising / dev_watch), **脈動** (pulse: hn / lobsters / chinese_community / ai_bloggers), **市場** (market: ma / funding / taiwan), **技術** (tech: vendor / models / benchmarks / aidaptiv). Every item has an `audience` tag (`general` | `work` | `both`) for filter chips and a stable id that signals' `source_links` point back to; merge validates them.
+- **Report sections** (schema 2.1, five tabs): **訊號** (signals: focus / sleeper / contrarian / predictions), **新發現** (discoveries: rising / dev_watch), **脈動** (pulse: hn / lobsters / chinese_community / ai_bloggers), **市場** (market: ma / funding / taiwan), **技術** (tech: vendor / models / benchmarks / aidaptiv). Every item has an `audience` tag (`general` | `work` | `both`) (recorded on every item and rendered as a `data-audience` attribute; no filter UI yet) and a stable id that signals' `source_links` point back to; merge validates them.
 
 ## Quality bar
 
