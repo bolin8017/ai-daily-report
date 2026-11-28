@@ -198,8 +198,8 @@ describe('runPipeline — modes', () => {
 // Auto-recover harness: runStage result depends on call COUNT, so a stage can
 // fail once then succeed on retry. `failTimes[id] = n` fails the first n calls;
 // `alwaysFail` fails every call. `failExit[id]` sets a failing call's exit code
-// (default 1).
-function recoverHarness({ failTimes = {}, alwaysFail = [], failExit = {} } = {}) {
+// (default 1); `failError[id]` sets the cause it reports, as spawnStage does.
+function recoverHarness({ failTimes = {}, alwaysFail = [], failExit = {}, failError = {} } = {}) {
   const sat = new Set();
   const calls = [];
   const counts = {};
@@ -216,6 +216,7 @@ function recoverHarness({ failTimes = {}, alwaysFail = [], failExit = {} } = {})
       duration_ms: 1,
       cost_usd: 0,
       tokens: 0,
+      ...(fails && failError[stage.id] ? { error: failError[stage.id] } : {}),
     };
   };
   return {
@@ -328,6 +329,41 @@ describe('runPipeline — auto-recover', () => {
     };
     await h.run({ autoRecover: true, retryDelayMs: 90_000, sleep });
     expect(slept).toEqual([90_000]);
+  });
+
+  // 2026-11-21 → 11-28: all four curators died in ~2 s on an expired login,
+  // then the sequencer waited 30 minutes to fail identically. Only a person at
+  // a terminal can fix that, so neither the wait nor the retry buys anything.
+  const AUTH_ERROR = 'Failed to authenticate: OAuth session expired and could not be refreshed';
+  const CURATORS = ['curate.discoveries', 'curate.pulse', 'curate.market', 'curate.tech'];
+
+  it('ends at once, without waiting or retrying, when the failures are an expired login', async () => {
+    const h = recoverHarness({
+      alwaysFail: CURATORS,
+      failError: Object.fromEntries(CURATORS.map((id) => [id, AUTH_ERROR])),
+    });
+    const slept = [];
+    const sleep = (ms) => {
+      slept.push(ms);
+      return Promise.resolve();
+    };
+    const { ok, recovery } = await h.run({ autoRecover: true, retryDelayMs: 90_000, sleep });
+    expect(ok).toBe(false);
+    expect(slept).toEqual([]);
+    for (const id of CURATORS) expect(h.counts[id]).toBe(1);
+    expect(recovery).toEqual({ attempted: false, targets: [] });
+  });
+
+  it('still retries a transient failure next to an auth failure, but not the auth one', async () => {
+    const h = recoverHarness({
+      alwaysFail: ['curate.pulse', 'curate.market'],
+      failError: { 'curate.pulse': AUTH_ERROR, 'curate.market': 'API error 529 overloaded' },
+    });
+    const { ok, recovery } = await h.run({ autoRecover: true });
+    expect(ok).toBe(false);
+    expect(recovery.targets).toEqual(['curate.market']);
+    expect(h.counts['curate.market']).toBe(2);
+    expect(h.counts['curate.pulse']).toBe(1);
   });
 
   it('does not sleep when there is nothing to retry', async () => {

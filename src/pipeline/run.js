@@ -14,7 +14,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { satisfied as defaultSatisfied } from './satisfied.js';
 import { stageFailureReason } from './stage-error.js';
-import { getStage, isRetryable, retriesImmediately, STAGES, topoOrder } from './stages.js';
+import {
+  getStage,
+  isAuthExpiredError,
+  isRetryable,
+  retriesImmediately,
+  STAGES,
+  topoOrder,
+} from './stages.js';
 
 // A dependency in one of these states is "available" — a dependent may proceed.
 const AVAILABLE = new Set(['satisfied', 'ok', 'degraded', 'suspicious-empty', 'skipped']);
@@ -201,6 +208,7 @@ export async function runPipeline({
   const state = new Map();
   const emptyRetried = new Set(); // per-run guard: one empty re-roll per curate stage
   const failedExit = new Map(); // failed stage id -> exit code, for the retry delay
+  const failedError = new Map(); // failed stage id -> recorded cause, for the retry decision
   for (const id of order) {
     if (!scope.has(id)) state.set(id, 'skipped');
     else if (initiallySatisfied(id)) state.set(id, 'satisfied');
@@ -298,7 +306,10 @@ export async function runPipeline({
                   : `exit ${res.exitCode}`,
             };
           }
-          if (status === 'failed') failedExit.set(id, res.exitCode ?? 0);
+          if (status === 'failed') {
+            failedExit.set(id, res.exitCode ?? 0);
+            failedError.set(id, res.error);
+          }
           state.set(id, status);
           emit(buildResult(stage, status, { runId, ...res }));
         }),
@@ -312,10 +323,17 @@ export async function runPipeline({
   // that failed, plus its downstream (which the failure left blocked), then
   // settle again. Deterministic stages (recovery: 'none' — context/merge/
   // faithfulness) are never retried, since a re-run on identical inputs can't
-  // fix them, so this pass never wastes LLM tokens on a doomed retry.
+  // fix them, so this pass never wastes LLM tokens on a doomed retry. Neither is
+  // a stage that died on an expired claude login: only a person at a terminal
+  // fixes that, and waiting out the retry delay just to fail identically held
+  // every failed run of 2026-11-21 → 11-28 open for ~33 minutes instead of ~3.
+  // With no target left the run ends here, failed, and the monitor can say so.
   const recovery = { attempted: false, targets: [] };
   if (autoRecover) {
-    const targets = order.filter((id) => state.get(id) === 'failed' && isRetryable(id));
+    const targets = order.filter(
+      (id) =>
+        state.get(id) === 'failed' && isRetryable(id) && !isAuthExpiredError(failedError.get(id)),
+    );
     if (targets.length > 0) {
       recovery.attempted = true;
       recovery.targets = targets;
