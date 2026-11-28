@@ -52,6 +52,27 @@ describe('source fixes (2026-06-07 degradations)', () => {
     });
   });
 
+  describe('hf-daily-papers: arxiv.org urls still yield a paper_id', () => {
+    it('extracts paper_id from an arxiv abs url (what the route serves today)', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              items: [{ title: 'A paper title', url: 'https://arxiv.org/abs/2611.34051' }],
+            }),
+        }),
+      );
+      const res = await getProvider('rsshub')(
+        { route: '/huggingface/daily-papers', urls: ['https://rsshub.test'] },
+        { itemType: 'arxiv-paper', sourceId: 'hf-daily-papers' },
+      );
+      expect(res.items[0].paper_id).toBe('2611.34051');
+      vi.restoreAllMocks();
+    });
+  });
+
   describe('arxiv-cs-ai: extractArxivPaper handles both HF and arxiv-listing markdown', () => {
     it('extracts from HuggingFace daily-papers markdown', () => {
       const md = `

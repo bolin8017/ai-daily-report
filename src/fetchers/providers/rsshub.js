@@ -47,8 +47,10 @@ function normalizeHN(item, rank) {
 
 function normalizeArxivPaper(item, _sourceName, _category, _rank) {
   // For HuggingFace daily papers: extract paper_id from URL
-  // URL format: https://huggingface.co/papers/YYMM.NNNNN
-  const paperIdMatch = item.url?.match(/\/papers\/([0-9]{4}\.[0-9]+)/);
+  // The route emits either https://huggingface.co/papers/YYMM.NNNNN or (as of
+  // 2026-11) https://arxiv.org/abs/YYMM.NNNNN; paper_id is the dedup key
+  // against the keyword-query arXiv items, so both must yield it.
+  const paperIdMatch = item.url?.match(/\/(?:papers|abs)\/([0-9]{4}\.[0-9]+)/);
   const paperId = paperIdMatch?.[1] || null;
 
   // Authors may be in item.authors (array) or item.author (string)
