@@ -35,7 +35,7 @@ Source: feeds items, matched by each item's `source` id: `anthropic-news`, `goog
 - **Marketing-fluff test (exclude):** post is "X enables Y for customers" / "partner X chose us" / pure case study without technical substance.
 - **Audience upgrade:** post touches KV-cache, inference quantization, on-device deployment, hardware AI partnership → `both`.
 
-For each item: `id`, `title`, `url`, `audience`, `takeaway`, `companies` (vendor name).
+For each item: `id`, `title`, `url`, `audience`, `takeaway`.
 
 ### models (cap 6) — 新模型
 
@@ -45,7 +45,7 @@ Source: feeds items where `source` ∈ {`hf-daily-papers` (HF Daily Papers), `ar
 - **What makes a model release worth including:** the weights or a model card are public, and the item states at least one thing a builder can act on — parameter / active-parameter count, context length, license, a measured benchmark against a named baseline, or hardware it runs on. A new generation or size from a major open-weight family (DeepSeek, Qwen, Mistral, Llama, Gemma, MiniMax and the like) clears this bar by default; a release that discloses none of those facts does not.
 - **Exclude:** commercial API-only model announcements (those go to `vendor`), minor version bumps (v1.0.1 → v1.0.2), derivative fine-tunes without benchmark breakthrough.
 
-For each item: `id`, `title`, `url`, `audience`, `takeaway`, `companies` (model maker).
+For each item: `id`, `title`, `url`, `audience`, `takeaway`.
 
 ### 影片生成：優先題材（跨 vendor / models）
 
@@ -111,7 +111,7 @@ Source: feeds items where `source` ∈ {`vllm-releases`, `lmcache-releases`, `ai
 - **`samsung-semiconductor` filter:** the feed is Samsung's global newsroom and is mostly consumer product PR (Galaxy devices, SmartThings, campaigns). Admit an item only when it is about memory, HBM, DRAM / NAND, SSD or foundry technology; skip the rest.
 - **Audience:** ALL items in this sub-group default `work` or `both`. NEVER pure `general`.
 
-For each item: `id`, `title`, `url`, `audience` (only `work` | `both`), `takeaway`, `companies`.
+For each item: `id`, `title`, `url`, `audience` (only `work` | `both`), `takeaway`.
 
 ### Dedupe rule
 

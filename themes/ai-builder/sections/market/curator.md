@@ -32,7 +32,7 @@ Source: feeds items where `source` ∈ {`techcrunch-venture`, `stratechery`}.
 - **Exclude:** non-AI / non-semi tech M&A, PE handovers without strategic story, pure financial restructuring.
 - **Audience upgrade:** SSD / memory / HBM / Phison upstream-downstream involved → `both`.
 
-For each item: `id`, `title`, `url`, `audience`, `amount` (deal size if stated), `companies` (array), `region` (`us`/`eu`/`global`), `takeaway`.
+For each item: `id`, `title`, `url`, `audience`, `amount` (deal size if stated), `companies` (array), `takeaway`.
 
 ### funding (cap 5) — 募資財報
 
@@ -45,7 +45,7 @@ Same fields as ma.
 
 ### taiwan (cap 8) — 台灣動態
 
-Source: mops.json (TWSE + TPEx 重大訊息 for tracked tickers) + feeds items where `source` ∈ {`ithome` (iThome), `technews-tw` (TechNews), `inside`, `techorange` (TechOrange), `eettaiwan` (EE Times Taiwan), `cnyes-tech` (鉅亨網科技), `money-udn-tech` (經濟日報產業), `techbang` (T客邦), `nstc` (國科會 NSTC), `phison-blog` (Phison official blog)}. `ithome` and `technews-tw` are also routed to the pulse feed; if the same URL is picked in both sections the merge step keeps this copy and drops the pulse one.
+Source: mops.json (TWSE + TPEx 重大訊息 for tracked tickers) + feeds items where `source` ∈ {`ithome` (iThome), `technews-tw` (TechNews), `inside`, `techorange` (TechOrange), `eettaiwan` (EE Times Taiwan), `cnyes-tech` (鉅亨網科技), `money-udn-tech` (經濟日報產業), `techbang` (T客邦), `nstc` (國科會 NSTC)}. `ithome` and `technews-tw` are also routed to the pulse feed; if the same URL is picked in both sections the merge step keeps this copy and drops the pulse one.
 
 `nstc` is mostly personnel and administrative notices (recruitment, 公告 of data standards): take only items about research funding, 國際合作計畫, or AI / semiconductor policy, and skip the rest.
 
@@ -53,7 +53,7 @@ Source: mops.json (TWSE + TPEx 重大訊息 for tracked tickers) + feeds items w
 - **Exclude:** consumer tech reviews, generic gadget news, recruitment ads.
 - **Audience auto-upgrade:** items mentioning Phison / SK Hynix / Micron / Samsung / memory / SSD / KV-cache / on-device / aiDAPTIV / HBM auto-upgrade from `general` to `both`.
 
-For each item: `id`, `title`, `url`, `audience`, `companies`, `region: "taiwan"`, `amount` (if applicable), `takeaway`.
+For each item: `id`, `title`, `url`, `audience`, `companies`, `amount` (if applicable), `takeaway`.
 
 For MOPS items: prefer the headline (`主旨`) as title; `companies` = [`公司名稱`]; `url` can be a synthetic mops disclosure page link.
 

@@ -21,3 +21,12 @@ describe('curator prompts name every routed source id', () => {
     });
   }
 });
+
+describe('phison-blog has a single home', () => {
+  it('routes to tech only, not market', async () => {
+    const map = await loadSectionMap();
+    expect(map.sectionsForSource('phison-blog')).toEqual(['tech']);
+    expect(map.sourcesForSection('market')).not.toContain('phison-blog');
+    expect(map.sourcesForSection('tech')).toContain('phison-blog');
+  });
+});

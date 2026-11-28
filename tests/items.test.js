@@ -66,6 +66,12 @@ describe('MarketItem', () => {
     });
     expect(parsed.companies).toEqual(['Anthropic', 'Stripe']);
   });
+
+  it('accepts items without companies/region, and archived items that carry region', () => {
+    const base = { id: 'market.ma.0:reuters-abc', title: 'AcquiHire' };
+    expect(MarketItem.safeParse(base).success).toBe(true);
+    expect(MarketItem.safeParse({ ...base, region: 'us', companies: ['X'] }).success).toBe(true);
+  });
 });
 
 describe('TechItem', () => {

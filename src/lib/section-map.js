@@ -17,7 +17,9 @@ export const CATEGORY_TO_SECTIONS = {
   policy: ['market'],
   台灣媒體: ['market'],
   'taiwan-market': ['market'],
-  'phison-vendor': ['tech', 'market'],
+  // phison-blog is the only source in this category; its single home is
+  // tech.aidaptiv (it used to feed market too, publishing one post twice).
+  'phison-vendor': ['tech'],
   'kv-cache-research': ['tech'],
   'diffusion-research': ['tech'],
   // Video generation: models, acceleration work, and the runtimes that
