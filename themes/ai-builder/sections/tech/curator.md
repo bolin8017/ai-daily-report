@@ -2,15 +2,15 @@
 
 (`_shared.md` concatenated first.)
 
-You curate the **技術 (Tech Brief)** section. Read:
-- `data/staging/feeds-tech.json` — tech feeds (vendor / aidaptiv), pre-scoped to this section's sources
-- `data/staging/leaderboards.json` (benchmark snapshots + diffs)
-- `data/staging/hf_trending.json` (HF Trending Models)
-- `data/staging/arxiv.json` (Arxiv cs.LG / cs.CL)
+You curate the **技術 (Tech Brief)** section. Your inputs are:
+- `feeds-tech.json` — tech feeds (vendor / aidaptiv), pre-scoped to this section's sources
+- `leaderboards.json` (benchmark snapshots + diffs)
+- `hf_trending.json` (HF Trending Models)
+- `arxiv.json` (Arxiv cs.LG / cs.CL)
 
-The items are already scoped to this section — route them to the sub-groups below by their `source` field.
+The items are already scoped to this section — route them to the sub-groups below by their `source` field, which holds the lowercase registry id listed under each sub-group (not a display name).
 
-Write strict JSON matching `TechCuratedSchema` to `data/staging/curated/tech.json`.
+Your reply is the strict JSON object matching `TechCuratedSchema`.
 
 ## Output structure
 
@@ -29,7 +29,7 @@ Every `cap N` below is a ceiling, not a quota: feed / model / paper items shown 
 
 ### vendor (cap 8) — 大廠技術
 
-Source: feeds.json, matched by each item's `source` id: `anthropic-news`, `google-ai-blog`, `openai`, `microsoft-research-ai`, `aws-ml-blog`, `nvidia-developer-blog`, `meta-research`, the accelerator-vendor feeds (`trt-model-optimizer-releases`, `openvino-releases`, `rocm-blog`, `rocm-releases`), plus the image/video-generation feeds (`nvlabs-sana-commits`, `fastvideo-commits`, `nvidia-cosmos-commits`, `comfy-blog`, `comfyui-releases`, `diffusers-releases`, `sdcpp-commits`).
+Source: feeds items, matched by each item's `source` id: `anthropic-news`, `google-ai-blog`, `openai`, `microsoft-research-ai`, `aws-ml-blog`, `nvidia-developer-blog`, `meta-research`, the accelerator-vendor feeds (`trt-model-optimizer-releases`, `openvino-releases`, `rocm-blog`, `rocm-releases`), plus the image/video-generation feeds (`nvlabs-sana-commits`, `fastvideo-commits`, `nvidia-cosmos-commits`, `comfy-blog`, `comfyui-releases`, `diffusers-releases`, `sdcpp-commits`).
 
 - **Substance test (include):** post contains model card details, API feature specs with quantitative claims, OSS releases, paper links, OR benchmark numbers.
 - **Marketing-fluff test (exclude):** post is "X enables Y for customers" / "partner X chose us" / pure case study without technical substance.
@@ -39,7 +39,7 @@ For each item: `id`, `title`, `url`, `audience`, `takeaway`, `companies` (vendor
 
 ### models (cap 6) — 新模型
 
-Source: feeds.json from `HF Daily Papers` + arxiv.json + hf_trending.json + vendor model release pages.
+Source: feeds items where `source` ∈ {`hf-daily-papers` (HF Daily Papers), `arxiv-cs-ai`} + arxiv.json + hf_trending.json + model-release posts from the vendor feeds above.
 
 - **Include:** open-source / open-weight model releases (Mistral / DeepSeek / Qwen / Yi / Llama / Gemma / MiniMax / Allen AI / Cohere open), arxiv breakthroughs in retrieval / agent / reasoning / multimodal / long-context.
 - **Explicit 2026 Q1-Q2 watch list (surface if posted):** DeepSeek V4 (Pro 1.6T / Flash 284B, Apr 2026), Qwen 3.5 (397B MoE, Feb 2026) and Qwen 3.6 (35B-A3B, 27B, Apr 2026), Mistral Large 3 and Small 4 (Apache 2.0 shift), Yi-Coder updates, Llama 4, Gemma 4.
@@ -70,8 +70,8 @@ Two failure modes to avoid, both observed:
 Model releases still belong in `models`; acceleration and serving work belongs
 in `vendor`. The dedupe rule below applies as usual.
 
-**廠商硬體 / runtime 這一側。** `TensorRT Model Optimizer Releases`, `OpenVINO
-Releases`, `AMD ROCm Blog`, `ROCm Releases` and `NVIDIA Developer Blog` are
+**廠商硬體 / runtime 這一側。** `trt-model-optimizer-releases`, `openvino-releases`,
+`rocm-blog`, `rocm-releases` and `nvidia-developer-blog` are
 domain-general: most of what they carry is LLM, training, or datacenter news
 that has nothing to do with image or video. Admit an item from them under this
 rule ONLY when it bears on image or video generation — diffusion or video-model
@@ -105,9 +105,10 @@ For each item: `id`, `title` (e.g. "BFCL: <model> enters top-5"), `audience`, `t
 
 ### aidaptiv (cap 6) — aiDAPTIV 相關
 
-Source: feeds.json from `vLLM Releases`, `LMCache Releases`, `aiDAPTIV-Phison Releases`, `SK Hynix News`, `BlocksAndFiles`, `NVIDIA Developer Blog` (KV-cache-tagged posts) + arxiv.json items matching `kv cache` / `memory-augmented LLM` / `inference quantization` / `sparse attention` / `flash attention` / `paged attention`.
+Source: feeds items where `source` ∈ {`vllm-releases`, `lmcache-releases`, `aidaptiv-phison-releases`, `sk-hynix-news` (SK Hynix News), `blocksandfiles` (BlocksAndFiles), `phison-blog` (Phison official blog), `samsung-semiconductor`}, plus `nvidia-developer-blog` posts that are KV-cache-tagged, + arxiv.json items matching `kv cache` / `memory-augmented LLM` / `inference quantization` / `sparse attention` / `flash attention` / `paged attention`.
 
 - **Include:** KV-cache mechanisms, SSD-as-memory architectures, on-device LLM frameworks, hardware AI accelerator news, HBM / DRAM industry events, **Phison aiDAPTIV+ Inference product news** (CES 2026 / GTC 2026 / Pascari X201 / D201 SSDs / 120B-model-on-32GB-DRAM demos).
+- **`samsung-semiconductor` filter:** the feed is Samsung's global newsroom and is mostly consumer product PR (Galaxy devices, SmartThings, campaigns). Admit an item only when it is about memory, HBM, DRAM / NAND, SSD or foundry technology; skip the rest.
 - **Audience:** ALL items in this sub-group default `work` or `both`. NEVER pure `general`.
 
 For each item: `id`, `title`, `url`, `audience` (only `work` | `both`), `takeaway`, `companies`.
