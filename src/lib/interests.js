@@ -79,16 +79,19 @@ export function githubTopicsForDate(reg, dateString) {
 // arXiv keywords of every non-off interest, grouped by the interest's
 // `domain`: `[{ domain, keywords }]` in ARXIV_DOMAINS order, keywords deduped
 // within a group, domains with no keywords left out. A keyword two interests
-// of different domains share is sent with both groups.
+// of different domains share is sent with both groups. A domain's
+// `arxiv_domains` overrides (`categories`, `quota`) ride along when set.
 export function arxivKeywordGroups(reg) {
   const byDomain = new Map(ARXIV_DOMAINS.map((d) => [d, new Set()]));
   for (const e of Object.values(reg.interests)) {
     if (e.level === 'off') continue;
     for (const kw of e.arxiv ?? []) byDomain.get(e.domain ?? 'agents').add(kw);
   }
-  return ARXIV_DOMAINS.map((domain) => ({ domain, keywords: [...byDomain.get(domain)] })).filter(
-    (g) => g.keywords.length > 0,
-  );
+  return ARXIV_DOMAINS.map((domain) => ({
+    domain,
+    keywords: [...byDomain.get(domain)],
+    ...reg.arxiv_domains?.[domain],
+  })).filter((g) => g.keywords.length > 0);
 }
 
 // Union of headline terms across all non-off interests. Deduped. The whole

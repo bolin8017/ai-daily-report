@@ -14,12 +14,21 @@ const parser = new RSSParser({
 export const parseArxivXml = (xml) => parser.parseString(xml);
 const ABSTRACT_MAX_CHARS = 400;
 // Keyword-query papers staged per day, shared equally between the domains
-// (4 domains x 8). HF Daily Papers are merged in later by collect, outside it.
+// (4 domains x 8) unless interests.yaml gives a domain its own `quota`. HF
+// Daily Papers are merged in later by collect, outside it.
 export const STAGED_TOTAL = 32;
+// A domain stages only papers submitted within this many days of the newest
+// paper fetched. Without it a thin domain filled its share by reaching back:
+// on 2026-11-28 the storage query matched 78 papers in 14 days and staged 8
+// "newest" ones regardless of age. Nothing downstream bounds a paper's age
+// (arxiv.json skips condense), so the window lives here.
+export const RECENCY_DAYS = 3;
 // Papers fetched per domain. Twice the staged total: a domain can be handed
 // every slot (the others empty or failed) while up to a full total of its
 // newest papers were already counted against earlier domains.
 const FETCH_DEPTH = STAGED_TOTAL * 2;
+// The default categories; a domain can name its own in interests.yaml
+// (`arxiv_domains.<domain>.categories`).
 // cs.CV added 2026-11-28: on 2026-11-24, 44 of the 74 cs.CV papers matching
 // the diffusion keywords were not cross-listed into the other four.
 export const ARXIV_CATEGORIES = ['cs.AI', 'cs.CL', 'cs.LG', 'cs.IR', 'cs.CV'];
@@ -56,10 +65,12 @@ async function fetchFeedWithRetry(fetchFeed, url, { retries, baseDelayMs, sleep 
 // One arxiv-API search_query (URL-encoded) from keywords:
 //   (abs:"kw1" OR abs:kw2 OR ...) AND (cat:cs.AI OR cat:cs.CL OR ...)
 // Phrases are quoted (%22) and the grouping parentheses escaped (%28 %29), as
-// the API manual's query-construction appendix prescribes.
+// the API manual's query-construction appendix prescribes. A hyphenated word
+// is a phrase too: unquoted, the hyphen does not bind its parts (measured
+// 2026-11-29 over 14 days: abs:out-of-core 24 papers, abs:"out-of-core" 1).
 function buildQuery(keywords, cats) {
   const enc = (kw) => {
-    const term = kw.includes(' ') ? `"${kw}"` : kw;
+    const term = /[\s-]/.test(kw) ? `"${kw}"` : kw;
     return `abs:${encodeURIComponent(term).replace(/%20/g, '+')}`;
   };
   const kwClause = `%28${keywords.map(enc).join('+OR+')}%29`;
@@ -137,13 +148,15 @@ function throwOnErrorFeed(parsed) {
  * Each domain first takes its equal share (`floor(total / domains)`) of its
  * newest papers, in the order given. Slots a thin or failed domain leaves are
  * then handed out one at a time, cycling the domains in that same order. A
+ * domain with a `quota` takes at most that many, in both passes: what it gives
+ * up is spare for the others, and it never pads the total itself. A
  * paper in several lists is kept once, by the first domain that takes it; its
  * `domains` names every list it appeared in. That is the lists as fetched
  * (the newest FETCH_DEPTH of each domain), so for a busy domain, whose list
  * spans only a few hours, a missing name does not prove the paper would not
  * match that domain's keywords.
  *
- * @param {{domain: string, items: object[]}[]} groups - newest-first lists, in precedence order
+ * @param {{domain: string, items: object[], quota?: number}[]} groups - newest-first lists, in precedence order
  * @param {number} total - papers to stage across all domains
  * @returns {object[]} staged papers, grouped by domain in the given order
  */
@@ -172,17 +185,41 @@ export function allocateByDomain(groups, total) {
     return false;
   };
 
-  const quota = groups.length > 0 ? Math.floor(total / groups.length) : 0;
+  const share = groups.length > 0 ? Math.floor(total / groups.length) : 0;
+  const full = (gi) => staged[gi].length >= (groups[gi].quota ?? Number.POSITIVE_INFINITY);
   for (let gi = 0; gi < groups.length; gi++) {
-    for (let n = 0; n < quota; n++) if (!takeNext(gi)) break;
+    const first = groups[gi].quota ?? share;
+    for (let n = 0; n < first && taken.size < total; n++) if (!takeNext(gi)) break;
   }
   for (let progressed = true; progressed && taken.size < total; ) {
     progressed = false;
     for (let gi = 0; gi < groups.length && taken.size < total; gi++) {
-      if (takeNext(gi)) progressed = true;
+      if (!full(gi) && takeNext(gi)) progressed = true;
     }
   }
   return staged.flat();
+}
+
+/**
+ * Drop the papers submitted more than `days` before the newest paper in any
+ * list. The window is counted from that paper, not from the clock: arXiv
+ * announces nothing over a weekend or holiday, so on 2026-11-28 the newest
+ * paper of every domain was three days old. A paper whose date cannot be read
+ * is kept.
+ *
+ * @param {{domain: string, items: object[]}[]} groups
+ * @param {number} [days]
+ * @returns {{domain: string, items: object[]}[]} the groups, other fields untouched
+ */
+export function dropStale(groups, days = RECENCY_DAYS) {
+  const time = (p) => Date.parse(p.published ?? '');
+  const times = groups.flatMap((g) => g.items.map(time)).filter(Number.isFinite);
+  if (times.length === 0) return groups;
+  const cutoff = Math.max(...times) - days * 86_400_000;
+  return groups.map((g) => ({
+    ...g,
+    items: g.items.filter((p) => !(time(p) < cutoff)),
+  }));
 }
 
 const byNewest = (a, b) => String(b.published ?? '').localeCompare(String(a.published ?? ''));
@@ -198,7 +235,9 @@ export async function arxivRssProvider(cfg = {}, ctx = {}) {
   }
   // One request per domain (more only if a domain's keywords outgrow one URL).
   const requests = groups.flatMap((g) =>
-    buildArxivSearchQueries(g.keywords, { categories: cfg.categories }).map((query) => ({
+    buildArxivSearchQueries(g.keywords, {
+      categories: g.categories ?? cfg.categories,
+    }).map((query) => ({
       domain: g.domain,
       query,
     })),
@@ -244,26 +283,30 @@ export async function arxivRssProvider(cfg = {}, ctx = {}) {
 
   // A split domain's parts arrive as separate newest-first lists: dedupe and
   // re-sort them into one before cutting to the fetch depth.
-  const fetched = groups.map(({ domain }) => {
+  const fetched = groups.map(({ domain, quota }) => {
     const seen = new Set();
     const items = lists
       .get(domain)
       .filter((p) => !seen.has(paperKey(p)) && seen.add(paperKey(p)))
       .sort(byNewest)
       .slice(0, FETCH_DEPTH);
-    return { domain, items };
+    return { domain, items, quota };
   });
-  const items = allocateByDomain(fetched, STAGED_TOTAL);
+  // Stale matches go before the slots are shared out, so a thin domain's
+  // unused share is redistributed rather than filled with old papers.
+  const recent = dropStale(fetched);
+  const items = allocateByDomain(recent, STAGED_TOTAL);
   return {
     ok: items.length > 0,
     items,
     // run-chain forwards only `meta`, so this is what reaches collect's results.
     meta: {
       domains: Object.fromEntries(
-        fetched.map((g) => [
+        fetched.map((g, gi) => [
           g.domain,
           {
             fetched: g.items.length,
+            recent: recent[gi].items.length,
             staged: items.filter((p) => p.domain === g.domain).length,
           },
         ]),

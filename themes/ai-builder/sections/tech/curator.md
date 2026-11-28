@@ -6,7 +6,7 @@ You curate the **技術 (Tech Brief)** section. Your inputs are:
 - `feeds-tech.json` — tech feeds (vendor / aidaptiv), pre-scoped to this section's sources
 - `leaderboards.json` (benchmark snapshots + diffs)
 - `hf_trending.json` (HF Trending Models)
-- `arxiv.json` (arXiv keyword queries over cs.AI / cs.CL / cs.LG / cs.IR / cs.CV + HF Daily Papers)
+- `arxiv.json` (arXiv keyword queries over cs.AI / cs.CL / cs.LG / cs.IR / cs.CV, plus cs.AR / cs.DC / cs.OS / cs.PF for the `storage` domain, + HF Daily Papers)
 
 The items are already scoped to this section — route them to the sub-groups below by their `source` field, which holds the lowercase registry id listed under each sub-group (not a display name).
 
@@ -42,7 +42,7 @@ For each item: `id`, `title`, `url`, `audience`, `takeaway`.
 
 Source: arxiv.json, whose items carry `source` ∈ {`arxiv-cs-ai` (keyword-query arXiv), `hf-daily-papers` (HF Daily Papers)} + hf_trending.json + model-release posts from the vendor feeds above. An `hf_trending.json` item whose `lists` includes `text-to-image`, `text-to-video` or `image-to-video` is a candidate on the same bar as any other model.
 
-Each `arxiv-cs-ai` item carries a `domain` — the interest area whose keywords matched it: `generation` (image / video generation, diffusion), `efficiency` (quantization, distillation, on-device, fine-tuning), `agents` (agents and LLM systems) or `storage` (SSD, CXL, HBM, KV-cache offload) — and `domains` when it matched more than one. Use it to see what a paper is about at a glance; a keyword match is not by itself a reason to include the paper. `hf-daily-papers` items have no `domain`.
+Each `arxiv-cs-ai` item carries a `domain` — the interest area whose keywords matched it: `generation` (image / video generation, diffusion), `efficiency` (quantization, distillation, on-device, fine-tuning), `agents` (agents and LLM systems) or `storage` (storage and memory hardware and systems: SSD / NAND / flash, CXL, HBM, DRAM, memory tiering, offload to host memory or disk) — and `domains` when it matched more than one. Use it to see what a paper is about at a glance; a keyword match is not by itself a reason to include the paper. `hf-daily-papers` items have no `domain`.
 
 `hf-daily-papers` items are human-curated trending papers; an item with `hf_daily_papers: true` (either source) was picked by HF's editors, a stronger signal than a keyword match alone.
 
@@ -109,7 +109,7 @@ For each item: `id`, `title` (e.g. "BFCL: <model> enters top-5"), `audience`, `t
 
 ### aidaptiv (cap 6) — aiDAPTIV 相關
 
-Source: feeds items where `source` ∈ {`vllm-releases`, `lmcache-releases`, `aidaptiv-phison-releases`, `sk-hynix-news` (SK Hynix News), `blocksandfiles` (BlocksAndFiles), `phison-blog` (Phison official blog)}, plus `nvidia-developer-blog` posts that are KV-cache-tagged, + arxiv.json items matching `kv cache` / `memory-augmented LLM` / `inference quantization` / `sparse attention` / `flash attention` / `paged attention`.
+Source: feeds items where `source` ∈ {`vllm-releases`, `lmcache-releases`, `aidaptiv-phison-releases`, `sk-hynix-news` (SK Hynix News), `blocksandfiles` (BlocksAndFiles), `phison-blog` (Phison official blog)}, plus `nvidia-developer-blog` posts that are KV-cache-tagged, + arxiv.json items whose `domain` is `storage` or whose `domains` includes it, + arxiv.json items matching `kv cache` / `inference quantization` / `sparse attention` / `flash attention` / `paged attention`. A `storage` paper belongs here, not in `models`; the keyword match alone still does not earn it a place.
 
 - **Include:** KV-cache mechanisms, SSD-as-memory architectures, on-device LLM frameworks, hardware AI accelerator news, HBM / DRAM industry events, **Phison aiDAPTIV+ Inference product news** (new aiDAPTIV+ releases, Pascari SSD launches, trade-show announcements, demos of large models running on small DRAM with SSD offload).
 - **Audience:** ALL items in this sub-group default `work` or `both`. NEVER pure `general`.

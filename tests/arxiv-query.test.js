@@ -5,9 +5,11 @@ import {
   allocateByDomain,
   arxivRssProvider,
   buildArxivSearchQueries,
+  dropStale,
   MAX_QUERY_CHARS,
   parseArxivEntries,
   parseArxivXml,
+  RECENCY_DAYS,
   STAGED_TOTAL,
 } from '../src/fetchers/providers/arxiv-rss.js';
 import { arxivKeywordGroups, loadInterests } from '../src/lib/interests.js';
@@ -44,6 +46,14 @@ describe('buildArxivSearchQueries', () => {
       const hits = queries.filter((q) => q.includes(`%22keyword+number+${i}%22`));
       expect(hits).toHaveLength(1);
     }
+  });
+
+  // Measured 2026-11-29 (14 days, 10 categories): unquoted abs:out-of-core
+  // matched 24 papers, the quoted phrase 1; flash-based 23 vs 2;
+  // memory-constrained 42 vs 4. Unquoted, the hyphen does not bind the words.
+  it('quotes a hyphenated keyword so it is searched as a phrase', () => {
+    const [q] = buildArxivSearchQueries(['out-of-core', 'CXL'], { categories: ['cs.AR'] });
+    expect(q).toBe('%28abs:%22out-of-core%22+OR+abs:CXL%29+AND+%28cat:cs.AR%29');
   });
 
   it('returns no query for an empty keyword list', () => {
@@ -180,9 +190,126 @@ describe('allocateByDomain', () => {
   });
 });
 
+describe('allocateByDomain with a per-domain quota', () => {
+  const groups = (storage) => [
+    { domain: 'generation', items: papers('g', 10) },
+    { domain: 'efficiency', items: papers('e', 10) },
+    { domain: 'agents', items: papers('a', 10) },
+    { domain: 'storage', items: papers('s', 10), ...storage },
+  ];
+
+  it('caps the domain at its quota and hands the slots it gives up to the others', () => {
+    const items = allocateByDomain(groups({ quota: 1 }), 12);
+    expect(items).toHaveLength(12);
+    // 3 each by default; storage is capped at 1, its 2 spare go in domain order.
+    expect(ids(items, 'generation')).toEqual(['g0', 'g1', 'g2', 'g3']);
+    expect(ids(items, 'efficiency')).toEqual(['e0', 'e1', 'e2', 'e3']);
+    expect(ids(items, 'agents')).toEqual(['a0', 'a1', 'a2']);
+    expect(ids(items, 'storage')).toEqual(['s0']);
+  });
+
+  it('never lets a capped domain pad the total when the others run dry', () => {
+    const items = allocateByDomain(
+      [
+        { domain: 'generation', items: papers('g', 2) },
+        { domain: 'storage', items: papers('s', 10), quota: 3 },
+      ],
+      12,
+    );
+    expect(ids(items, 'generation')).toEqual(['g0', 'g1']);
+    expect(ids(items, 'storage')).toEqual(['s0', 's1', 's2']);
+  });
+
+  it('leaves the other domains their default share and their turn at spare slots', () => {
+    const items = allocateByDomain(
+      [
+        { domain: 'generation', items: papers('g', 1) },
+        { domain: 'efficiency', items: papers('e', 10) },
+        { domain: 'agents', items: papers('a', 10) },
+        { domain: 'storage', items: papers('s', 10), quota: 2 },
+      ],
+      12,
+    );
+    // default share 3; generation has 1 (2 spare), storage gives up 1: 3 spare.
+    expect(ids(items, 'efficiency')).toEqual(['e0', 'e1', 'e2', 'e3', 'e4']);
+    expect(ids(items, 'agents')).toEqual(['a0', 'a1', 'a2', 'a3']);
+    expect(ids(items, 'storage')).toEqual(['s0', 's1']);
+  });
+
+  it('stops at the total even when the quotas add up to more', () => {
+    const items = allocateByDomain(
+      [
+        { domain: 'generation', items: papers('g', 10), quota: 6 },
+        { domain: 'storage', items: papers('s', 10), quota: 6 },
+      ],
+      8,
+    );
+    expect(items).toHaveLength(8);
+    expect(ids(items, 'storage')).toEqual(['s0', 's1']);
+  });
+});
+
+describe('dropStale', () => {
+  const at = (id, published) => ({ paper_id: id, url: `u/${id}`, published });
+
+  it('drops papers older than the window, counted back from the newest paper fetched', () => {
+    const out = dropStale(
+      [
+        { domain: 'agents', items: [at('a0', '2026-11-25T18:59:58Z')] },
+        {
+          domain: 'storage',
+          quota: 3,
+          items: [
+            at('s0', '2026-11-24T10:00:00Z'),
+            at('s1', '2026-11-22T19:00:00Z'), // 2 d 23 h 59 m 58 s before a0: kept
+            at('s2', '2026-11-22T18:59:00Z'), // just over 3 days: dropped
+            at('s3', '2026-11-16T00:00:00Z'),
+          ],
+        },
+      ],
+      3,
+    );
+    expect(out.map((g) => g.items.map((p) => p.paper_id))).toEqual([['a0'], ['s0', 's1']]);
+    expect(out[1].quota).toBe(3);
+  });
+
+  // arXiv announces nothing over a weekend or holiday: on 2026-11-28 the
+  // newest paper of every domain was from 2026-11-25. A window counted from the
+  // clock would have emptied all four domains.
+  it('is anchored on the newest paper, not on the clock', () => {
+    const out = dropStale(
+      [
+        {
+          domain: 'agents',
+          items: [at('a0', '2020-01-05T00:00:00Z'), at('a1', '2020-01-01T00:00:00Z')],
+        },
+      ],
+      3,
+    );
+    expect(out[0].items.map((p) => p.paper_id)).toEqual(['a0']);
+  });
+
+  it('keeps a paper whose date cannot be read, and everything when no date can', () => {
+    const undated = [{ domain: 'agents', items: [at('a0', null), at('a1', 'not a date')] }];
+    expect(dropStale(undated, 3)).toEqual(undated);
+    const mixed = dropStale(
+      [{ domain: 'agents', items: [at('a0', '2026-11-25T00:00:00Z'), at('a1', null)] }],
+      3,
+    );
+    expect(mixed[0].items).toHaveLength(2);
+  });
+
+  it('uses a 3-day window by default', () => {
+    expect(RECENCY_DAYS).toBe(3);
+  });
+});
+
 // Real export.arxiv.org responses, cut to a few entries per domain (captured
-// 2026-11-28 with the shipped keyword groups, max_results=64). `error.xml` is
-// the body of an HTTP 500 the API returned for max_results=0.
+// 2026-11-28 with the then-shipped keyword groups, max_results=64). `error.xml`
+// is the body of an HTTP 500 the API returned for max_results=0. `storage.xml`
+// was re-captured 2026-11-29 with the re-cut storage keywords and categories:
+// three papers of 2026-11-23/24 and one of 2026-11-19, which is more than
+// RECENCY_DAYS older than the newest paper in the other fixtures (2026-11-25).
 const fixtureXml = (name) => readFileSync(`tests/fixtures/arxiv/${name}.xml`, 'utf8');
 const parseFixture = (name) => parseArxivXml(fixtureXml(name));
 const noSleep = async () => {};
@@ -246,6 +373,63 @@ describe('arxivRssProvider (one query per domain)', () => {
     expect(res.meta.failed_domains).toEqual([]);
   });
 
+  it("searches a domain's own categories from interests.yaml, the default ones elsewhere", async () => {
+    const fetchFeed = fixtureFetch();
+    await arxivRssProvider({}, { _fetchFeed: fetchFeed, _sleep: noSleep });
+    const cats = (url) => url.match(/cat:[A-Za-z.-]+/g).map((c) => c.slice(4));
+    for (const [url] of fetchFeed.mock.calls) {
+      if (domainOfUrl(url) === 'storage') {
+        expect(cats(url)).toEqual([...ARXIV_CATEGORIES, 'cs.AR', 'cs.DC', 'cs.OS', 'cs.PF']);
+      } else {
+        expect(cats(url)).toEqual(ARXIV_CATEGORIES);
+      }
+    }
+  });
+
+  it('stages a paper only reachable through a storage-only category', async () => {
+    const res = await arxivRssProvider({}, { _fetchFeed: fixtureFetch(), _sleep: noSleep });
+    // KuroANN (cs.OS, cs.DB): in none of the default categories.
+    const p = res.items.find((x) => x.paper_id === '2611.32908');
+    expect(p.domain).toBe('storage');
+    expect(p.categories.some((c) => ARXIV_CATEGORIES.includes(c))).toBe(false);
+  });
+
+  it('does not fill a thin domain with stale papers; the slot goes to the others', async () => {
+    // No quota on storage here, so only the recency window can hold it back.
+    const groups = arxivKeywordGroups(await loadInterests('ai-builder')).map(
+      ({ quota, ...g }) => g,
+    );
+    const res = await arxivRssProvider({ groups }, { _fetchFeed: fixtureFetch(), _sleep: noSleep });
+    const storage = res.items.filter((p) => p.domain === 'storage');
+    expect(storage.map((p) => p.paper_id)).toEqual(['2611.32954', '2611.32908', '2611.29948']);
+    // FlashX (2026-11-19) was fetched and is on topic, but it is six days old.
+    expect(res.items.some((p) => p.paper_id === '2611.25580')).toBe(false);
+    expect(res.meta.domains.storage).toEqual({ fetched: 4, recent: 3, staged: 3 });
+    // Every recent paper of the other fixtures is staged: nothing was held back
+    // to make room for the stale one.
+    for (const d of ['generation', 'efficiency', 'agents']) {
+      expect(res.meta.domains[d].recent).toBe(res.meta.domains[d].fetched);
+    }
+  });
+
+  it('applies the storage quota from interests.yaml', async () => {
+    const thick = await parseFixture('storage');
+    // The three recent storage papers, repeated under new ids: 9 recent in all.
+    const recent = thick.items.slice(0, 3);
+    const more = [7, 8].flatMap((n) =>
+      recent.map((e) => ({
+        ...e,
+        id: e.id.replace('/abs/2611.', `/abs/261${n}.`),
+        link: (e.link ?? e.id).replace('/abs/2611.', `/abs/261${n}.`),
+      })),
+    );
+    const fetchFeed = fixtureFetch({
+      storage: async () => ({ ...thick, items: [...recent, ...more] }),
+    });
+    const res = await arxivRssProvider({}, { _fetchFeed: fetchFeed, _sleep: noSleep });
+    expect(res.meta.domains.storage).toEqual({ fetched: 9, recent: 9, staged: 3 });
+  });
+
   it('stages cs.CV-only diffusion papers', async () => {
     const res = await arxivRssProvider({}, { _fetchFeed: fixtureFetch(), _sleep: noSleep });
     const cvOnly = res.items.filter(
@@ -269,7 +453,7 @@ describe('arxivRssProvider (one query per domain)', () => {
       new Set(['generation', 'efficiency', 'agents']),
     );
     expect(res.meta.failed_domains).toEqual([{ domain: 'storage', error: 'Status code 500' }]);
-    expect(res.meta.domains.storage).toEqual({ fetched: 0, staged: 0 });
+    expect(res.meta.domains.storage).toEqual({ fetched: 0, recent: 0, staged: 0 });
   });
 
   it('treats an arXiv error feed (one "Error" entry) as that domain failing', async () => {
