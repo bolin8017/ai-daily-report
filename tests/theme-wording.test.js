@@ -144,6 +144,10 @@ describe('both prompt paths carry the wording block exactly once', () => {
       const prompt = await buildCuratorPrompt(section, { stagingDir: dir, seenLedger: {} });
       expect(count(prompt, block)).toBe(1);
       expect(count(prompt, HEADING)).toBe(1);
+      // After the inlined inputs, right before the execute instruction: ahead of
+      // them the tech curator ignored it (half-width commas in 20/20 takeaways).
+      expect(prompt.indexOf(block)).toBeGreaterThan(prompt.lastIndexOf('<file path='));
+      expect(prompt.indexOf(block)).toBeLessThan(prompt.indexOf('## Execute now'));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

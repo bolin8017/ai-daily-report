@@ -58,9 +58,8 @@ export function stableId(opts) {
 }
 
 /**
- * Read and concatenate the shared voice rules, the theme's wording block
- * (themes/<theme>/wording.md — the same file the synthesizer prompt carries)
- * and a per-section curator prompt from the active theme bundle.
+ * Read and concatenate the shared voice rules + a per-section curator
+ * prompt from the active theme bundle.
  *
  * @param {string} section 'discoveries' | 'pulse' | 'market' | 'tech'
  * @returns {Promise<string>}
@@ -70,9 +69,8 @@ export async function mergePrompts(section) {
   const sectionPath = sec.paths.curator_prompt;
   const sharedPath = join(dirname(sectionPath), '..', '_shared.md');
   const shared = await readFile(sharedPath, 'utf8');
-  const wording = await readFile(wordingPath(ACTIVE_THEME), 'utf8');
   const sectionPrompt = await readFile(sectionPath, 'utf8');
-  return `${shared}\n\n---\n\n${wording.trim()}\n\n---\n\n${sectionPrompt}`;
+  return `${shared}\n\n---\n\n${sectionPrompt}`;
 }
 
 /**
@@ -151,8 +149,12 @@ async function seenItemsFilter(section, names, stagingDir, seenLedger) {
 
 /**
  * Build the complete single-turn curator prompt: the shared + section rules,
- * every staging input the section manifest declares inlined verbatim, and the
- * execute instruction. The call runs with no tools and the reply text is the
+ * every staging input the section manifest declares inlined verbatim, the
+ * theme's wording block (themes/<theme>/wording.md — the same file the
+ * synthesizer prompt carries) and the execute instruction. The wording block
+ * sits after the inputs on purpose: placed before ~90 KB of mostly English feed
+ * text it was not followed (tech curator, 2026-11-29: half-width commas in
+ * 20/20 takeaways with the block ahead of the inputs). The call runs with no tools and the reply text is the
  * curated JSON — the tool loop (Read in chunks, then Write) re-sent the whole
  * accumulated context on every turn.
  *
@@ -174,6 +176,7 @@ export async function buildCuratorPrompt(section, opts = {}) {
   );
   seenFilter.report();
   const rules = await mergePrompts(section);
+  const wording = (await readFile(wordingPath(ACTIVE_THEME), 'utf8')).trim();
   return `${rules}
 
 ---
@@ -185,6 +188,10 @@ compactly; the content is complete). They are your entire input — this session
 do not try to read or write files.
 
 ${files.join('\n\n')}
+
+---
+
+${wording}
 
 ---
 
