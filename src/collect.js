@@ -85,8 +85,17 @@ const SINGLE_CHAIN_BUCKETS = {
   developers: 'github-developers',
   hf_trending: 'hf-trending',
   mops: 'mops-disclosure',
-  arxiv: 'arxiv-cs-ai',
 };
+
+// The `arxiv` bucket is two chains: the keyword-query arXiv API and HuggingFace
+// Daily Papers (both itemType `arxiv-paper`). hf-daily-papers used to be in
+// neither this map nor FEED_ITEM_TYPES, so its ~20 papers/day were fetched and
+// then dropped before staging.
+const ARXIV_CHAIN = 'arxiv-cs-ai';
+const HF_PAPERS_CHAIN = 'hf-daily-papers';
+// HF-only papers kept per day (those not already in the keyword-query results).
+// Bounds the bucket at <=30 + 15, the same size class as hf_trending's cap.
+export const HF_PAPERS_CAP = 15;
 
 const feedIdsOf = (sources) =>
   sources.filter((s) => FEED_ITEM_TYPES.has(s.itemType)).map((s) => s.id);
@@ -107,8 +116,45 @@ export function bucketSourceIds(sources) {
   return {
     feeds: feedIdsOf(sources),
     ...Object.fromEntries(Object.entries(SINGLE_CHAIN_BUCKETS).map(([b, id]) => [b, [id]])),
+    arxiv: [ARXIV_CHAIN, HF_PAPERS_CHAIN],
     leaderboards: leaderboardIdsOf(sources),
   };
+}
+
+// Identity of a paper across the two chains: the arXiv id, else the url.
+const paperKey = (p) => p.paper_id ?? p.url;
+
+/**
+ * Merge the keyword-query arXiv results with HF Daily Papers into one bucket.
+ * Every item carries `source` (its chain id, which is what the tech curator
+ * names). A paper in both keeps the arXiv record (it has the abstract and
+ * categories) and gains `hf_daily_papers: true`, since HF's editors picked it.
+ * HF-only papers are capped at HF_PAPERS_CAP. ok is true when either chain
+ * delivered items.
+ */
+function mergePaperBuckets(results) {
+  const arxiv = results[ARXIV_CHAIN] ?? { ok: false, items: [] };
+  const hf = results[HF_PAPERS_CHAIN] ?? { ok: false, items: [] };
+  const items = (arxiv.items ?? []).map((p) => ({ ...p, source: ARXIV_CHAIN }));
+  const byKey = new Map();
+  for (const p of items) {
+    byKey.set(paperKey(p), p);
+    byKey.set(p.url, p);
+  }
+  let hfOnly = 0;
+  for (const p of hf.items ?? []) {
+    const seen = byKey.get(paperKey(p)) ?? byKey.get(p.url);
+    if (seen) {
+      seen.hf_daily_papers = true;
+    } else if (hfOnly < HF_PAPERS_CAP) {
+      const item = { ...p, source: HF_PAPERS_CHAIN, hf_daily_papers: true };
+      items.push(item);
+      byKey.set(paperKey(item), item);
+      byKey.set(item.url, item);
+      hfOnly++;
+    }
+  }
+  return { ...arxiv, ok: items.length > 0, items };
 }
 
 export function mapResultsToLegacyShape(results, sources) {
@@ -125,6 +171,7 @@ export function mapResultsToLegacyShape(results, sources) {
   for (const [bucket, id] of Object.entries(SINGLE_CHAIN_BUCKETS)) {
     out[bucket] = results[id] ?? { ok: false, items: [] };
   }
+  out.arxiv = mergePaperBuckets(results);
   // ok is derived from the chains, not from the item count: the boards are
   // event-driven, so an unchanged board is ok with zero items. A hardcoded true
   // reported {ok: true, count: 0} with every board down.

@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bucketSourceIds,
+  HF_PAPERS_CAP,
   mapResultsToLegacyShape,
   stagedLeaderboardSnapshots,
 } from '../src/collect.js';
@@ -15,6 +16,7 @@ const sources = [
   { id: 'feed-a', itemType: 'rss-post' },
   { id: 'hn', itemType: 'hn-story' },
   { id: 'github-trending', itemType: 'repo' },
+  { id: 'hf-daily-papers', itemType: 'arxiv-paper' },
 ];
 
 describe('mapResultsToLegacyShape', () => {
@@ -49,7 +51,7 @@ describe('bucketSourceIds', () => {
   it('names the single chain behind each structured bucket', () => {
     const map = bucketSourceIds(sources);
     expect(map.trending).toEqual(['github-trending']);
-    expect(map.arxiv).toEqual(['arxiv-cs-ai']);
+    expect(map.arxiv).toEqual(['arxiv-cs-ai', 'hf-daily-papers']);
     expect(map.search).toEqual(['github-search-topics']);
     expect(map.developers).toEqual(['github-developers']);
     expect(map.hf_trending).toEqual(['hf-trending']);
@@ -104,5 +106,89 @@ describe('stagedLeaderboardSnapshots', () => {
 
   it('stages an empty object when every board failed', () => {
     expect(stagedLeaderboardSnapshots({}, boards)).toEqual({});
+  });
+});
+
+// hf-daily-papers (itemType `arxiv-paper`) matched no bucket, so a healthy
+// fetch of ~20 papers/day was dropped before staging and the tech curator's
+// named input never existed. It now merges into the `arxiv` bucket.
+describe('mapResultsToLegacyShape: hf-daily-papers', () => {
+  const papersSources = [
+    { id: 'arxiv-cs-ai', itemType: 'arxiv-paper' },
+    { id: 'hf-daily-papers', itemType: 'arxiv-paper' },
+  ];
+  const arxivItem = (id, extra = {}) => ({
+    paper_id: id,
+    url: `https://arxiv.org/abs/${id}`,
+    title: `paper ${id}`,
+    abstract: 'abs',
+    authors: [],
+    categories: ['cs.CL'],
+    published: '2026-11-27T00:00:00Z',
+    ...extra,
+  });
+
+  it('keeps hf-daily-papers items in the arxiv bucket, tagged by source', () => {
+    const out = mapResultsToLegacyShape(
+      {
+        'arxiv-cs-ai': { ok: true, items: [arxivItem('2611.00001')] },
+        'hf-daily-papers': { ok: true, items: [arxivItem('2611.00002', { categories: [] })] },
+      },
+      papersSources,
+    );
+    expect(out.arxiv.ok).toBe(true);
+    expect(out.arxiv.items.map((i) => [i.paper_id, i.source])).toEqual([
+      ['2611.00001', 'arxiv-cs-ai'],
+      ['2611.00002', 'hf-daily-papers'],
+    ]);
+  });
+
+  it('dedups by arxiv id; the arxiv record wins and is marked hf-curated', () => {
+    const out = mapResultsToLegacyShape(
+      {
+        'arxiv-cs-ai': { ok: true, items: [arxivItem('2611.00001')] },
+        'hf-daily-papers': {
+          ok: true,
+          items: [arxivItem('2611.00001', { abstract: '' }), arxivItem('2611.00002')],
+        },
+      },
+      papersSources,
+    );
+    expect(out.arxiv.items).toHaveLength(2);
+    expect(out.arxiv.items[0]).toMatchObject({ source: 'arxiv-cs-ai', abstract: 'abs' });
+    expect(out.arxiv.items[0].hf_daily_papers).toBe(true);
+    expect(out.arxiv.items[1].source).toBe('hf-daily-papers');
+  });
+
+  it('dedups on url when paper_id is null', () => {
+    const out = mapResultsToLegacyShape(
+      {
+        'arxiv-cs-ai': { ok: true, items: [arxivItem('2611.00001')] },
+        'hf-daily-papers': {
+          ok: true,
+          items: [arxivItem(null, { url: 'https://arxiv.org/abs/2611.00001' })],
+        },
+      },
+      papersSources,
+    );
+    expect(out.arxiv.items).toHaveLength(1);
+  });
+
+  it('caps hf-only papers so they cannot crowd out the keyword query', () => {
+    const many = Array.from({ length: 22 }, (_, i) =>
+      arxivItem(`2611.1${String(i).padStart(4, '0')}`),
+    );
+    const out = mapResultsToLegacyShape(
+      { 'arxiv-cs-ai': { ok: false, items: [] }, 'hf-daily-papers': { ok: true, items: many } },
+      papersSources,
+    );
+    expect(out.arxiv.ok).toBe(true);
+    expect(out.arxiv.items).toHaveLength(HF_PAPERS_CAP);
+  });
+
+  it('stays ok=false only when both chains are empty, and names both chains', () => {
+    const out = mapResultsToLegacyShape({}, papersSources);
+    expect(out.arxiv).toEqual({ ok: false, items: [] });
+    expect(bucketSourceIds(papersSources).arxiv).toEqual(['arxiv-cs-ai', 'hf-daily-papers']);
   });
 });
