@@ -107,3 +107,72 @@ describe('lintReport — counts + robustness', () => {
     expect(() => lintReport(null)).not.toThrow();
   });
 });
+
+describe('lintReport — wording (driven by the theme wording block)', () => {
+  const wordingCounts = (r) => {
+    const { counts } = lintReport(r);
+    return {
+      em_dash: counts.em_dash ?? 0,
+      mainland_term: counts.mainland_term ?? 0,
+      halfwidth_punct: counts.halfwidth_punct ?? 0,
+    };
+  };
+
+  it('counts every em dash in Chinese prose, but not the lead date header', () => {
+    const r = base({
+      lead: {
+        html: '<h3>2026-11-29 — 今日重點</h3><p>解法很具體——不執行模型——就掃出問題。</p>',
+      },
+      signals: { focus: [{ id: 'f', title: 't', body: '兩條路線 — 同一個算式' }], predictions: [] },
+    });
+    expect(wordingCounts(r)).toEqual({ em_dash: 3, mainland_term: 0, halfwidth_punct: 0 });
+  });
+
+  it('counts banned terms from the wording table, one finding per occurrence', () => {
+    const r = base({
+      signals: {
+        focus: [{ id: 'f', title: '決定你能跑什麼的是顯存常駐', body: '低顯存出圖靠演算法。' }],
+        predictions: [],
+      },
+      tech: { vendor: [{ id: 't', title: 'x', takeaway: 'GPU 顯存只守併發上限。' }] },
+    });
+    const f = lintReport(r).findings.filter((x) => x.check === 'mainland_term');
+    expect(f.map((x) => x.path)).toEqual([
+      'signals.focus[0].title',
+      'signals.focus[0].body',
+      'tech.vendor[0].takeaway',
+      'tech.vendor[0].takeaway',
+    ]);
+    expect(f[0].snippet).toContain('顯存 → VRAM／顯示記憶體');
+  });
+
+  it('leaves source-language item titles and descriptions alone', () => {
+    const r = base({
+      pulse: {
+        chinese_community: [
+          { id: 'p', title: '低顯存跑視頻模型——實測', desc: '內存,硬盤', takeaway: '乾淨的一句。' },
+        ],
+      },
+    });
+    expect(wordingCounts(r)).toEqual({ em_dash: 0, mainland_term: 0, halfwidth_punct: 0 });
+  });
+
+  it('flags half-width punctuation once per field', () => {
+    const r = base({
+      tech: {
+        vendor: [
+          { id: 'a', title: 'x', takeaway: 'ROCm 補齊 Ray 支援,分散式訓練可用,不必改碼。' },
+          { id: 'b', title: 'y', takeaway: '售價 3,500 元，v1.2 (Q4_K_M) 版。' },
+        ],
+      },
+    });
+    expect(wordingCounts(r)).toEqual({ em_dash: 0, mainland_term: 0, halfwidth_punct: 1 });
+  });
+
+  it('accepts an injected table and survives an unknown theme', () => {
+    const r = base({ theme: 'no-such-theme', lead: { html: '<p>顯存——測試</p>' } });
+    expect(wordingCounts(r)).toEqual({ em_dash: 1, mainland_term: 0, halfwidth_punct: 0 });
+    const out = lintReport(r, { bannedTerms: [{ term: '測試', use: ['試驗'] }] });
+    expect(out.counts.mainland_term).toBe(1);
+  });
+});
