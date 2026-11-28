@@ -215,6 +215,8 @@ run_curator() {
     echo "[curate.sh] $section repair FAILED (claude rc=$repair_rc)"
     cat "$err_file.repair" >&2
     quarantine_artifacts "$section" "repair claude rc=$repair_rc"
+    # Same reason as the rm -f below: the rejected file must not survive.
+    rm -f "$out_file"
     return 1
   fi
   if ! validate_log=$(node src/curators/validate-output.js "$section" "$out_file"); then

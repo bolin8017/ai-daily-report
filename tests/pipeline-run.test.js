@@ -670,3 +670,47 @@ describe('runPipeline — failure cause reporting', () => {
     expect(rec.error).toBe('exit 0 but outputs unsatisfied (fresh-outputs)');
   });
 });
+
+// ops-6: a faithfulness judge that exited non-zero used to leave the stage `ok`
+// (the script still exits 0 after temporal-only repairs), so "judge failed" read
+// the same as "no claims to judge".
+describe('runPipeline — faithfulness judge failure (disk-backed)', () => {
+  const run = async (faithfulness) => {
+    const sat = new Set(ALL.filter((id) => id !== 'faithfulness'));
+    const emitted = [];
+    const runStage = async (stage) => {
+      if (stage.id === 'faithfulness') {
+        writeFileSync(path.join(staging, 'editorial.json'), JSON.stringify({ faithfulness }));
+      }
+      sat.add(stage.id);
+      return { exitCode: 0, duration_ms: 1, cost_usd: 0, tokens: 0 };
+    };
+    const { ok } = await runPipeline({
+      today: TODAY,
+      stagingDir: staging,
+      reportsDir: reports,
+      runStage,
+      satisfiedFn: (id) => ({ satisfied: sat.has(id) }),
+      emit: (r) => emitted.push(r),
+    });
+    return { ok, f: emitted.find((e) => e.stage === 'faithfulness') };
+  };
+
+  it('classifies a failed judge as degraded, naming the exit code, without failing the run', async () => {
+    const { ok, f } = await run({
+      checked: true,
+      ran_judge: false,
+      judge_failed: true,
+      judge_rc: 7,
+    });
+    expect(ok).toBe(true);
+    expect(f.status).toBe('degraded');
+    expect(f.error).toBe('faithfulness judge failed (rc=7) — editorial published un-audited');
+  });
+
+  it('stays ok when the judge simply had no claims to judge', async () => {
+    const { ok, f } = await run({ checked: true, ran_judge: false });
+    expect(ok).toBe(true);
+    expect(f.status).toBe('ok');
+  });
+});

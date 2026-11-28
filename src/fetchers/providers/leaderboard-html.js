@@ -36,13 +36,27 @@ export async function leaderboardHtmlProvider(cfg, _ctx) {
   // keeping distinct snapshot keys and output bench fields. Single-board parsers
   // omit cfg.bench and fall back to cfg.parser — fully backward compatible.
   const benchKey = cfg.bench ?? cfg.parser;
+  // cfg.snapshot re-bases a board whose upstream or ranked subset was replaced
+  // (different model ids, a different population): the ledger entry under the
+  // old key is not comparable, so the board reads and writes a new key while
+  // keeping its bench name and url. Its first ranking under that key is a
+  // baseline, not news — the board has been seen before — so it emits nothing.
+  const snapshotKey = cfg.snapshot ?? benchKey;
   try {
     const ranking = await fetcher(cfg);
+    // A board that was never attempted (optional API key absent) is not a
+    // failure: ok keeps it out of metadata.degraded, and no snapshot is touched.
+    if (ranking?.skipped) {
+      return { ok: true, items: [], meta: { skipped: ranking.skipped } };
+    }
     if (!ranking || ranking.length === 0) {
       return { ok: false, items: [], error: 'no rankings parsed' };
     }
-    const prev = await loadPrevSnapshot(benchKey);
-    await saveSnapshot(benchKey, ranking);
+    const prev = await loadPrevSnapshot(snapshotKey);
+    await saveSnapshot(snapshotKey, ranking);
+    if (cfg.snapshot && !prev?.length) {
+      return { ok: true, items: [] };
+    }
     const d = diffSnapshots(prev, ranking);
 
     // Event-driven: a board with no new top-5 entrant and no rank movement is a

@@ -187,15 +187,25 @@ function notableStages(stages) {
  * itself, so by the time the sequencer looks, metadata.json already carries
  * today's date and the stage is satisfied. That made the run state's collect
  * entry constant across every recorded run and hid a degraded collect
- * completely. Returns null when the metadata cannot be read, so a state entry
- * is never replaced by a guess.
+ * completely.
+ *
+ * Metadata that is missing, or dated another day, means collect died before
+ * writing it (staging persists across days, so the file on disk is yesterday's):
+ * reported as `failed` rather than echoing yesterday's health as today's.
  *
  * @param {string} stagingDir
- * @returns {{status: 'ok'|'degraded', error: string|null}|null}
+ * @param {string} date  the run's report date (YYYY-MM-DD)
+ * @returns {{status: 'ok'|'degraded'|'failed', error: string|null}}
  */
-export function collectHealth(stagingDir) {
+export function collectHealth(stagingDir, date) {
   const meta = readJson(path.join(stagingDir, 'metadata.json'));
-  if (!meta || typeof meta !== 'object') return null;
+  const found = meta && typeof meta === 'object' ? meta.date : undefined;
+  if (found !== date) {
+    return {
+      status: 'failed',
+      error: `collect wrote no metadata for ${date} (found ${found ?? 'none'})`,
+    };
+  }
   const sources = meta.sources && typeof meta.sources === 'object' ? meta.sources : {};
   const degraded = Array.isArray(meta.degraded) ? meta.degraded : [];
   // An empty bucket and the chain that emptied it are two measurements of one
@@ -497,6 +507,43 @@ function isProcessAlive(pid) {
   }
 }
 
+function isProductionRunProcess(pid) {
+  try {
+    return readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('production-run.js');
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The run that `latest.json` says is still going, or null.
+ *
+ * The cron wrapper's flock on start.lock is held by the wrapper, which then
+ * execs node, so node cannot take that lock itself. A manual
+ * `run --recover-from …` therefore checks the recorded state instead: a
+ * `running` record whose pid is alive and is not this process is an active run.
+ * On the normal cron path latest.json still holds the PREVIOUS run's final
+ * state (`succeeded`/`failed`), so this is a no-op there; an orphaned
+ * `running` record (dead pid) does not block either.
+ *
+ * @param {object|null|undefined} latest
+ * @param {number} selfPid
+ * @returns {{pid: number, run_id: string|null}|null}
+ */
+export function activeRun(latest, selfPid = process.pid) {
+  if (latest?.status !== 'running') return null;
+  if (!Number.isInteger(latest.pid) || latest.pid === selfPid) return null;
+  if (!isProcessAlive(latest.pid)) return null;
+  // A live pid is not proof: after a reboot or crash mid-run the orphaned
+  // record's pid can be reused by an unrelated process, and refusing on that
+  // would block every later cron run while the monitor reports "still
+  // running". Only a process that is itself a production run counts; when the
+  // command line cannot be read, fail open (the wrapper's flock still covers
+  // the cron path).
+  if (!isProductionRunProcess(latest.pid)) return null;
+  return { pid: latest.pid, run_id: latest.run_id ?? null };
+}
+
 function isoNow() {
   return new Date().toISOString();
 }
@@ -651,6 +698,13 @@ function writeToFd(fd, text) {
 // ---- commands -------------------------------------------------------------
 
 function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
+  const active = activeRun(readJson(path.join(stateDir, 'latest.json')));
+  if (active) {
+    process.stderr.write(
+      `[production] another run is active (pid ${active.pid}, run_id ${active.run_id}) — not starting\n`,
+    );
+    return 3;
+  }
   const runId = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
   const tz = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
   const date = new Date().toLocaleDateString('sv-SE', { timeZone: tz });
@@ -708,18 +762,16 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
   const summary = summarizeStages(parseStageResults(readFileSync(logFile, 'utf8')));
   base.stages = summary.byStage;
   // Replace the sequencer's structurally-constant `collect: skipped` with what
-  // Stage 1 actually produced (see collectHealth). Left alone when the staging
-  // metadata is unreadable — an unknown collect is not a healthy one.
-  const health = collectHealth(path.join(REPO_ROOT, 'data', 'staging'));
-  if (health) {
-    base.stages.collect = {
-      cost_usd: 0,
-      tokens: 0,
-      ...(base.stages.collect ?? {}),
-      status: health.status,
-      error: health.error,
-    };
-  }
+  // Stage 1 actually produced (see collectHealth). This only labels the stage
+  // entry: the run verdict comes from the rc chain below, not from stage status.
+  const health = collectHealth(path.join(REPO_ROOT, 'data', 'staging'), date);
+  base.stages.collect = {
+    cost_usd: 0,
+    tokens: 0,
+    ...(base.stages.collect ?? {}),
+    status: health.status,
+    error: health.error,
+  };
   base.recovery.attempted = summary.attempted;
   base.recovery.retried = summary.retried;
   base.recovery.rerolled = summary.rerolled;

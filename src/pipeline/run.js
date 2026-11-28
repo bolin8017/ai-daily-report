@@ -65,6 +65,22 @@ function curateItemCount(stagingDir, stage) {
   }
 }
 
+// check-faithfulness.sh never aborts: when the judge `claude -p` dies it applies
+// temporal-only repairs, exits 0 and records `judge_failed` + `judge_rc` in
+// editorial.faithfulness. Returns that exit code, or null when the judge was fine
+// (or simply had no claims to judge).
+function faithfulnessJudgeRc(stagingDir, stage) {
+  if (stage.id !== 'faithfulness') return null;
+  try {
+    const f = JSON.parse(
+      readFileSync(path.join(stagingDir, 'editorial.json'), 'utf8'),
+    ).faithfulness;
+    return f?.judge_failed === true ? (f.judge_rc ?? '?') : null;
+  } catch {
+    return null;
+  }
+}
+
 // ---- default real stage spawner (replaced by a mock in tests) -------------
 
 function spawnAsync(cmd, args, opts) {
@@ -135,6 +151,7 @@ function classify(stage, res, { rawSatisfied, stagingDir, dryRun }) {
   if (!dryRun && stage.id.startsWith('curate.') && curateItemCount(stagingDir, stage) === 0) {
     return 'suspicious-empty';
   }
+  if (!dryRun && faithfulnessJudgeRc(stagingDir, stage) !== null) return 'degraded';
   return 'ok';
 }
 
@@ -304,6 +321,13 @@ export async function runPipeline({
                 (res.exitCode ?? 0) === 0
                   ? `exit 0 but outputs unsatisfied (${stage.satisfiedCheck})`
                   : `exit ${res.exitCode}`,
+            };
+          }
+          const judgeRc = status === 'degraded' ? faithfulnessJudgeRc(stagingDir, stage) : null;
+          if (judgeRc !== null && !res.error) {
+            res = {
+              ...res,
+              error: `faithfulness judge failed (rc=${judgeRc}) — editorial published un-audited`,
             };
           }
           if (status === 'failed') {

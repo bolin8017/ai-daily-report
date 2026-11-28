@@ -1,3 +1,4 @@
+import { spawn, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
@@ -11,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  activeRun,
   authHealth,
   buildRunArgs,
   cmdMonitor,
@@ -487,7 +489,9 @@ describe('renderSuccess', () => {
 // feed half and left no trace in the state or the notice.
 describe('collectHealth', () => {
   let dir;
+  let day;
   const write = (meta) => {
+    day = meta.date;
     dir = mkdtempSync(join(tmpdir(), 'collect-health-'));
     writeFileSync(join(dir, 'metadata.json'), JSON.stringify(meta));
     return dir;
@@ -500,7 +504,7 @@ describe('collectHealth', () => {
       sources: { feeds: { ok: true, count: 4563 }, trending: { ok: true, count: 25 } },
       degraded: [],
     });
-    expect(collectHealth(d)).toEqual({ status: 'ok', error: null });
+    expect(collectHealth(d, day)).toEqual({ status: 'ok', error: null });
     cleanup();
   });
 
@@ -510,7 +514,7 @@ describe('collectHealth', () => {
       sources: { feeds: { ok: true, count: 120 } },
       degraded: ['miniflux-feeds'],
     });
-    expect(collectHealth(d)).toEqual({
+    expect(collectHealth(d, day)).toEqual({
       status: 'degraded',
       error: 'degraded sources: miniflux-feeds',
     });
@@ -523,8 +527,8 @@ describe('collectHealth', () => {
       sources: { feeds: { ok: false, count: 0 }, trending: { ok: true, count: 25 } },
       degraded: [],
     });
-    expect(collectHealth(d).status).toBe('degraded');
-    expect(collectHealth(d).error).toMatch(/feeds=empty/);
+    expect(collectHealth(d, day).status).toBe('degraded');
+    expect(collectHealth(d, day).error).toMatch(/feeds=empty/);
     cleanup();
   });
 
@@ -536,7 +540,7 @@ describe('collectHealth', () => {
       sources: { feeds: { ok: true, count: 25 } },
       degraded: ['miniflux-feeds (2/49 unhealthy: oschina erroring, lwn stalled)'],
     });
-    expect(collectHealth(d)).toEqual({
+    expect(collectHealth(d, day)).toEqual({
       status: 'degraded',
       error: 'degraded sources: miniflux-feeds (2/49 unhealthy: oschina erroring, lwn stalled)',
     });
@@ -554,7 +558,7 @@ describe('collectHealth', () => {
       degraded: ['arxiv-cs-ai'],
       source_chains: { feeds: ['hackernews', 'lobsters'], arxiv: ['arxiv-cs-ai'] },
     });
-    expect(collectHealth(d)).toEqual({
+    expect(collectHealth(d, day)).toEqual({
       status: 'degraded',
       error: 'degraded sources: arxiv=empty (arxiv-cs-ai)',
     });
@@ -568,7 +572,7 @@ describe('collectHealth', () => {
       degraded: ['lobsters'],
       source_chains: { feeds: ['hackernews', 'lobsters'] },
     });
-    expect(collectHealth(d).error).toBe('degraded sources: lobsters');
+    expect(collectHealth(d, day).error).toBe('degraded sources: lobsters');
     cleanup();
   });
 
@@ -579,7 +583,7 @@ describe('collectHealth', () => {
       degraded: [],
       source_chains: { arxiv: ['arxiv-cs-ai'] },
     });
-    expect(collectHealth(d).error).toBe('degraded sources: arxiv=empty');
+    expect(collectHealth(d, day).error).toBe('degraded sources: arxiv=empty');
     cleanup();
   });
 
@@ -589,12 +593,80 @@ describe('collectHealth', () => {
       sources: { arxiv: { ok: false, count: 0 } },
       degraded: ['arxiv-cs-ai'],
     });
-    expect(collectHealth(d).error).toBe('degraded sources: arxiv=empty, arxiv-cs-ai');
+    expect(collectHealth(d, day).error).toBe('degraded sources: arxiv=empty, arxiv-cs-ai');
     cleanup();
   });
 
-  it('returns null when the staging metadata is unreadable, leaving the state as-is', () => {
-    expect(collectHealth(join(tmpdir(), 'definitely-not-a-staging-dir'))).toBeNull();
+  // ops-5: collect.js dying before it writes metadata left yesterday's file in
+  // place, and the notice then showed yesterday's `collect: ok` as today's.
+  it("reports failed when the metadata is another day's", () => {
+    const d = write({
+      date: '2026-08-06',
+      sources: { feeds: { ok: true, count: 9 } },
+      degraded: [],
+    });
+    expect(collectHealth(d, '2026-08-07')).toEqual({
+      status: 'failed',
+      error: 'collect wrote no metadata for 2026-08-07 (found 2026-08-06)',
+    });
+    cleanup();
+  });
+
+  it('reports failed when the staging metadata is missing', () => {
+    expect(collectHealth(join(tmpdir(), 'definitely-not-a-staging-dir'), '2026-08-07')).toEqual({
+      status: 'failed',
+      error: 'collect wrote no metadata for 2026-08-07 (found none)',
+    });
+  });
+});
+
+// ops-8: the flock lives only in the cron wrapper, so a manual
+// `production-run.js run --recover-from ...` could overlap the scheduled run.
+describe('cmdRun active-run guard', () => {
+  const cli = join(import.meta.dirname, '..', 'src', 'ops', 'production-run.js');
+
+  it('refuses to start while latest.json says running with a live production-run pid', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'prod-lock-'));
+    // A stand-in for the other run: a live process whose command line names
+    // production-run.js (the trailing argument is only there to be seen).
+    const other = spawn('node', ['-e', 'setTimeout(() => {}, 60000)', 'production-run.js'], {
+      stdio: 'ignore',
+    });
+    const latest = JSON.stringify({
+      status: 'running',
+      pid: other.pid,
+      run_id: '20261128070000',
+    });
+    writeFileSync(join(dir, 'latest.json'), latest);
+
+    const r = spawnSync('node', [cli, 'run', '--state-dir', dir, '--recover-from', 'merge'], {
+      encoding: 'utf8',
+    });
+
+    expect(r.status).toBe(3);
+    expect(r.stderr).toContain(
+      `another run is active (pid ${other.pid}, run_id 20261128070000) — not starting`,
+    );
+    other.kill();
+    expect(readFileSync(join(dir, 'latest.json'), 'utf8')).toBe(latest);
+    expect(existsSync(join(dir, 'logs'))).toBe(false);
+    expect(existsSync(join(dir, 'runs'))).toBe(false);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('does not refuse on a finished or orphaned previous state', () => {
+    expect(activeRun({ status: 'succeeded', pid: process.pid, run_id: 'a' }, 1)).toBeNull();
+    expect(activeRun({ status: 'running', pid: 2 ** 22 + 12345, run_id: 'b' }, 1)).toBeNull();
+    expect(activeRun(null, 1)).toBeNull();
+  });
+
+  it('does not refuse when the recorded pid now belongs to an unrelated process', () => {
+    // pid reuse after a reboot or crash: alive, but not a production run.
+    expect(activeRun({ status: 'running', pid: process.pid, run_id: 'd' }, 1)).toBeNull();
+  });
+
+  it('does not refuse on its own pid', () => {
+    expect(activeRun({ status: 'running', pid: 4242, run_id: 'c' }, 4242)).toBeNull();
   });
 });
 
