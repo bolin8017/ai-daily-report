@@ -11,32 +11,10 @@ permalink: /index.html
 {% if report and (report.schema_version == 2 or report.schema_version == 2.1) %}
   {% include "v2/unified.njk" %}
 {% else %}
-  {# Legacy multi-lens UI (preserved for v1 archived reports / rollback). #}
-  {% set availableLenses = [{ "id": "ai-builder", "name": "今日 AI" }] %}
-  {% if lensReports and lensReports["phison-aidaptiv"] %}
-    {% set availableLenses = availableLenses.concat([{ "id": "phison-aidaptiv", "name": "Phison aiDAPTIV+" }]) %}
-  {% endif %}
-
-  {% if availableLenses.length > 1 %}
-  <nav class="lens-tabs" aria-label="Lens selection">
-    {%- for lens in availableLenses %}
-    <button class="lens-tab" type="button" data-lens-tab="{{ lens.id }}"
-            aria-controls="lens-{{ lens.id }}"
-            aria-selected="{% if loop.first %}true{% else %}false{% endif %}">
-      {{ lens.name }}
-    </button>
-    {%- endfor %}
-  </nav>
-  {% endif %}
-
+  {# Legacy single-lens UI (preserved for v1 archived reports / rollback). #}
   <div class="lens-content">
     <section class="lens-pane" id="lens-ai-builder">
       {% include "lens/ai-builder.njk" %}
     </section>
-    {% if lensReports and lensReports["phison-aidaptiv"] %}
-    <section class="lens-pane" id="lens-phison-aidaptiv" hidden>
-      {% include "lens/phison-aidaptiv.njk" %}
-    </section>
-    {% endif %}
   </div>
 {% endif %}
