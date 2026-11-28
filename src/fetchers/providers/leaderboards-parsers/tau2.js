@@ -7,15 +7,18 @@ const BASE =
 // Board score = mean of the available finite pass_1 values across all domains.
 // Submissions with no finite pass_1 are dropped.
 export function aggregateTau2(submissions) {
-  return submissions
-    .map((s) => {
-      const passes = Object.values(s?.results ?? {})
-        .map((d) => d?.pass_1)
-        .filter((v) => Number.isFinite(v));
-      const score = passes.length ? passes.reduce((a, b) => a + b, 0) / passes.length : Number.NaN;
-      return { model_id: s?.model_name, score };
-    })
-    .filter((e) => e.model_id && Number.isFinite(e.score))
+  // Several submissions can share a model_name; keep the best score per model_id.
+  const best = new Map();
+  for (const s of submissions) {
+    const passes = Object.values(s?.results ?? {})
+      .map((d) => d?.pass_1)
+      .filter((v) => Number.isFinite(v));
+    if (!s?.model_name || passes.length === 0) continue;
+    const score = passes.reduce((a, b) => a + b, 0) / passes.length;
+    if (!best.has(s.model_name) || score > best.get(s.model_name)) best.set(s.model_name, score);
+  }
+  return [...best.entries()]
+    .map(([model_id, score]) => ({ model_id, score }))
     .sort((a, b) => b.score - a.score)
     .map((e, i) => ({ ...e, rank: i + 1 }));
 }
@@ -28,8 +31,10 @@ export async function fetchTau2() {
     ids.map((id) => fetchJson(`${BASE}/${id}/submission.json`).catch(() => null)),
   );
   const alive = subs.filter(Boolean);
+  // A partial ranking would be saved as the next day's baseline and fabricate
+  // rank changes, so fail the whole fetch instead (the provider saves nothing).
   if (alive.length < ids.length) {
-    console.warn(`[tau2] ${ids.length - alive.length}/${ids.length} submissions failed to fetch`);
+    throw new Error(`tau2: ${ids.length - alive.length}/${ids.length} submissions failed to fetch`);
   }
   return aggregateTau2(alive);
 }
