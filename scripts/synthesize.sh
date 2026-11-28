@@ -23,8 +23,12 @@ FALLBACK_MODEL="${SYNTH_FALLBACK_MODEL:-sonnet}"
 # --strict-mcp-config (keeps auth + tools).
 # claudeMdExcludes drops this repo's CLAUDE.md (developer docs, ~18K tokens)
 # from the model's context; the user-level instructions still load. See curate.sh.
+# The settings JSON (claudeMdExcludes + the secrets deny-list) is shared by all
+# three LLM stage scripts: see llm-settings.sh.
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/llm-settings.sh"
 LEAN_FLAGS=(--strict-mcp-config --mcp-config '{"mcpServers":{}}'
-  --settings "{\"claudeMdExcludes\":[\"$PWD/CLAUDE.md\"]}")
+  --settings "$(llm_settings_json)")
 # Same timezone source as run.sh / merge-report.sh — the date the LLM writes
 # into editorial.date becomes report.date, while merge-report.sh names the
 # report file from REPORT_TIMEZONE; deriving them differently can split

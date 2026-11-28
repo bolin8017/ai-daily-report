@@ -33,8 +33,12 @@ FALLBACK_MODEL="${CURATE_FALLBACK_MODEL:-sonnet}"
 # synthesizer prompt relies on. Paths resolve from the repo root, where run.sh
 # runs every stage; elsewhere the exclude simply matches nothing. User-level
 # instructions still load.
+# The settings JSON (claudeMdExcludes + the secrets deny-list) is shared by all
+# three LLM stage scripts: see llm-settings.sh.
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/llm-settings.sh"
 LEAN_FLAGS=(--strict-mcp-config --mcp-config '{"mcpServers":{}}'
-  --settings "{\"claudeMdExcludes\":[\"$PWD/CLAUDE.md\"]}")
+  --settings "$(llm_settings_json)")
 
 mkdir -p "$CURATED_DIR"
 LOG_DIR="$CURATED_DIR/.logs"
@@ -182,12 +186,16 @@ run_curator() {
     printf '\nUse the Read tool to read that file, fix the malformed JSON syntax and/or the schema issues named above while preserving the existing content as faithfully as possible, and use the Write tool to write the corrected strict JSON back to the same path (`%s`).\n\n' "$out_file"
     printf 'Do not output prose, acknowledgement, or explanation. Do not ask questions. Begin with a Read call. The final action is one Write call.\n'
   } > "$repair_prompt"
+  # Write is pre-approved under $CURATED_DIR only, and dontAsk mode refuses
+  # every call no allow rule covers, so the repair model cannot overwrite
+  # scripts or anything else in the repo (measured 2026-11-28, CLI 2.1.332).
   (
     claude -p \
       --model "$FALLBACK_MODEL" \
       --output-format json \
       --tools "Read,Write" \
-      --allowed-tools Read Write \
+      --allowed-tools Read "$(llm_write_rule "$CURATED_DIR")" \
+      --permission-mode dontAsk \
       --no-session-persistence \
       "${LEAN_FLAGS[@]}" \
       < "$repair_prompt" \

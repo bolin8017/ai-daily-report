@@ -85,7 +85,7 @@ function makeSandbox() {
   const curated = path.join(root, 'data', 'staging', 'curated');
   fs.mkdirSync(curated, { recursive: true });
 
-  for (const s of ['context.sh', 'synthesize.sh', 'watchdog.sh']) {
+  for (const s of ['context.sh', 'synthesize.sh', 'watchdog.sh', 'llm-settings.sh']) {
     fs.symlinkSync(path.join(REPO_ROOT, 'scripts', s), path.join(root, 'scripts', s));
   }
   // src/ and themes/ are read by the real script paths; node is stubbed, so
@@ -205,5 +205,18 @@ describe('synthesize.sh', () => {
       .split('\n')
       .find((l) => l.startsWith('claude '));
     expect(call).toContain(`"claudeMdExcludes":["${sb.root}/CLAUDE.md"]`);
+  });
+
+  // The prompt inlines untrusted feed text and the reply is published, so the
+  // call must not be able to read the repo's .env or the credential dirs.
+  it('passes the secrets deny-list to the claude call', () => {
+    run('synthesize.sh', { MOCK_EDITORIAL: VALID_EDITORIAL });
+    const call = fs
+      .readFileSync(sb.log, 'utf8')
+      .split('\n')
+      .find((l) => l.startsWith('claude '));
+    expect(call).toContain('"Read(**/.env)"');
+    expect(call).toContain('"Read(~/.claude/**)"');
+    expect(call).toContain('"blockReadsOutsideWorkingDirectories":true');
   });
 });

@@ -19,8 +19,12 @@ FALLBACK_MODEL="${FAITHFULNESS_FALLBACK_MODEL:-sonnet}"
 # needs no tools, so --strict-mcp-config is purely belt-and-braces here.
 # claudeMdExcludes drops this repo's CLAUDE.md (developer docs, ~18K tokens)
 # from the model's context; the user-level instructions still load. See curate.sh.
+# The settings JSON (claudeMdExcludes + the secrets deny-list) is shared by all
+# three LLM stage scripts: see llm-settings.sh.
+# shellcheck source=/dev/null
+source "$(dirname "${BASH_SOURCE[0]}")/llm-settings.sh"
 LEAN_FLAGS=(--strict-mcp-config --mcp-config '{"mcpServers":{}}'
-  --settings "{\"claudeMdExcludes\":[\"$PWD/CLAUDE.md\"]}")
+  --settings "$(llm_settings_json)")
 STAGING_DIR="${STAGING_DIR:-data/staging}"
 CURATED_DIR="${CURATED_DIR:-${STAGING_DIR}/curated}"
 EDITORIAL_FILE="${STAGING_DIR}/editorial.json"
