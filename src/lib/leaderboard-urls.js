@@ -14,7 +14,6 @@ export const BENCH_LEADERBOARD_URL = {
   'epoch-gpqa': 'https://epoch.ai/benchmarks/gpqa-diamond',
   gaia: 'https://huggingface.co/spaces/gaia-benchmark/leaderboard',
   lmarena: 'https://lmarena.ai/leaderboard',
-  livebench: 'https://livebench.ai/',
   'swebench-live': 'https://swe-bench-live.github.io/',
   tau2: 'https://taubench.com/',
 };
@@ -30,7 +29,6 @@ export function benchOf(item) {
   const title = item?.title ?? '';
   if (/lmarena|chatbot arena/i.test(title)) return 'lmarena';
   if (/bfcl/i.test(title)) return 'bfcl';
-  if (/livebench/i.test(title)) return 'livebench';
   if (/swe-?bench[- ]?live/i.test(title)) return 'swebench-live';
   if (/gpqa/i.test(title)) return 'epoch-gpqa';
   if (/tau-?2|tau-?bench/i.test(title)) return 'tau2';

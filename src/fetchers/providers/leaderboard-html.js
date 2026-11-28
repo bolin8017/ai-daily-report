@@ -5,7 +5,6 @@ import { fetchArtificialAnalysis } from './leaderboards-parsers/artificial-analy
 import { fetchBfcl } from './leaderboards-parsers/bfcl.js';
 import { fetchEpoch } from './leaderboards-parsers/epoch.js';
 import { fetchGaia } from './leaderboards-parsers/gaia.js';
-import { fetchLivebench } from './leaderboards-parsers/livebench.js';
 import { fetchLmarena } from './leaderboards-parsers/lmarena.js';
 import { fetchSwebenchLive } from './leaderboards-parsers/swebench-live.js';
 import { fetchTau2 } from './leaderboards-parsers/tau2.js';
@@ -21,7 +20,6 @@ const FETCHERS = {
   bfcl: fetchBfcl,
   epoch: (cfg) => fetchEpoch(cfg.benchmark),
   lmarena: fetchLmarena,
-  livebench: fetchLivebench,
   'swebench-live': fetchSwebenchLive,
   tau2: fetchTau2,
   gaia: fetchGaia,
