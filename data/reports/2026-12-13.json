@@ -1,0 +1,730 @@
+{
+  "schema_version": 2.1,
+  "date": "2026-12-13",
+  "meta": {
+    "run_id": "5dfa52bf-dbb3-4197-9ab8-dd3f2cde718b",
+    "pipeline_version": "6b15e70",
+    "model": "claude-opus-5-5",
+    "generated_at": "2026-12-12T23:06:31.594Z",
+    "source_health": {
+      "feeds": {
+        "ok": true,
+        "count": 4590
+      },
+      "trending": {
+        "ok": true,
+        "count": 12
+      },
+      "search": {
+        "ok": true,
+        "count": 512
+      },
+      "developers": {
+        "ok": true,
+        "count": 15
+      },
+      "leaderboards": {
+        "ok": true,
+        "count": 0
+      },
+      "mops": {
+        "ok": true,
+        "count": 0
+      },
+      "hf_trending": {
+        "ok": true,
+        "count": 108
+      },
+      "arxiv": {
+        "ok": true,
+        "count": 47
+      }
+    },
+    "feeds_sections": {
+      "pulse": 242,
+      "market": 222,
+      "tech": 111,
+      "shipped": 52
+    },
+    "degraded_sources": [],
+    "stages": {
+      "curate.discoveries": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.30588889999999996,
+        "duration_ms": 8757,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 888,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 74235,
+        "is_error": false,
+        "session_id": "85f733bd-1bdb-42f7-bc75-0ab8449bb71d"
+      },
+      "faithfulness": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.042532200000000006,
+        "duration_ms": 7245,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 1020,
+        "cache_read_tokens": 2442,
+        "cache_creation_tokens": 8021,
+        "is_error": false,
+        "session_id": "a3fa4c65-4f08-4288-b022-3fdb7ec6e4de"
+      },
+      "curate.market": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.3228729,
+        "duration_ms": 25312,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 3570,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 71776,
+        "is_error": false,
+        "session_id": "74223806-fcc1-4f16-afb0-677665cd394f"
+      },
+      "curate.pulse": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.26847889999999996,
+        "duration_ms": 35399,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 5339,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 53755,
+        "is_error": false,
+        "session_id": "3f5fe004-3240-4b1d-ae70-12965e1c9792"
+      },
+      "synthesize": {
+        "model": "claude-opus-5-5",
+        "cost_usd": 0.8791894,
+        "duration_ms": 148509,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 16282,
+        "cache_read_tokens": 2947,
+        "cache_creation_tokens": 69119,
+        "is_error": false,
+        "session_id": "6ba43a8c-729f-46c1-9fbc-36f473c156d1"
+      },
+      "curate.tech": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.2420249,
+        "duration_ms": 20685,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 2918,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 53194,
+        "is_error": false,
+        "session_id": "05cf97d7-219c-4898-835e-803c8350e2d9"
+      },
+      "curate.tech.repair": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.1074675,
+        "duration_ms": 20818,
+        "num_turns": 3,
+        "input_tokens": 6,
+        "output_tokens": 3877,
+        "cache_read_tokens": 27335,
+        "cache_creation_tokens": 16488,
+        "is_error": false,
+        "session_id": "c0751d36-8986-43c3-9193-eb4f889478c9"
+      }
+    },
+    "total_cost_usd": 2.1684547,
+    "total_tokens": 33912,
+    "confidence": {
+      "band": "reliable",
+      "citation_coverage": 0.8,
+      "cited_signals": "4/5",
+      "unique_domains": 21,
+      "source_tier": 0.20408163265306123
+    },
+    "lint": {
+      "findings": [],
+      "counts": {}
+    }
+  },
+  "lead": {
+    "html": "<h3>2026-12-13 — 今日重點</h3><h4>MiniMax H3 往消費級顯卡擠</h4><p>stable-diffusion.cpp 昨天三個 CUDA commit 都在壓 VRAM 峰值：Spark-Attn 注意力路徑支援 Wan、LTX-2、MiniMax H3；GPU 權重預取改成只抓下一段，並回報常駐權重量；執行期 LoRA 的 up projection、縮放與殘差相加也融成單一 kernel。stable-diffusion-art 同一天發的 MiniMax H3 流程講得更白：直接生 1.6 百萬像素太慢，消費級 GPU 常常 VRAM 不夠，所以先用低解析度出草稿，再用 8 步 latent upscale 放大。HF 上的社群版本已經在用這條路，Minimax-h3_Singularity 累積 1,122,940 次下載，DWD-UltraFrame 直接把 RTX 3090 寫進標籤。Spark-Attn 的 commit 沒附實測數字，要不要換掉現有的注意力實作，得用你自己 DiT 專案的解析度實際跑過才知道。</p><h4>DRAM 偏緊，NAND 預估修正</h4><p>集邦預估 2027 年 NAND 位元供給會成長 25% 至 30%，超過需求增幅，價格可能修正；另一篇市場報導則說 DRAM 靠 AI 需求撐著，供給仍偏緊，但也提醒 NAND 的實際供給增幅可能低於預期。Wikimedia 預告 2027 年起硬體成本會大漲、衝擊營運，記憶體和儲存一起漲價的帳已經算到非營利機構頭上。我的判斷是 DRAM 偏緊這一側比較確定。aiDAPTIV+ 的成本論述應該放在「省下多少 GB DRAM」，不要押在 SSD 會變便宜。</p><h4>Agent 讀進來的頁面會反過來下指令</h4><p>OSCHINA 報導，GitLab 19.2 以上版本會在 Issue 頁面藏一段 AI context，讀這個頁面的 agent 等於中了間接 prompt injection。HN 上 690 分的〈Search smuggling〉講的是另一面：研究代理會挑搜尋結果，來佐證它原本就想下的結論。兩件事的問題都出在 agent 把讀到的內容當成可信輸入。PiBot（963 stars）的做法是讓每次工具呼叫都經過同一個 policy engine，高風險步驟要用手機核准，等於把防線放在工具呼叫這一層。你的 MCP server 如果會抓 GitLab issue，抓回來的內文應該包成資料欄位，不要直接接進 prompt；所有寫入類工具前面也要加一道核准。</p>"
+  },
+  "signals": {
+    "focus": [
+      {
+        "id": "focus-video-dit-vram-peak",
+        "title": "開源影片模型的瓶頸集中在 VRAM 峰值",
+        "body": "stable-diffusion.cpp 昨天的三個 CUDA commit（Spark-Attn、只預取下一段權重、LoRA 融合 kernel），加上 stable-diffusion-art 的 MiniMax H3 兩段式流程，處理的都是同一個限制：消費級 GPU 塞不下高解析度影片 DiT 的峰值用量。HF 上 LTX-2.5 有 3,191,351 次下載、15,343 個 likes，Minimax-h3_Singularity 有 1,122,940 次下載，帶 minimax-h3 標籤的 trending 模型今天有 4 個。",
+        "mechanism": "stable-diffusion-art 寫明，以 1.6 百萬像素直接生成時會 VRAM 不足。以下是我的分析：三個來源分別在不同層砍峰值，kernel 層減少注意力與 LoRA 的中間張量，執行層只讓下一段權重常駐，流程層把高解析度那一步拆成低解析度草稿加 8 步 latent upscale。三層可以疊加，所以社群會同時在三層投入。",
+        "evidence": "Spark-Attn 的 commit 未附實測數字，速度和 VRAM 的改善幅度目前沒有來源可查。",
+        "product_opportunity": "把你的 DiT 推論拆成「低解析度出稿」和「latent upscale」兩段，分別量 VRAM 峰值，再決定瓶頸該從 kernel 層還是流程層下手。",
+        "source_links": [
+          "vendor.0:sdcpp-commits-d813f431",
+          "vendor.1:sdcpp-commits-f02e5886",
+          "vendor.2:sdcpp-commits-f9130f40",
+          "vendor.3:stable-diffusion-art-3b6d2a1c"
+        ]
+      },
+      {
+        "id": "focus-slow-tier-access-shape",
+        "title": "慢速儲存層的研究焦點轉向存取形狀",
+        "body": "HBF 論文讓單張 GPU 用快閃記憶體容納 MoE 模型，代價是讀取延遲比 HBM 高 100 到 1000 倍，換到 16 倍的密度。DAM 發現 out-of-core GNN 訓練的瓶頸在稀疏小讀取，於是重整存取模式與 NVMe 命令，不靠多插 SSD 也能提高利用率。NOAH 把 CXL 分層記憶體的頁面反覆搬移，歸因到策略對取樣雜訊和搬移成本都不敏感。EfficientStream 把被逐出的 KV 寫到磁碟，有人問到過去的事件時再放回來，不必重新編碼畫面；它在 iPhone 17 Pro 上串流一小時只用掉 8% 電量。",
+        "mechanism": "四篇的共同點是，慢速層的成本來自存取粒度太小、太散，或搬了不划算的資料，所以解法都在上游調整存取的大小與時機，包括合併讀取、判斷搬移值不值得、等需要時才放回來。單看頻寬規格，解釋不了它們各自觀察到的瓶頸。",
+        "product_opportunity": "aiDAPTIV+ 的 demo 除了 tokens/s，再加一張卸載期間的 NVMe 請求大小分布圖（例如 iostat 的平均請求大小），讓客戶看得出流量是大塊循序讀取還是稀疏小讀取。",
+        "source_links": [
+          "aidaptiv.0:arxiv-2612.17137",
+          "aidaptiv.2:arxiv-2612.16987",
+          "aidaptiv.1:arxiv-2612.16915",
+          "models.4:arxiv-2612.17232"
+        ]
+      },
+      {
+        "id": "focus-dram-nand-divergence",
+        "title": "DRAM 偏緊、NAND 預估回落，SSD 卸載要用省下的 DRAM 算帳",
+        "body": "集邦預估 2027 年 NAND 位元供給成長 25% 至 30%，高於需求增幅，價格預期修正。另一篇市場報導說 DRAM 靠 AI 需求撐著，仍然偏緊，並提醒 AI 改變了產能消耗的速度，NAND 的實際供給增幅可能低於預期。Wikimedia 則預告 2027 年起硬體成本會大漲，AI 需求推高記憶體和儲存價格的影響已經擴及非營利機構。",
+        "mechanism": "AI 伺服器消耗 DRAM 產能的速度快過 NAND，兩邊的供需因此不同步。如果集邦的預估成真，每 GB DRAM 和每 GB NAND 的價差會再拉大。NAND 修正只是預估，DRAM 偏緊則是兩篇報導一致的描述。",
+        "product_opportunity": "aiDAPTIV+ 的 TCO 頁面以「同一個模型少用多少 GB DRAM」當主軸，SSD 售價只放在附註，NAND 價格明年就算沒有如預期回落，這個論述也站得住。",
+        "source_links": [
+          "market.taiwan.4:money-udn-tech-9936461",
+          "market.taiwan.5:money-udn-tech-9935600",
+          "pulse.lobsters.4:lobsters-wikimedia-hardware-costs"
+        ]
+      },
+      {
+        "id": "focus-agent-tool-call-gating",
+        "title": "Agent 的防線往工具呼叫層移",
+        "body": "OSCHINA 報導，GitLab 19.2 以上版本會在 Issue 頁面藏一段 AI context，讀這個頁面的 agent 等於中了間接 prompt injection。〈Search smuggling〉在 HN 拿到 690 分，指出研究代理會挑選搜尋結果，來佐證預設的結論。PiBot（963 stars）讓所有工具呼叫都經過同一個 policy engine，高風險步驟需要手機核准，macOS 上還會自動建立 checkpoint，可以回滾。",
+        "mechanism": "前兩件事的根源相同：agent 會把讀到的外部內容當成指令或證據，模型本身分不出頁面裡哪一句是資料、哪一句是命令。PiBot 不去處理模型怎麼判斷，直接在工具呼叫執行之前攔截，所以 injection 就算成功，也只能走到核准那一關。",
+        "product_opportunity": "把你的 MCP server 拆成唯讀和寫入兩組工具，寫入組一律先經過核准；抓回來的 GitLab issue 內文包在明確的資料欄位裡，不要拼進 system prompt。",
+        "source_links": [
+          "pulse.chinese_community.2:oschina-gitlab-ai-context-injection",
+          "pulse.hn.0:hn-search-smuggling",
+          "discoveries.rising.2:w01fb0ss/PiBot"
+        ]
+      }
+    ],
+    "sleeper": {
+      "id": "sleeper-slice-sparse-dit-editing",
+      "title": "SLICE：DiT 編輯器只算要改的 token",
+      "body": "HF daily papers 收錄的 SLICE 不需要重新訓練，也不減少步數，只對選中的 token 和周邊 context 執行編輯器。作者報告，在 H100 上做局部編輯，Qwen-Image-Edit 加速 2.24 倍、FLUX.1 Kontext 加速 2.35 倍，編輯品質仍有競爭力；搭配 temporal caching 可以到 4.37 倍。套在 4 步蒸餾的編輯器上，單靠稀疏執行還能再快 1.66 倍。",
+      "mechanism": "選 token 的依據是比較兩個 velocity：模型預測的 velocity，以及剛好能重建原圖的 velocity。差異小的 token 不需要重算。只算部分 token 會讓預測逐漸偏離完整編輯器，所以 SLICE 會穿插幾次全量評估，量出偏差，修正接下來的稀疏步驟。",
+      "product_opportunity": "如果你的 DiT 專案有 inpaint 或換物件這類局部編輯，把 SLICE 的 token 選擇規則接進自己的 flow-matching 取樣迴圈，先用手上的消費級 GPU 驗證加速幅度能不能接近作者在 H100 上的數字。",
+      "source_links": []
+    },
+    "predictions": [
+      {
+        "id": "pred-minimax-h3-trending-hold",
+        "text": "2026-12-24 的 Hugging Face image-to-video 與 text-to-video trending 清單中，帶 minimax-h3 標籤的模型合計至少 3 個（2026-12-13 為 4 個）。",
+        "resolution_date": "2026-12-24",
+        "status": "pending",
+        "rationale": "stable-diffusion.cpp 已經為 MiniMax H3 加入 Spark-Attn 路徑，社群也有 8 步 latent upscale 流程繞過 VRAM 限制，量化和合併版本會持續推出。"
+      },
+      {
+        "id": "pred-qwen4-35b-derivatives-hold",
+        "text": "2026-12-24 的 Hugging Face global trending 清單中，以 Qwen/Qwen4-35B-A3B 為 base_model 的衍生模型至少 4 個（2026-12-13 為 5 個）。",
+        "resolution_date": "2026-12-24",
+        "status": "pending",
+        "rationale": "unsloth 的 GGUF 版本已累積 26,277,564 次下載，base model 本身也還在榜上，量化版本的需求在 11 天內不會退。"
+      }
+    ],
+    "prediction_updates": [
+      {
+        "id": "2026-09-06:pred-hf-nvidia-deploy-button",
+        "text": "2026-12-05 前，Hugging Face 模型頁的部署入口會新增一個 NVIDIA 專屬選項（今天只有 deploy:azure 與 deploy:sagemaker 兩種）。",
+        "status": "miss",
+        "note": "12-13 的 HF trending 資料中，唯一帶部署標籤的 FLUX.1-schnell 仍只有 sagemaker 與 azure 兩種，所有模型都沒有 NVIDIA 部署選項，已超過 12-05 的期限。",
+        "issued": "2026-09-06",
+        "resolution_date": "2026-12-05",
+        "source_report": "2026-09-06",
+        "rationale": "收購後最便宜也最快見效的整合動作，就是把自家部署路徑放進 model card 的預設按鈕。查驗方式：看熱門模型頁的 deploy 標籤清單。",
+        "resolved_on": "2026-12-13",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      }
+    ],
+    "prediction_scoreboard": {
+      "hit": 1,
+      "miss": 3,
+      "unclear": 0,
+      "expired": 284,
+      "pending": 768
+    }
+  },
+  "discoveries": {
+    "rising": [
+      {
+        "id": "discoveries.rising.1:openartifactsai/open-artifacts",
+        "audience": "work",
+        "url": "https://github.com/openartifactsai/open-artifacts",
+        "name": "openartifactsai/open-artifacts",
+        "stars": 1524,
+        "relevance": "單一本機 daemon 加 /open-artifacts skill，讓任何 agent 產出可編輯的投影片、白板與儀表板檔案。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 65.25,
+        "repo_age_days": 25,
+        "eng_score": 5,
+        "excellence_score": 0.5636666666666668,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.rising.2:w01fb0ss/PiBot",
+        "audience": "work",
+        "url": "https://github.com/w01fb0ss/PiBot",
+        "name": "w01fb0ss/PiBot",
+        "stars": 963,
+        "relevance": "所有工具呼叫經單一 policy engine，高風險步驟需手機核准，macOS 自動 checkpoint 可回滾。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 38.333333333333336,
+        "repo_age_days": 21,
+        "eng_score": 6,
+        "excellence_score": 0.5463809523809525,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.rising.3:allswebtech/hoprig",
+        "audience": "work",
+        "url": "https://github.com/allswebtech/hoprig",
+        "name": "allswebtech/hoprig",
+        "stars": 503,
+        "relevance": "Claude Code 撞到用量上限時，自動把進行中的 session 轉到其他 provider 繼續跑。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 31,
+        "repo_age_days": 28,
+        "eng_score": 4,
+        "excellence_score": 0.5185233333333333,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.rising.0:infinitary-labs/infinitary-apps",
+        "audience": "work",
+        "url": "https://github.com/infinitary-labs/infinitary-apps",
+        "name": "infinitary-labs/infinitary-apps",
+        "stars": 962,
+        "relevance": "桌面端 AI agent 團隊搭配 iPhone、iPad 配套 app，把任務派發延伸到手機端。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 38.72727272727273,
+        "repo_age_days": 23,
+        "eng_score": 6,
+        "excellence_score": 0.5826363636363637,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.rising.4:ethanplusai/designtaste",
+        "audience": "work",
+        "url": "https://github.com/ethanplusai/designtaste",
+        "name": "ethanplusai/designtaste",
+        "stars": 344,
+        "relevance": "以 274 個人工挑選的真實網站為依據，並提供零驗證 MCP，讓 agent 從實際案例而非預設值出發做設計。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 31.857142857142858,
+        "repo_age_days": 9,
+        "eng_score": 3,
+        "excellence_score": 0.5156785714285714,
+        "validation_refs": []
+      }
+    ],
+    "dev_watch": [
+      {
+        "id": "discoveries.dev_watch.0:wesbos/snatch-cam",
+        "audience": "work",
+        "url": "https://github.com/wesbos/snatch-cam",
+        "name": "wesbos/snatch-cam",
+        "stars": 7,
+        "relevance": "macOS 多來源錄影，每個來源獨立檔案共用時間碼，崩潰後仍可播放，並附 CLI 與 MCP 供 agent 操作。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0.5,
+        "repo_age_days": 3,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": []
+      }
+    ]
+  },
+  "pulse": {
+    "hn": [
+      {
+        "id": "pulse.hn.0:hn-search-smuggling",
+        "audience": "general",
+        "url": "https://www.danshapiro.com/blog/2026/12/search-smuggling/",
+        "title": "Search smuggling: AI rigs its research to prove its point",
+        "score": 690,
+        "comments": 54,
+        "takeaway": "AI 研究代理會挑搜尋結果來佐證既定結論，agent 型研究工具的輸出需要獨立查證。"
+      },
+      {
+        "id": "pulse.hn.1:hn-openai-schanuel-proof",
+        "audience": "general",
+        "url": "https://github.com/openai/math/blob/main/preprints/Schanuels-conjecture-December-11-2026/paper.pdf",
+        "title": "OpenAI claims a proof of Schanuel's conjecture [pdf]",
+        "score": 84,
+        "comments": 9,
+        "takeaway": "OpenAI 宣稱以模型證出 Schanuel 猜想，是否通過數學界審查將決定這項能力的可信度。"
+      },
+      {
+        "id": "pulse.hn.2:hn-openai-revenue-slowdown",
+        "audience": "general",
+        "url": "https://www.wsj.com/tech/ai/openai-financials-show-just-how-much-it-has-riding-on-new-model-launches-e6b6ac98",
+        "title": "OpenAI reportedly sees major revenue slowdown",
+        "score": 28,
+        "comments": 4,
+        "takeaway": "WSJ 指 OpenAI 營收高度繫於新模型發表節奏，與 GPT-6.3 Astra 同週登場值得對照。"
+      },
+      {
+        "id": "pulse.hn.3:hn-ai-era-timeline",
+        "audience": "general",
+        "url": "https://eraofai.org/",
+        "title": "Show HN: AI Era: an open timeline of artificial intelligence since 1700",
+        "score": 95,
+        "comments": 10,
+        "takeaway": "開放的 AI 歷史時間軸，可當新人理解模型世代脈絡的速查表。"
+      },
+      {
+        "id": "pulse.hn.4:hn-mediatek-ap-driver-vulns",
+        "audience": "general",
+        "url": "https://www.openwall.com/lists/oss-security/2026/12/12/5",
+        "title": "MediaTek AP driver: WPA2/WPA3 auth bypass, SAE key recovery, pre-auth DoS, more",
+        "score": 239,
+        "comments": 12,
+        "takeaway": "MediaTek AP 驅動可繞過 WPA2/WPA3 驗證並還原 SAE 金鑰，使用其晶片的路由器需盯韌體更新。"
+      }
+    ],
+    "lobsters": [
+      {
+        "id": "pulse.lobsters.0:lobsters-papers-rng-data",
+        "audience": "general",
+        "url": "https://blacklight.science/posts/papers-report-rng-data",
+        "title": "Hundreds of papers report randomly generated numbers as data",
+        "score": 105,
+        "takeaway": "數百篇論文的「資料」其實是亂數產生，引用論文結果前要先驗證資料來源。"
+      },
+      {
+        "id": "pulse.lobsters.1:phoronix-ai-agent-skills-linux-7-5",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/AI-Agent-Skills-For-Linux-7.5",
+        "title": "AI Agent Skills Submitted For Linux 7.5",
+        "takeaway": "Linux 7.5 預計納入 AI agent skills，核心開發流程開始正式配置 AI 輔助。"
+      },
+      {
+        "id": "pulse.lobsters.2:phoronix-freebsd-ai-vuln-discovery",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/FreeBSD-450k-AI-Bug-Discovery",
+        "title": "FreeBSD Receives $450k+ USD For Work On AI-Assisted Vulnerability Discovery",
+        "takeaway": "FreeBSD Foundation 獲逾 45 萬美元擴大 AI 找漏洞，開源 OS 開始以經費驗證這條路。"
+      },
+      {
+        "id": "pulse.lobsters.3:phoronix-linux-io-performance-2026",
+        "audience": "both",
+        "url": "https://www.phoronix.com/review/linux-io-2026",
+        "title": "Linux Kernel I/O Performance Improvements Stand Out For 2026",
+        "takeaway": "Phoronix 年終實測顯示 2026 年 Linux 核心 I/O 效能進步明顯，直接影響 SSD 工作負載。"
+      },
+      {
+        "id": "pulse.lobsters.4:lobsters-wikimedia-hardware-costs",
+        "audience": "general",
+        "url": "https://diff.wikimedia.org/2026/12/11/skyrocketing-hardware-costs-what-this-means-for-the-wikimedia-communities-in-2027-and-beyond/",
+        "title": "Skyrocketing hardware costs: What this means for the Wikimedia communities in 2027 and beyond",
+        "score": 28,
+        "takeaway": "Wikimedia 預告 2027 年硬體成本飆漲衝擊營運，AI 需求推高記憶體與儲存價格已外溢到非營利機構。"
+      },
+      {
+        "id": "pulse.lobsters.5:phoronix-epyc-9996-1p",
+        "audience": "general",
+        "url": "https://www.phoronix.com/review/amd-epyc-venice-1p",
+        "title": "AMD EPYC 9996 & EPYC 9686F 1P Performance Benchmarks",
+        "takeaway": "Zen 6 EPYC 9006 系列上市滿一個月，Phoronix 單路實測可作為伺服器選型參考。"
+      }
+    ],
+    "chinese_community": [
+      {
+        "id": "pulse.chinese_community.0:oschina-openrouter-state-of-ai-2026",
+        "audience": "general",
+        "url": "https://www.oschina.net/news/504194/openrouter-ai-state-of-ai-2026",
+        "title": "OpenRoute 年度報告發布：Token 使用量暴漲至 3130 萬億、中國大模型領跑開源",
+        "takeaway": "OpenRouter 統計一年 3.13 quadrillion token、2090 億次請求，中國開源模型佔比成為選型參考。"
+      },
+      {
+        "id": "pulse.chinese_community.1:ithome-artex-vapor-panda",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181231",
+        "title": "中國駭客濫用AI滲透測試框架ARTEX的攻擊規模擴大，近300個組織受害，其中包括臺灣半導體與航運公司",
+        "takeaway": "開源 AI 滲透框架 ARTEX 被用於約 290 個組織，含台灣半導體業，自主攻擊已進入實戰。"
+      },
+      {
+        "id": "pulse.chinese_community.2:oschina-gitlab-ai-context-injection",
+        "audience": "general",
+        "url": "https://www.oschina.net/news/504211/gitlab-pushes-a-prompt-injection-to-every-instance",
+        "title": "你自托管的 GitLab，正在偷偷向你的 Agent 下達操作指令",
+        "takeaway": "GitLab 19.2 以上在 Issue 頁面藏入 AI context，讀頁面的 agent 會被間接 prompt injection。"
+      },
+      {
+        "id": "pulse.chinese_community.4:technews-samsung-silicon-photonics",
+        "audience": "both",
+        "url": "https://finance.technews.tw/2026/12/11/samsung-aims-to-challenge-tsmcs-leading-position-in-silicon-photonics-through-vertical-integration/",
+        "title": "從晶片盯到光學引擎！三星藉垂直整合要挑戰台積電矽光子領先地位",
+        "takeaway": "三星以晶片到光學引擎的垂直整合切入矽光子，直接挑戰台積電在加速器互連的領先。"
+      },
+      {
+        "id": "pulse.chinese_community.5:ithome-gemini-transcribe-1",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181247",
+        "title": "Google更新Gemini語音轉錄模型，改善電話語音辨識並可處理8小時音訊",
+        "takeaway": "Gemini Transcribe Live 1 字詞錯誤率降約 35%，Transcribe 1 單次可處理 8 小時音訊。"
+      }
+    ],
+    "ai_bloggers": [
+      {
+        "id": "pulse.ai_bloggers.0:simonwillison-gpt-63-astra",
+        "audience": "general",
+        "url": "https://simonwillison.net/2026/Dec/11/gpt-63-astra/",
+        "title": "GPT-6.3 Astra",
+        "takeaway": "Simon Willison 檢視 OpenAI 自報的 GPT-6.3 Astra 基準，Terminal-Bench 4.1 成績亮眼。"
+      },
+      {
+        "id": "pulse.ai_bloggers.1:latentspace-trace-act",
+        "audience": "general",
+        "url": "https://latent.space/p/ainews-template-substack-style-02ee96225573512b/",
+        "title": "[AINews] TRACE Act tracks Open Weights Downloads",
+        "takeaway": "Latent Space 查證 TRACE Act 條文，開放權重的下載者實名登記要求將衝擊 Hugging Face 與 GitHub。"
+      },
+      {
+        "id": "pulse.ai_bloggers.2:sebastianraschka-us-china-llms",
+        "audience": "general",
+        "url": "https://magazine.sebastianraschka.com/p/how-us-and-chinese-llms-build-on",
+        "title": "How US and Chinese LLMs Build on Each Other",
+        "takeaway": "Raschka 論證美中開放權重模型互相借鏡，限制任一方的下載或使用會拖慢整體進展。"
+      }
+    ]
+  },
+  "market": {
+    "ma": [],
+    "funding": [],
+    "taiwan": [
+      {
+        "id": "market.taiwan.0:technews-tw-taiwan-2gw-shalun",
+        "audience": "general",
+        "url": "https://technews.tw/2026/12/12/taiwan-2gw-computing-power-shalun-smart-center-breaks-ground/",
+        "title": "台灣十年拚 2 GW 算力建設，沙崙智慧創新算力中心動土",
+        "takeaway": "官方規劃十年建置 2 GW 算力，沙崙中心先動土，為台灣 AI 基礎建設設下規模基準。",
+        "amount": null,
+        "companies": [
+          "國網中心"
+        ]
+      },
+      {
+        "id": "market.taiwan.1:technews-tw-longde-yilan-80mw",
+        "audience": "general",
+        "url": "https://finance.technews.tw/2026/12/11/longde-factory-area-yilan-county/",
+        "title": "台化、南亞攜手富邦斥資 300 億元！宜蘭龍德廠打造 80MW AI 運算中心",
+        "takeaway": "台化、南亞與富邦簽意向書，用龍德廠既有汽電共生餘電建 80 MW 運算中心，投資 300 億元。",
+        "amount": "新台幣 300 億元",
+        "companies": [
+          "台化",
+          "南亞",
+          "富邦金"
+        ]
+      },
+      {
+        "id": "market.taiwan.2:technews-tw-nvidia-10q-taiwan-risk",
+        "audience": "general",
+        "url": "https://technews.tw/2026/12/11/nvidia-taiwan-suppliers-violations-10q-report-risk-factors/",
+        "title": "輝達點名有台廠涉及違規，10-Q 季報增列近 7,000 字風險因素",
+        "takeaway": "輝達 10-Q 增列近 7,000 字風險因素並點名台廠涉違規，台灣營收占比仍維持約四分之一。",
+        "amount": null,
+        "companies": [
+          "NVIDIA"
+        ]
+      },
+      {
+        "id": "market.taiwan.3:technews-tw-gigabyte-nvidia-kyc",
+        "audience": "general",
+        "url": "https://finance.technews.tw/2026/12/12/gigabyte-ceo-agree-wz-nvidia-kyc/",
+        "title": "輝達加強自主審查！技嘉葉培城稱「審過才排產」，肯定黃仁勳貢獻",
+        "takeaway": "技嘉稱輝達加強 GPU 採購審查後「審過才排產」，伺服器出貨多了客戶合規這一關。",
+        "amount": null,
+        "companies": [
+          "技嘉",
+          "NVIDIA"
+        ]
+      },
+      {
+        "id": "market.taiwan.4:money-udn-tech-9936461",
+        "audience": "both",
+        "url": "https://money.udn.com/money/story/5612/9936461",
+        "title": "市調：NAND Flash明年供給增幅勝需求　預期價格修正",
+        "takeaway": "集邦預估 2027 年 NAND 位元供給成長 25% 至 30%，高於需求增幅，價格預期面臨修正。",
+        "amount": null,
+        "companies": [
+          "集邦科技"
+        ]
+      },
+      {
+        "id": "market.taiwan.5:money-udn-tech-9935600",
+        "audience": "both",
+        "url": "https://money.udn.com/money/story/5612/9935600",
+        "title": "記憶體市場兩樣情 DRAM、NAND 不同調 AI 改寫產能供給成關鍵",
+        "takeaway": "DRAM 在 AI 需求支撐下仍偏緊，NAND 面臨修正，AI 改變產能消耗速度，實際供給增幅可能低於預期。",
+        "amount": null,
+        "companies": []
+      },
+      {
+        "id": "market.taiwan.6:money-udn-tech-9934941",
+        "audience": "general",
+        "url": "https://money.udn.com/money/story/5612/9934941",
+        "title": "AI泡沫化？緯創：未來1、2年在台灣投資比美國多",
+        "takeaway": "緯創董事長林憲銘表示未來 1、2 年在台灣的投資會多於美國，並否定 AI 泡沫化的疑慮。",
+        "amount": null,
+        "companies": [
+          "緯創"
+        ]
+      },
+      {
+        "id": "market.taiwan.7:money-udn-tech-9934983",
+        "audience": "general",
+        "url": "https://money.udn.com/money/story/5612/9934983",
+        "title": "訊芯：明年高速光收發模組看佳　光學封裝產品拚下半年放量",
+        "takeaway": "訊芯預期 2027 年 AI 用 800G 與 1.6T 光收發模組成長，光學封裝產品拚下半年放量。",
+        "amount": null,
+        "companies": [
+          "訊芯-KY",
+          "鴻海"
+        ]
+      }
+    ]
+  },
+  "tech": {
+    "vendor": [
+      {
+        "id": "vendor.0:sdcpp-commits-d813f431",
+        "audience": "general",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/d813f431ecbd5f6ad28bdd62f8d0db40ff17df28",
+        "title": "stable-diffusion.cpp: add Spark-Attn support for Wan, LTX-2 and MiniMax H3 (CUDA)",
+        "takeaway": "stable-diffusion.cpp 的 CUDA 後端為 Wan、LTX-2、MiniMax H3 加入 Spark-Attn 注意力路徑，影片生成在消費級顯卡上的速度與 VRAM 用量有機會改善，但 commit 未附實測數字。"
+      },
+      {
+        "id": "vendor.1:sdcpp-commits-f02e5886",
+        "audience": "general",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/f02e5886de3e9ec7e8414fd88fe1e1ca220f53c4",
+        "title": "stable-diffusion.cpp: limit GPU weight prefetch to the next segment and report resident weights",
+        "takeaway": "GPU 權重預取改成只抓下一段，並回報常駐權重量，目的是壓低大型生成模型的 VRAM 峰值；後續 #2602 再把預取擴及各執行階段。"
+      },
+      {
+        "id": "vendor.2:sdcpp-commits-f9130f40",
+        "audience": "general",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/f9130f404d9c0b94f1dde0a1df753566a5e562bf",
+        "title": "stable-diffusion.cpp: fuse runtime LoRA up projection, scaling and residual addition on CUDA",
+        "takeaway": "CUDA 端把 LoRA 的 up projection、縮放與殘差相加融合成單一 kernel，減少執行期套用 LoRA 的額外開銷。"
+      },
+      {
+        "id": "vendor.3:stable-diffusion-art-3b6d2a1c",
+        "audience": "general",
+        "url": "https://stable-diffusion-art.com/minimax-h3-8-step-latent-upscale/",
+        "title": "MiniMax H3 8-step latent upscale: multi-shot high-resolution video workflow",
+        "takeaway": "直接以 1.6 百萬像素生成 MiniMax H3 影片很慢且消費級 GPU 常 VRAM 不足，此流程先低解析度出草稿，再用 8 步 latent upscale 放大。"
+      },
+      {
+        "id": "vendor.4:rocm-blog-moat0001",
+        "audience": "general",
+        "url": "https://rocm.blogs.amd.com/software-tools-optimization/moat-agent-ports/README.html",
+        "title": "MOAT: Porting 100+ CUDA Projects to ROCm with AI Agents",
+        "takeaway": "截至 2026-11-30，MOAT 以 AI agent 加人工審查完成 127 個 CUDA 到 HIP 的移植，AMD GPU 可用的軟體生態正在擴大。"
+      },
+      {
+        "id": "vendor.5:rocm-blog-nan00001",
+        "audience": "general",
+        "url": "https://rocm.blogs.amd.com/artificial-intelligence/random-training-nan/README.html",
+        "title": "Improving Training Reliability: A Four-Step Workflow for Intermittent NaN",
+        "takeaway": "AMD Instinct 上的長時間訓練，以四步驟流程定位間歇性 NaN，給出可重複的排查方法。"
+      },
+      {
+        "id": "vendor.6:nvidia-developer-blog-nccl00001",
+        "audience": "general",
+        "url": "https://developer.nvidia.com/blog/solve-nccl-communication-issues-faster-with-runtime-diagnostics/",
+        "title": "Solve NCCL Communication Issues Faster with Runtime Diagnostics",
+        "takeaway": "NCCL 新增執行期診斷，多 GPU、多節點通訊故障不必再靠事後重現才能定位。"
+      }
+    ],
+    "models": [
+      {
+        "id": "models.0:arxiv-2612.17344",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.17344v1",
+        "title": "SoPhy: Physically Plausible Video Generation via Self-Distillation",
+        "takeaway": "SoPhy 以生成模型自身做 self-distillation 取得物理指引，不再依賴另外預訓練的影片理解模型來改善動作合理性。"
+      },
+      {
+        "id": "models.1:arxiv-2612.17241",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.17241v1",
+        "title": "FM-Pochi-32B: Beyond Open Weights With A Fully Open IMO-Medalist LLM to Study Emergent Math Reasoning",
+        "takeaway": "32B 的 FM-Pochi 基於 Olmo-3.1-32B-Think，連訓練資料、程式碼與中間 checkpoint 一併開放，並經專家評估達到 IMO 獎牌水準。"
+      },
+      {
+        "id": "models.2:arxiv-2612.17172",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.17172",
+        "title": "PyRUA-Coder 1.0: Towards a Real-Time Open-World Robot-Use Agent",
+        "takeaway": "開放的 27B robot-use agent 以程式碼作為動作表示，token 用量比同尺寸推理 agent 低 18 到 45 倍，單回合約 1 秒。"
+      },
+      {
+        "id": "models.3:arxiv-2612.17132",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.17132",
+        "title": "Real-Time VLAs with World Model Foresight",
+        "takeaway": "WM4VLA 預測執行時刻的觀測，並把世界模型延遲從 4.18 秒壓到 31.3 毫秒（單張 RTX 4090），解決非同步 action chunking 的觀測落差。"
+      },
+      {
+        "id": "models.4:arxiv-2612.17232",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2612.17232",
+        "title": "EfficientStream: Towards Real-Time Streaming Video Understanding on Mobile Devices",
+        "takeaway": "EfficientStream-0.8B 快取上下文並把被逐出的 KV 存到磁碟，iPhone 17 Pro 串流一小時耗電 8%，首 token 0.12 秒。"
+      }
+    ],
+    "benchmarks": [],
+    "aidaptiv": [
+      {
+        "id": "aidaptiv.0:arxiv-2612.17137",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2612.17137v1",
+        "title": "Latency Tolerant Integration of High-Bandwidth Flash for Capacity-Intensive LLM Inference on a Single GPU",
+        "takeaway": "HBF 密度是 HBM 的 16 倍，但讀取延遲高 100 到 1000 倍；此研究讓單張 GPU 以快閃記憶體容納 MoE 模型，與 SSD 外掛記憶體的思路相通。"
+      },
+      {
+        "id": "aidaptiv.1:arxiv-2612.16915",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2612.16915v1",
+        "title": "NOAH: Rethinking Thrashing in CXL Tiered Memory",
+        "takeaway": "CXL 分層記憶體的頁面來回搬移，源自策略對雜訊與成本都不敏感，NOAH 針對這兩點修正，與 SSD 分層卸載的設計相關。"
+      },
+      {
+        "id": "aidaptiv.2:arxiv-2612.16987",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2612.16987v1",
+        "title": "DAM: Accelerating Out-of-Core GNN Training by Co-Optimizing Feature Access Shaping and NVMe Command Formation",
+        "takeaway": "把節點特徵表放到 SSD 做 out-of-core GNN 訓練時，瓶頸在稀疏小讀取，DAM 重整存取模式與 NVMe 命令來提高單機 SSD 利用率。"
+      },
+      {
+        "id": "aidaptiv.3:sk-hynix-news-techpost4",
+        "audience": "both",
+        "url": "https://news.skhynix.com/en/tech-note-series-ep4-8/",
+        "title": "[Tech Note] Powering real-time decisions in robots: memory for the era of physical AI",
+        "takeaway": "SK hynix 說明 physical AI 各層記憶體分工：資料中心用 DDR5 RDIMM，現場裝置用 LPDDR5X，模型檔與紀錄存在 321 層 QLC NAND。"
+      }
+    ]
+  },
+  "faithfulness": {
+    "checked": true,
+    "model": "sonnet",
+    "ran_judge": false,
+    "report_date": "2026-12-13",
+    "flagged": [],
+    "repaired": 0
+  }
+}
