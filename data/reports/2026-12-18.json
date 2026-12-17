@@ -1,0 +1,960 @@
+{
+  "schema_version": 2.1,
+  "date": "2026-12-18",
+  "meta": {
+    "run_id": "f714812a-7f9d-4740-9a8c-46f0b1655768",
+    "pipeline_version": "6b15e70",
+    "model": "claude-opus-5-5",
+    "generated_at": "2026-12-17T23:07:17.466Z",
+    "source_health": {
+      "feeds": {
+        "ok": true,
+        "count": 4960
+      },
+      "trending": {
+        "ok": true,
+        "count": 11
+      },
+      "search": {
+        "ok": true,
+        "count": 523
+      },
+      "developers": {
+        "ok": true,
+        "count": 18
+      },
+      "leaderboards": {
+        "ok": true,
+        "count": 0
+      },
+      "mops": {
+        "ok": true,
+        "count": 8
+      },
+      "hf_trending": {
+        "ok": true,
+        "count": 109
+      },
+      "arxiv": {
+        "ok": true,
+        "count": 47
+      }
+    },
+    "feeds_sections": {
+      "pulse": 238,
+      "market": 218,
+      "tech": 131,
+      "shipped": 54
+    },
+    "degraded_sources": [],
+    "stages": {
+      "curate.discoveries": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.3617409,
+        "duration_ms": 9412,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 882,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 88213,
+        "is_error": false,
+        "session_id": "0501765d-4036-4572-ae58-59347659f843"
+      },
+      "faithfulness": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.0324143,
+        "duration_ms": 2009,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 193,
+        "cache_read_tokens": 2443,
+        "cache_creation_tokens": 7559,
+        "is_error": false,
+        "session_id": "fa26b5d2-9a64-44a8-b15d-2825631e9fc1"
+      },
+      "curate.market": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.3660709,
+        "duration_ms": 18362,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 2871,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 84323,
+        "is_error": false,
+        "session_id": "ad1c990a-1c0d-49f2-9a92-eda037c47dc7"
+      },
+      "curate.pulse": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.25394490000000003,
+        "duration_ms": 24429,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 3684,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 54259,
+        "is_error": false,
+        "session_id": "f9a02ff6-d8ba-4eb1-bd49-55eb45a82798"
+      },
+      "synthesize": {
+        "model": "claude-opus-5-5",
+        "cost_usd": 1.1039032,
+        "duration_ms": 175008,
+        "num_turns": 4,
+        "input_tokens": 8,
+        "output_tokens": 19511,
+        "cache_read_tokens": 252696,
+        "cache_creation_tokens": 82889,
+        "is_error": false,
+        "session_id": "1196b26a-f4d6-46df-8417-14e7f1f94856"
+      },
+      "curate.tech": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.2626789,
+        "duration_ms": 22037,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 3225,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 57590,
+        "is_error": false,
+        "session_id": "4c1afbdd-7f74-44ea-8ab3-806a789f468f"
+      },
+      "curate.tech.repair": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.1074675,
+        "duration_ms": 20818,
+        "num_turns": 3,
+        "input_tokens": 6,
+        "output_tokens": 3877,
+        "cache_read_tokens": 27335,
+        "cache_creation_tokens": 16488,
+        "is_error": false,
+        "session_id": "c0751d36-8986-43c3-9193-eb4f889478c9"
+      }
+    },
+    "total_cost_usd": 2.4882205999999996,
+    "total_tokens": 34267,
+    "confidence": {
+      "band": "reliable",
+      "citation_coverage": 1,
+      "cited_signals": "5/5",
+      "unique_domains": 25,
+      "source_tier": 0.12698412698412698
+    },
+    "lint": {
+      "findings": [],
+      "counts": {}
+    }
+  },
+  "lead": {
+    "html": "<h3>2026-12-18 — 今日重點</h3><h4>MoE serving 的天花板改由 KV 容量決定</h4><p>PD Next 論文開宗明義：長上下文、多輪 agent 負載下，常駐的 MoE 權重和持續累積的 KV cache 搶同一塊 HBM，有效 KV 容量取代 FLOPs 成為吞吐瓶頸。同一位第一作者的 CP-KV Sharding 抓出另一層浪費，原生 context parallelism 會在 GPU HBM、Host HiCache、Prefill 到 Decode 傳輸三層各存一份 KV。工具端在往下層延伸：LMCache v0.6.0rc2 有一條 PR（#7178）在 NVMe DMA context 裡重疊 GDS 傳輸，ROCm 版 wheel 也涵蓋 MI300X 到 MI355X。對 aiDAPTIV+ 的 demo，這組材料讓「KV 放 SSD」的賣點從省硬體錢升級成解吞吐瓶頸。</p><h4>影片生成撞上同一道牆</h4><p>Causal Parallel Decoding Distillation 處理逐 chunk 生成影格的自回歸影片模型：每段都以前面影格的 KV cache 為條件，時間一拉長就出現視覺漂移，context 需求跟著膨脹。PixVerse-Omni 更極端，時空 context 超過一百萬 token，靠最高 99% 的 sparse attention 加 NVFP4 expert 執行，論文稱服務運算成本比全精度 baseline 約降 60%。影片模型一走向串流和長片，記憶體帳本就長得跟 LLM serving 一樣。</p><h4>開源 DiT 的下載集中在 ComfyUI 格式</h4><p>Ideogram 4.6 dev 在 HF trending 上同時掛三個版本：官方 diffusers 版 9,175 次下載，官方 Comfy single-file 版 431,816 次，第三方 GGUF 版 66,762 次。使用者拿權重的入口是 ComfyUI 和量化檔，diffusers pipeline 排最後。stable-diffusion.cpp 的 sd-server 同步往服務化走，加了 DGL 任務預覽（#2624）和依需求下載模型（#2632），也修掉未 8 byte 對齊的 F16/BF16 張量直接映射進裝置緩衝區造成的載入問題（#2598）。自己的 DiT checkpoint 想讓人試，先出 Comfy single-file，再補一份 GGUF。</p><h4>GPU 主機和 CI 各有一個洞要補</h4><p>CVE-2026-145930「Dirty Wrap」是 kTLS 弱點，v4.20 到 v7.4-rc6 的核心都能被提權，Docker 容器也可能被突破。兩名 Redis 工程師的 GitHub 帳號遭盜，9 個 repo 被植入竊取 CI/CD 憑證的 workflow，套件簽章私鑰可能外洩。跑推論的機器先 <code>uname -r</code> 對照發行版的修補公告；CI 有拉 Redis 相關套件或 action 的，把版本釘到已驗證的 commit hash，再輪換 CI 裡的 secrets。</p>"
+  },
+  "signals": {
+    "focus": [
+      {
+        "id": "focus-kv-capacity-bottleneck",
+        "title": "MoE serving 的瓶頸從算力移到 KV 容量",
+        "body": "PD Next 論文寫明，長上下文多輪 agent 負載下，有效 KV 容量取代 FLOPs 成為吞吐瓶頸。同一位第一作者的 CP-KV Sharding 指出，context parallelism 能把 128K prefill 加速最高 2.26 倍（論文數字），代價是 KV 在 HBM、Host HiCache、Prefill 到 Decode 傳輸三層都被複製。ExpertFetch 從權重那頭下手，利用 MoE 路由可預測，把 expert 權重預取進晶片內快取。LMCache v0.6.0rc2 則把 KV 卸載的路徑同時往 AMD Instinct 和 NVMe 延伸。",
+        "mechanism": "MoE 權重是靜態常駐，KV cache 隨上下文長度和對話輪數累積，兩者共用固定大小的 HBM；P/D 分離會讓 expert 權重重複、KV pool 被切開，原生 CP 又在三層各存一份。HBM 能留住多少 KV，就決定同時能撐多少條長對話，多加算力解不了這個上限。",
+        "evidence": "PD Next 摘要：static MoE weights compete with persistent KV caches for HBM；CP-KV Sharding 摘要：native CP replicates persistent KV caches across all ranks；LMCache v0.6.0rc2 changelog 含 #7178 Overlap aligned GDS transfers in the NVMe DMA context；SK hynix 在 IEDM 2026 發表依 AI 服務類型最佳化的 16-Hi HBM STCO 平台。",
+        "product_opportunity": "用 LMCache v0.6.0rc2 的 NVMe GDS 路徑，在長上下文多輪 agent 負載下量 aiDAPTIV+ 的 KV 卸載，報表主指標用同時在線對話數，不用單請求 tokens/s。",
+        "source_links": [
+          "aidaptiv.aidaptiv.1:arxiv-2612.26609",
+          "aidaptiv.aidaptiv.0:arxiv-2612.26616",
+          "aidaptiv.aidaptiv.2:arxiv-2612.27039",
+          "aidaptiv.aidaptiv.3:lmcache-v0.6.0rc2-rocm",
+          "aidaptiv.aidaptiv.4:sk-hynix-news-hbm-stco-iedm-2026"
+        ]
+      },
+      {
+        "id": "focus-video-gen-context-wall",
+        "title": "串流與長片影片生成，繼承 LLM serving 的 context 帳本",
+        "body": "Causal Parallel Decoding Distillation 針對少步數的自回歸影片擴散模型，這類模型逐 chunk 生成影格、以前面影格的 KV cache 為條件，論文點出長時間下的視覺漂移和龐大 context 需求。PixVerse-Omni 號稱原生生成 90 秒 2K 影片，時空 context 超過一百萬 token，靠最高 99% 的 attention sparsity、NVFP4 expert 執行和 sequence parallelism 把服務運算成本壓低約 60%（論文數字，相對全精度 baseline）。理解端的 StreamDuo 面對的也是同一件事：在固定記憶體預算下回答無上限影片串流的提問。",
+        "mechanism": "影片 token 數隨長度和解析度一起長，自回歸或串流生成又必須保留歷史影格當條件，於是 attention 成本和 KV 佔用成為主要成本項。兩篇生成論文給的解法都在削 context：一個靠 distillation 少步生成並緩解漂移，一個靠極高 sparsity 加低位元 expert。",
+        "evidence": "兩篇論文摘要都把 context 規模列為核心限制：KV cache of previous frames / large context requirements，以及 spatiotemporal contexts exceeding one million tokens。stable-diffusion.cpp 的 sd-server 也為 DGL 影片任務加上生成中預覽。",
+        "product_opportunity": "DiT 專案若會延伸到影片，現在就把 token 數、attention 記憶體和 KV 佔用對影片長度畫成一張曲線，這張圖同時是將來把影片模型接上 aiDAPTIV+ 的 demo 素材。",
+        "source_links": [
+          "models.models.0:arxiv-2612.27215",
+          "models.models.1:arxiv-2612.25958",
+          "vendor.vendor.1:sdcpp-commits-5e753e73"
+        ]
+      },
+      {
+        "id": "focus-dit-distribution-format",
+        "title": "開源 DiT 權重的觸及率由打包格式決定",
+        "body": "Ideogram 4.6 dev 的三個版本在 HF trending 上的下載數：Comfy single-file 431,816 次、第三方 GGUF 66,762 次、官方 diffusers 版 9,175 次。text-to-image 榜上的 Qwen-Image-2.1 量化合集標了 fp8、int8、nvfp4、nf4，下載 1,599,685 次。執行端也在補齊：stable-diffusion.cpp 的 sd-server 加了 DGL 預覽和依需求下載模型，修了未對齊 F16/BF16 張量的載入問題，文件還註明 Ideogram 4 與 4.6 共用同一個 VAE；NVIDIA 則出了 Torch-TensorRT-RTX 壓 RTX 上的 diffusion 延遲。",
+        "mechanism": "跑開源 DiT 的人大多用 ComfyUI 或 stable-diffusion.cpp 這類單檔載入、可吃量化權重的執行環境，消費級顯示卡的 VRAM 又逼著他們選量化版。這些環境持續加上伺服器功能，權重只要有單檔或 GGUF 版本就能直接進入工作流，只發 diffusers 格式等於把大部分使用者擋在外面。",
+        "evidence": "hf_trending.json 中 ideogram-ai/Ideogram-4.6-dev-Comfy、Abiray/Ideogram-4.6-dev-GGUF、ideogram-ai/Ideogram-4.6-dev 的 downloads 欄位；chatrlabs/Qwen-Image-2.1-Uncensored-Omni-Quantized 的 tags 與 downloads；sdcpp commit d91ba2a3（ideogram4.md 註明 VAE 相同）。",
+        "product_opportunity": "自己的 DiT checkpoint 發布時同步出 Comfy single-file 與至少一個 GGUF 量化檔，並先在 sd-server 上跑通一次載入，確認權重的 tensor 對齊不會觸發 #2598 那類問題。",
+        "source_links": [
+          "models.models.3:hf-Abiray-Ideogram-4.6-dev-GGUF",
+          "vendor.vendor.1:sdcpp-commits-5e753e73",
+          "vendor.vendor.2:sdcpp-commits-9496c7b7",
+          "vendor.vendor.3:sdcpp-commits-40ed8c4d",
+          "vendor.vendor.0:nvidia-developer-blog-cut-diffusion-latency-rtx",
+          "vendor.vendor.4:comfyui-releases-v0.49.2"
+        ]
+      },
+      {
+        "id": "focus-memory-cost-passthrough",
+        "title": "記憶體漲價已傳到終端產量，買方開始鎖長約",
+        "body": "TrendForce 指出低價記憶體庫存見底、合約價續漲，3Q26 全球手機產量年減 19.9%。Apple 和美光簽下 85 億美元長約，但只鎖 5G 數據機用的 LPDDR5X，分析師指出不涵蓋推升成本的系統 DRAM。三星預期到 2030 年 DRAM 與 NAND 產量加總仍不敷 AI 推論需求。供給端的南亞科同日公告兩筆廠務設備採購，分別約 12.29 億元與 10.33 億元。群聯的 PASCARI D206V 單顆 245.76TB，宣稱每 TB 功耗比 HDD 低約 67%，直接瞄準 AI 資料中心。",
+        "mechanism": "AI 推論吃掉的 DRAM 與 NAND 產能讓低價庫存消失，合約價上漲先壓到毛利最薄的手機，買方只能用長約鎖住特定料號；系統 DRAM 沒被鎖住，整機成本壓力就還在。DRAM 每 GB 越貴，用 NAND 替代部分 DRAM 容量的方案越容易算出帳。",
+        "evidence": "TrendForce 3Q26 手機產量年減 19.9%；Apple 與美光長約 85 億美元、範圍限 LPDDR5X；三星對 2030 年供需的預期；南亞科 MOPS 公告兩筆廠務設備（富呈科技、HITEC POWER PROTECTION）。",
+        "product_opportunity": "把 aiDAPTIV+ demo 的比較基準從 tokens/s 改成「同一個模型、同一個 batch，DRAM 少裝幾 GB」，讓採購端直接換算成記憶體帳單。",
+        "source_links": [
+          "pulse.chinese_community.4:technews-tw-memory-smartphone-3q26",
+          "taiwan.1:moneyudn-9947289-apple-micron",
+          "taiwan.2:moneyudn-9947286-samsung-memory",
+          "taiwan.4:mops-2408-20261217",
+          "taiwan.3:moneyudn-9946333-phison-pascari"
+        ]
+      }
+    ],
+    "sleeper": {
+      "id": "sleeper-online-context-distillation",
+      "title": "把固定文件從 KV cache 換成 80 MiB 的 LoRA",
+      "body": "Online Context Distillation（arXiv 2612.26372）在推論的同時訓練 LoRA adapter：文件先放在 context 裡，查詢進來時遮掉文件 token，用 block 殘差做 ridge regression 更新 adapter。用 Mistral-7B 在 3 個分類任務上，10% 不帶文件時準確率 81.6%，文件留在 context 時是 81.9%。訓練期間 fused kernel 比 vLLM 純推論多約 4% 運算，約 50 個請求後接近收斂，之後文件可以拿掉。8K token 文件的 KV cache 約 1 GiB，adapter 約 80 MiB；切換後比靜態 KV 快取文件便宜 26.6% 到 46.9%，計入實際快取命中情境則便宜 75.5% 到 90%。",
+      "mechanism": "PD Next 指出 KV 容量是長上下文 serving 的瓶頸；這篇論文的路線是把反覆被查詢的固定文件壓進權重，讓它不再佔 KV。代價是 adapter 的生命週期管理和準確率小幅下降，而且目前只驗證了分類任務，生成式 RAG 是否同樣成立還沒有證據。",
+      "product_opportunity": "在 RAG demo 裡挑一份每天被查上百次的固定文件，同時跑 KV 快取版與 online LoRA 版，量準確率、VRAM 和每千次查詢成本；若 LoRA 版站得住，aiDAPTIV+ 的 KV 卸載賣點要改講動態長對話，別再拿靜態文件當例子。",
+      "source_links": [
+        "aidaptiv.aidaptiv.1:arxiv-2612.26609"
+      ]
+    },
+    "predictions": [
+      {
+        "id": "pred-2026-12-18-vllm-v036-final",
+        "text": "vLLM 在 2027-01-09 前於 GitHub 發布 v0.36.0 正式版（標籤不含 rc）。",
+        "resolution_date": "2027-01-09",
+        "status": "pending",
+        "rationale": "v0.36.0rc0 已在 3 天前釋出；我估 rc 到正式版約一到兩週，跨年假期是主要延遲風險。"
+      },
+      {
+        "id": "pred-2026-12-18-lmcache-v060-final",
+        "text": "LMCache 在 2027-01-15 前於 GitHub 發布 v0.6.0 正式版（標籤不含 rc）。",
+        "resolution_date": "2027-01-15",
+        "status": "pending",
+        "rationale": "v0.6.0rc2 與其 ROCm 版已出，changelog 含 NVMe GDS 傳輸重疊等功能；已到第二個 rc，我判斷一個月內會收斂成正式版。"
+      }
+    ],
+    "prediction_updates": [
+      {
+        "id": "2026-06-08:pred-agent-skill-security-incident",
+        "text": "在 2026-12-08 之前，出現至少一個公開安全事件，直接源於 Claude Code 或 Codex agent skill repo 被惡意植入，導致 API key 外洩或 source code 竊取，並由 CVE 或主流安全媒體記錄。",
+        "status": "unclear",
+        "note": "今天的材料沒有 Claude Code 或 Codex agent skill repo 遭植入導致金鑰或原始碼外洩的事件，Redis 帳號遭盜案屬 GitHub workflow 植入、與 agent skill 無關，到期前的 CVE 與資安媒體紀錄仍需另查。",
+        "issued": "2026-06-08",
+        "resolution_date": "2026-12-08",
+        "source_report": "2026-06-08",
+        "rationale": "npm/PHP postinstall 攻擊模式已污染 700+ repos（ithome，age=3）；agent skills 攻擊面更大（shell 執行 + file R/W），install-and-run 文化讓使用者警覺性低。",
+        "resolved_on": "2026-12-18",
+        "unclear_on": [
+          "2026-12-15",
+          "2026-12-16",
+          "2026-12-18"
+        ],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-06-10:pred-alibaba-token-foundry-model-2026",
+        "text": "阿里巴巴 Token Foundry 事業部在成立後 6 個月內（2026-12-09 前），發布至少一個在 HuggingFace 達到 100k+ 下載量的多模態基礎模型，以此衡量其國際社群採用度。",
+        "status": "unclear",
+        "note": "HF trending 上的 Qwen4-35B-A3B 是 image-text-to-text 模型、下載 378,565 次，但今天的材料無法確認它出自 Token Foundry 事業部，也無法確認發布日落在期限內。",
+        "issued": "2026-06-10",
+        "resolution_date": "2026-12-09",
+        "source_report": "2026-06-10",
+        "resolved_on": "2026-12-18",
+        "unclear_on": [
+          "2026-12-15",
+          "2026-12-16",
+          "2026-12-18"
+        ],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-06-10:pred-frontiercode-cicd-adoption-2026",
+        "text": "FrontierCode 的「可合併性」評估框架，在 2026-12-10 前獲得至少 500 個 GitHub star，或被至少 2 家主流 AI 編程工具（Cursor、GitHub Copilot、Amazon Q Developer 等）在公開文件或 blog 中引用為代碼品質評估基準。",
+        "status": "unclear",
+        "note": "今天的各來源都沒有提到 FrontierCode 的 star 數或任何 AI 編程工具引用它，需要另查 GitHub 與各工具文件。",
+        "issued": "2026-06-10",
+        "resolution_date": "2026-12-10",
+        "source_report": "2026-06-10",
+        "resolved_on": "2026-12-18",
+        "unclear_on": [
+          "2026-12-15",
+          "2026-12-16",
+          "2026-12-18"
+        ],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-06-11:pred-no-unified-skills-registry-2026",
+        "text": "2026 年 12 月 11 日前，不存在跨平台（Claude Code 加 Cursor 加 Codex 三者均支援）、已發布超過 5000 個 skill 且具備版本鎖定機制的統一 skills registry。",
+        "status": "unclear",
+        "note": "今天的材料沒有任何跨 Claude Code、Cursor、Codex 的 skills registry 資訊，無法判斷期限前是否已出現符合規模與版本鎖定條件的平台。",
+        "issued": "2026-06-11",
+        "resolution_date": "2026-12-11",
+        "source_report": "2026-06-11",
+        "rationale": "npm 從 2009 年到 2010 年花了約 18 個月才有版本鎖定。目前 skills 生態缺乏版本管理和完整性驗證，這是結構性空缺，不是數月內能填補的。",
+        "resolved_on": "2026-12-18",
+        "unclear_on": [
+          "2026-12-15",
+          "2026-12-16",
+          "2026-12-18"
+        ],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-08-31:pred-cursor-alt-supplier",
+        "text": "Cursor 在 2026-12-12 前公開宣布與 Anthropic 或某家開源權重供應商擴大合作、或自行提供權重託管。",
+        "status": "unclear",
+        "note": "今天 feed 裡出現 Cursor 的地方只是 repo 描述，沒有 Cursor 宣布擴大與 Anthropic 或開源權重供應商合作、或自行託管權重的消息。",
+        "issued": "2026-08-31",
+        "resolution_date": "2026-12-12",
+        "source_report": "2026-08-31",
+        "rationale": "被斷供後最直接的公關與工程反應就是展示替代供應；Cursor 執行長已公開表示 OpenAI 只占 5% 流量，等於預先鋪好這個敘事。",
+        "resolved_on": "2026-12-18",
+        "unclear_on": [
+          "2026-12-15",
+          "2026-12-16",
+          "2026-12-18"
+        ],
+        "closed_reason": "judged"
+      }
+    ],
+    "prediction_scoreboard": {
+      "hit": 2,
+      "miss": 3,
+      "unclear": 6,
+      "expired": 384,
+      "pending": 670
+    }
+  },
+  "discoveries": {
+    "rising": [
+      {
+        "id": "discoveries.rising.0:gogoymh/ontology-anything",
+        "audience": "work",
+        "url": "https://github.com/gogoymh/ontology-anything",
+        "name": "gogoymh/ontology-anything",
+        "stars": 1176,
+        "relevance": "無狀態 Rust 引擎把多模態資料轉成帶 provenance 的 schema 本體，能讀的內容不呼叫模型。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 186,
+        "repo_age_days": 11,
+        "eng_score": 4,
+        "excellence_score": 0.5645555555555556,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.rising.3:daugf2527/maiyulao-cad",
+        "audience": "work",
+        "url": "https://github.com/daugf2527/maiyulao-cad",
+        "name": "daugf2527/maiyulao-cad",
+        "stars": 401,
+        "relevance": "純 Rust MCP server，不需 AutoCAD 或 ODA 就能讀寫 DWG/DXF，並做 BOM 算量與抓假尺寸。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 8,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.2:egotv/open-cascade",
+        "audience": "both",
+        "url": "https://github.com/egotv/open-cascade",
+        "name": "egotv/open-cascade",
+        "stars": 159,
+        "relevance": "ASR、微調 Gemma 4 31B、TTS 全在本機串成語音對話，盲測 17 比 9 勝 GPT-Live。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 18.166666666666668,
+        "repo_age_days": 16,
+        "eng_score": 2,
+        "excellence_score": 0.21816666666666665,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.rising.1:EricTechPro/jarvis",
+        "audience": "work",
+        "url": "https://github.com/EricTechPro/jarvis",
+        "name": "EricTechPro/jarvis",
+        "stars": 598,
+        "relevance": "語音助理能看螢幕、指點、繪圖與點擊，並以個人知識庫作為回答依據。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 26.473684210526315,
+        "repo_age_days": 25,
+        "eng_score": 3,
+        "excellence_score": 0.35635993421052636,
+        "validation_refs": []
+      }
+    ],
+    "dev_watch": [
+      {
+        "id": "discoveries.dev_watch.0:google-deepmind/liveav_bench",
+        "audience": "both",
+        "url": "https://github.com/google-deepmind/liveav_bench",
+        "name": "google-deepmind/liveav_bench",
+        "stars": 7,
+        "relevance": "首個即時串流影片加對話的助理 benchmark，涵蓋插話、旁人說話與主動開口，給 0 到 100 分。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 5,
+        "repo_age_days": 2,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.dev_watch.1:narumiruna/rise",
+        "audience": "work",
+        "url": "https://github.com/narumiruna/rise",
+        "name": "narumiruna/rise",
+        "stars": 1,
+        "relevance": "每個 Telegram 聊天一個 Durable Object，佇列與歷史存在各自 SQLite，以 alarm 跑 Pi Durable。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0.5,
+        "repo_age_days": 2,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": []
+      }
+    ]
+  },
+  "pulse": {
+    "hn": [
+      {
+        "id": "pulse.hn.0:hn-50933107",
+        "audience": "both",
+        "url": "https://news.ycombinator.com/item?id=50933107",
+        "title": "Tell HN: Opus5.5 safeguards trigger when asking about Huawei GPU, local models",
+        "score": 673,
+        "comments": 92,
+        "takeaway": "Opus 5.5 的安全防護誤擋 Huawei GPU 與本地模型的提問，影響在地部署相關的研究流程。"
+      },
+      {
+        "id": "pulse.hn.1:hn-mistral-5",
+        "audience": "both",
+        "url": "https://mistral.ai/news/mistral-5/",
+        "title": "Mistral 5 Nano and Flash",
+        "score": 749,
+        "comments": 48,
+        "takeaway": "Mistral 5 推出 Nano 與 Flash 兩個尺寸，小模型路線直接對應 on-device 推論需求。"
+      },
+      {
+        "id": "pulse.hn.2:hn-claude-conjectures",
+        "audience": "general",
+        "url": "https://www.anthropic.com/conjectures",
+        "title": "Claude Conjectures",
+        "score": 414,
+        "comments": 42,
+        "takeaway": "Anthropic 公開 Claude 的猜想成果，是觀察模型數學與研究能力的最新一手資料。"
+      },
+      {
+        "id": "pulse.hn.3:hn-opencode-rune",
+        "audience": "general",
+        "url": "https://opencode.ai/changelog/v2.6.0",
+        "title": "Goodbye Electron: Native desktop and web on Rune",
+        "score": 742,
+        "comments": 75,
+        "takeaway": "opencode v2.6.0 捨棄 Electron 改用 Rune 做原生桌面與網頁，AI coding 工具的客戶端架構開始分化。"
+      },
+      {
+        "id": "pulse.hn.4:hn-ai-quiet-part",
+        "audience": "general",
+        "url": "https://coryalthoff.com/essays/ai-companies-finally-said-the-quiet-part-out-loud",
+        "title": "AI companies said the quiet part out loud",
+        "score": 104,
+        "comments": 29,
+        "takeaway": "這篇評論整理 AI 公司近期的公開表態，檢視其商業動機與對外說法的落差。"
+      },
+      {
+        "id": "pulse.hn.5:hn-wisdomtable",
+        "audience": "general",
+        "url": "https://wisdomtable.ai/",
+        "title": "Show HN: I'm 80 and built a wisdom playground with AI",
+        "score": 474,
+        "comments": 74,
+        "takeaway": "80 歲開發者用 AI 自建應用並獲得 474 分，說明 AI 寫程式的門檻已降到非工程背景。"
+      },
+      {
+        "id": "pulse.hn.6:hn-mojo-1-3",
+        "audience": "general",
+        "url": "https://mojolang.org/releases/v1.3.0/",
+        "title": "Mojo v1.3.0",
+        "score": 83,
+        "comments": 5,
+        "takeaway": "Mojo v1.3.0 釋出，持續推進以 Python 語法寫 GPU 與加速器程式的路線。"
+      }
+    ],
+    "lobsters": [
+      {
+        "id": "pulse.lobsters.0:lobsters-dirty-wrap",
+        "audience": "general",
+        "url": "https://seclists.org/oss-sec/2026/q4/1214",
+        "title": "CVE-2026-145930 \"Dirty Wrap\": Linux privilege escalation on every kernel from v4.20 (2018) to v7.4-rc6",
+        "score": 47,
+        "comments": 0,
+        "takeaway": "kTLS 弱點讓 v4.20 到 v7.4-rc6 的核心都能被提權，Docker 容器也可能被突破，跑 AI 推論服務的主機需盡快更新。"
+      },
+      {
+        "id": "pulse.lobsters.1:phoronix-linux-faster-program-loading",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/Linux-Faster-Program-Loading",
+        "title": "Linux Program Loading 2.7x To 11x Faster With Experimental Research",
+        "takeaway": "Mold 作者與東京大學的實驗將 Linux 程式載入加快 2.7 到 11 倍，大型容器冷啟動可直接受益。"
+      },
+      {
+        "id": "pulse.lobsters.2:phoronix-ryzen-ai-linux-7-3",
+        "audience": "both",
+        "url": "https://www.phoronix.com/news/Ryzen-AI-Dev-Platform-Linux-7.3",
+        "title": "AMD Moves Their In-House Open-Source OS To Running On Linux 7.3, Other Improvements",
+        "takeaway": "AMD 為 Ryzen AI Halo 自建 Linux 發行版並升到核心 7.3，on-device AI 開發平台的軟體堆疊逐漸自成一體。"
+      },
+      {
+        "id": "pulse.lobsters.3:lobsters-virtualbox-fork",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/VirtualBox-Fork-Likely",
+        "title": "Former VirtualBox Developers Looking At Creating A Fork",
+        "score": 24,
+        "comments": 0,
+        "takeaway": "Oracle 疑似停止開發後，前 VirtualBox 開發者評估 fork，依賴它的虛擬化工作流需開始找替代方案。"
+      },
+      {
+        "id": "pulse.lobsters.4:phoronix-go-ai-guidelines",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/Go-Guidelines-For-Ai-LLMs",
+        "title": "Go Lays Out New Guidelines For AI/LLM-Based Contributions",
+        "takeaway": "Go 專案明訂 AI/LLM 生成貢獻的規範，大型開源專案開始把 AI 產出納入正式治理。"
+      }
+    ],
+    "chinese_community": [
+      {
+        "id": "pulse.chinese_community.0:ithome-181407",
+        "audience": "both",
+        "url": "https://www.ithome.com.tw/news/181407",
+        "title": "Anthropic、Arm合作擴展AI代理人硬體標準MHS",
+        "takeaway": "Anthropic 與 Arm 擴展 MHS 標準，讓 AI 代理操作醫療器材與機器人，模型與硬體之間出現共通介面。"
+      },
+      {
+        "id": "pulse.chinese_community.1:ithome-181450",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181450",
+        "title": "Redis工程師GitHub帳號遭盜用，9個儲存庫遭植入竊密工作流程，套件簽章私鑰恐暴露",
+        "takeaway": "兩名工程師帳號被盜，9 個 repo 被植入竊 CI/CD 憑證的 workflow，簽章私鑰可能外洩，供應鏈風險直接落在 Redis 使用者身上。"
+      },
+      {
+        "id": "pulse.chinese_community.2:ithome-181403",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181403",
+        "title": "部署AI Agent先審查，台積電如何把關資料與權限？",
+        "takeaway": "台積電說明 AI agent 取用資料與選擇模型前的權限審查流程，是台廠 agent 落地治理的具體案例。"
+      },
+      {
+        "id": "pulse.chinese_community.3:ithome-181456",
+        "audience": "both",
+        "url": "https://www.ithome.com.tw/news/181456",
+        "title": "採16張B300 GPU打造二號雲，臺北榮總要以雙雲架構分工AI研發與臨床應用",
+        "takeaway": "北榮以 16 張 B300 建二號雲專攻訓練，一號雲留給臨床推論，兩朵雲共用 4.2 PB 儲存池。"
+      },
+      {
+        "id": "pulse.chinese_community.4:technews-tw-memory-smartphone-3q26",
+        "audience": "both",
+        "url": "https://technews.tw/2026/12/17/memory-prices-surge-q3-2026-smartphone-production-down/",
+        "title": "記憶體價格高漲影響，3Q26 全球智慧手機生產總數年減 19.9%",
+        "takeaway": "TrendForce 指出低價記憶體庫存見底、合約價續漲，3Q26 手機產量年減 19.9%，記憶體成本壓力已傳到終端。"
+      },
+      {
+        "id": "pulse.chinese_community.5:ithome-181406",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181406",
+        "title": "Google推出前沿資安模型Gemini Titanium，迎戰Anthropic及OpenAI",
+        "takeaway": "Gemini Titanium 具備 7 項資安能力，5 組研究員 48 小時內找出逾 100 個零時差漏洞，目前僅限審查過的夥伴。"
+      }
+    ],
+    "ai_bloggers": [
+      {
+        "id": "pulse.ai_bloggers.0:hamel-husain-benchmarks",
+        "audience": "general",
+        "url": "https://hamel.dev/blog/posts/benchmarks/",
+        "title": "Lies, Damned Lies, and AI Benchmarks",
+        "takeaway": "Hamel Husain 檢視公開 benchmark 如何左右 AI 支出與領先者認知，是評估方法論的深度文。"
+      },
+      {
+        "id": "pulse.ai_bloggers.1:latent-space-langchain-agents",
+        "audience": "general",
+        "url": "https://latent.space/p/langchain-agents/",
+        "title": "The State of Agent Engineering — Harrison Chase & Julia Schottenstein, LangChain",
+        "takeaway": "LangChain 創辦人以「消滅所有 bug 結果刪光 repo」為例，說明 agent 目標設定與評估的現實難題。"
+      },
+      {
+        "id": "pulse.ai_bloggers.2:latent-space-ai-dev-trends-2026",
+        "audience": "general",
+        "url": "https://latent.space/p/top-5-ai-dev-trends-2026/",
+        "title": "Top 5 AI Software Development Trends of 2026",
+        "takeaway": "回顧 2023 到 2026 從提示 LLM 走向 agent 的開發方式轉變，並整理五大趨勢。"
+      },
+      {
+        "id": "pulse.ai_bloggers.3:latent-space-gemini-titanium",
+        "audience": "general",
+        "url": "https://latent.space/p/ainews-gemini-titanium-frontier-blue-red-team-cybersecurity/",
+        "title": "[AINews] Gemini Titanium: frontier blue/red team cybersecurity",
+        "takeaway": "Gemini Titanium 同時涵蓋攻防兩端的資安任務，並與 Google 近期一連串模型發布並列比較。"
+      },
+      {
+        "id": "pulse.ai_bloggers.4:simonwillison-datasette-agent-sandbox-sprites",
+        "audience": "general",
+        "url": "https://simonwillison.net/2026/Dec/15/datasette-agent-sandbox-sprites/",
+        "title": "datasette-agent-sandbox-sprites 0.1a0",
+        "takeaway": "Datasette Agent 可透過 Fly Sprites 2.0 在沙箱執行程式碼，給 agent 工具鏈一個輕量的隔離方案。"
+      }
+    ]
+  },
+  "market": {
+    "ma": [
+      {
+        "id": "ma.0:mops-2330-20261217",
+        "audience": "general",
+        "url": "https://mops.twse.com.tw/mops/web/t05st01?co_id=2330",
+        "title": "本公司代子公司 Emerging Fund, L.P.公告處分有價證券",
+        "takeaway": "Google 併購 Omni Design，台積電子公司以每股 US$32.70 出售 328,256 股，不影響損益。",
+        "amount": "US$11 million",
+        "companies": [
+          "Google",
+          "Omni Design",
+          "台積電"
+        ]
+      },
+      {
+        "id": "ma.1:ithome-181262",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181262",
+        "title": "AI漏洞管理業者Cogent併購Specular，將外部攻擊面分析納入自主修補流程",
+        "takeaway": "Cogent 併入 Specular 的 AI 代理資產探測，補上外部攻擊面分析，漏洞修補流程得以串成閉環。",
+        "amount": "",
+        "companies": [
+          "Cogent Security",
+          "Specular"
+        ]
+      }
+    ],
+    "funding": [
+      {
+        "id": "funding.0:techorange-physical-intelligence-pi1",
+        "audience": "general",
+        "url": "https://techorange.com/2026/12/17/physical-intelligence-launches-pi1-robot-model/",
+        "title": "不把機器人控制「外掛」在 VLM 上：Physical Intelligence 推 π1，任務時間跨度從前代 39 秒拉到近 7 分鐘",
+        "takeaway": "Physical Intelligence 募得 15 億美元，估值 206 億美元，累計募資約 35 億美元，機器人基礎模型資金仍在加碼。",
+        "amount": "US$1.5B",
+        "companies": [
+          "Physical Intelligence",
+          "Avenir",
+          "Lux Capital"
+        ]
+      },
+      {
+        "id": "funding.1:inside-43196",
+        "audience": "general",
+        "url": "https://www.inside.com.tw/article/43196-anthropic-17-billion-nvidia-chip-debt-financing",
+        "title": "Anthropic 傳籌資 170 億美元買 NVIDIA 晶片，高盛、Apollo、黑石洽談安排融資",
+        "takeaway": "Anthropic 以債務融資約 170 億美元買 NVIDIA 晶片，交易預計明年敲定，算力成本改由槓桿支應。",
+        "amount": "US$17B",
+        "companies": [
+          "Anthropic",
+          "NVIDIA",
+          "Goldman Sachs",
+          "Apollo",
+          "Blackstone"
+        ]
+      },
+      {
+        "id": "funding.2:techcrunch-venture-orange-collective",
+        "audience": "general",
+        "url": "https://techcrunch.com/2026/12/16/orange-collective-has-a-new-playbook-for-ai-native-venture-capital/",
+        "title": "Orange Collective has a new playbook for AI-native venture capital",
+        "takeaway": "Orange Collective 新募 5,600 萬美元基金，主打 AI 輔助的持續研究與早期投資。",
+        "amount": "US$56M",
+        "companies": [
+          "Orange Collective"
+        ]
+      },
+      {
+        "id": "funding.3:techorange-nvidia-amazon-payment-terms",
+        "audience": "general",
+        "url": "https://techorange.com/2026/12/17/nvidia-amazon-chip-payment-tesla-eu-approval/",
+        "title": "【科技早餐】NVIDIA 傳給亞馬遜最長一年晶片付款期！Tesla 輔助駕駛獲歐盟支持",
+        "takeaway": "NVIDIA 傳給亞馬遜最長 364 天付款期、Meta 為 90 天，AI 基建的資金壓力轉移到供應商帳上。",
+        "amount": "",
+        "companies": [
+          "NVIDIA",
+          "Amazon",
+          "Meta"
+        ]
+      },
+      {
+        "id": "funding.4:techorange-oracle-cloud-revenue",
+        "audience": "general",
+        "url": "https://techorange.com/2026/12/16/oracle-cloud-revenue-siri-ai-traditional-chinese/",
+        "title": "【科技早餐】甲骨文雲基建營收暴增 146%！蘋果 Siri AI 正式支援繁體中文",
+        "takeaway": "甲骨文雲基建營收年增 146% 至 100.37 億美元，但 RPO 從 6,640 億降至 6,380 億美元。",
+        "amount": "US$10.037B",
+        "companies": [
+          "Oracle"
+        ]
+      }
+    ],
+    "taiwan": [
+      {
+        "id": "taiwan.0:mops-2330-20261217",
+        "audience": "general",
+        "url": "https://mops.twse.com.tw/mops/web/t05st01?co_id=2330",
+        "title": "台積公司宣布計畫於美國德州設立先進晶圓廠",
+        "takeaway": "台積電投入約 226 億美元在德州布拉索斯郡蓋 2 奈米廠，創造逾 2,000 個職缺，是美國第三個生產基地。",
+        "amount": "US$22.6B",
+        "companies": [
+          "台積電"
+        ]
+      },
+      {
+        "id": "taiwan.1:moneyudn-9947289-apple-micron",
+        "audience": "both",
+        "url": "https://www.inside.com.tw/article/43195-apple-micron-8-5-billion-us-memory-deal",
+        "title": "Apple 出手確保記憶體供應！與美光簽下 85 億美元長約，鎖定 5G 數據機",
+        "takeaway": "Apple 與美光簽 85 億美元長約，鎖定 5G 數據機用 LPDDR5X，分析師指出不涵蓋推升成本的系統 DRAM。",
+        "amount": "US$8.5B",
+        "companies": [
+          "Apple",
+          "Micron"
+        ]
+      },
+      {
+        "id": "taiwan.2:moneyudn-9947286-samsung-memory",
+        "audience": "both",
+        "url": "https://money.udn.com/money/story/5612/9947286",
+        "title": "三星唱旺記憶體 看好2030仍供不應求",
+        "takeaway": "三星預期 2030 年 DRAM 與 NAND 產量全部加總仍不敷 AI 推論需求，為台灣記憶體廠後市撐腰。",
+        "companies": [
+          "三星",
+          "南亞科",
+          "華邦電",
+          "威剛",
+          "創見"
+        ]
+      },
+      {
+        "id": "taiwan.3:moneyudn-9946333-phison-pascari",
+        "audience": "both",
+        "url": "https://money.udn.com/money/story/5612/9946333",
+        "title": "群聯企業級 SSD PASCARI D206V 榮獲2027年台灣精品金質獎",
+        "takeaway": "群聯 PASCARI D206V 單顆 245.76TB，宣稱每 TB 功耗比 HDD 低約 67%，瞄準 AI 資料中心。",
+        "companies": [
+          "群聯"
+        ]
+      },
+      {
+        "id": "taiwan.4:mops-2408-20261217",
+        "audience": "both",
+        "url": "https://mops.twse.com.tw/mops/web/t05st01?co_id=2408",
+        "title": "公告本公司取得廠務設備",
+        "takeaway": "南亞科向富呈科技採購 12.29 億元廠務設備，同日另有一筆約 10.33 億元，DRAM 擴產動作持續。",
+        "amount": "NT$1.229B",
+        "companies": [
+          "南亞科"
+        ]
+      },
+      {
+        "id": "taiwan.5:moneyudn-9946692-adata-tul",
+        "audience": "both",
+        "url": "https://money.udn.com/money/story/5612/9946692",
+        "title": "威剛斥資1.71億元　取得撼訊250萬股私募普通股",
+        "takeaway": "威剛以每股 68.63 元認購撼訊 250 萬股私募股，記憶體模組廠往顯示卡與工控延伸。",
+        "amount": "NT$171M",
+        "companies": [
+          "威剛",
+          "撼訊"
+        ]
+      },
+      {
+        "id": "taiwan.6:moneyudn-9946870-wistron-neocloud",
+        "audience": "general",
+        "url": "https://money.udn.com/money/story/5612/9946870",
+        "title": "緯創董座林憲銘： NeoCloud恐迎一至兩年整頓期 部分業者將消失",
+        "takeaway": "緯創董座預期 NeoCloud 未來一至兩年進入整頓期，部分業者可能消失，企業自建算力需求同步升溫。",
+        "companies": [
+          "緯創"
+        ]
+      },
+      {
+        "id": "taiwan.7:moneyudn-9947278-ercot-texas",
+        "audience": "general",
+        "url": "https://money.udn.com/money/story/5612/9947278",
+        "title": "德州 AI 用電卡關 影響180GW算力 衝擊緯創、鴻海、廣達等出貨",
+        "takeaway": "ERCOT 資料中心接電申請明年 4 月才開始審，180GW 算力最快 2028 年才陸續啟動。",
+        "companies": [
+          "緯創",
+          "鴻海",
+          "廣達",
+          "英業達"
+        ]
+      }
+    ]
+  },
+  "tech": {
+    "vendor": [
+      {
+        "id": "vendor.vendor.0:nvidia-developer-blog-cut-diffusion-latency-rtx",
+        "audience": "general",
+        "url": "https://developer.nvidia.com/blog/cut-diffusion-model-latency-on-rtx-gpus-with-torch-tensorrt-rtx/",
+        "title": "Cut Diffusion Model Latency on RTX GPUs with Torch-TensorRT-RTX",
+        "takeaway": "Torch-TensorRT-RTX 針對 RTX 顯示卡上的 diffusion 工作負載降低延遲，直接回答本機卡跑得多快的問題。"
+      },
+      {
+        "id": "vendor.vendor.1:sdcpp-commits-5e753e73",
+        "audience": "general",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/5e753e7304005c4a0027b889a2ce34f77ceef578",
+        "title": "feat(server): support previews for DGL jobs (#2624)",
+        "takeaway": "stable-diffusion.cpp 的 sd-server 新增 DGL 任務預覽，影片生成過程中可即時檢查中間結果。"
+      },
+      {
+        "id": "vendor.vendor.2:sdcpp-commits-9496c7b7",
+        "audience": "general",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/9496c7b72441f32fc82c5628110cc4a408000b3e",
+        "title": "feat: support on-demand DGL model downloads in sd-server (#2632)",
+        "takeaway": "sd-server 支援依需求下載 DGL 模型，降低本機部署影片生成流程的前置設定成本。"
+      },
+      {
+        "id": "vendor.vendor.3:sdcpp-commits-40ed8c4d",
+        "audience": "general",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/40ed8c4d2dde6af9004126ff18474782b50f811f",
+        "title": "fix: copy F16/BF16 tensors that are not 8-byte aligned instead of mapping them into a device buffer (#2598)",
+        "takeaway": "未 8 byte 對齊的 F16/BF16 張量改為複製而非直接映射進裝置緩衝區，修正部分模型檔在 GPU 後端的載入問題。"
+      },
+      {
+        "id": "vendor.vendor.4:comfyui-releases-v0.49.2",
+        "audience": "general",
+        "url": "https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.49.2",
+        "title": "v0.49.2",
+        "takeaway": "ComfyUI 一週內從 v0.47.5 推進到 v0.49.2，迭代快，升級前需先核對自訂節點相容性。"
+      },
+      {
+        "id": "vendor.vendor.5:nvlabs-sana-commits-fa8b3ecc",
+        "audience": "general",
+        "url": "https://github.com/NVlabs/Sana/commit/fa8b3ecc2fde5d728283fe51f1c03fd3b256ecb2",
+        "title": "Announce SANA-Video 2.0 acceptance at ICLR 2027",
+        "takeaway": "NVlabs 宣告 SANA-Video 2.0 獲 ICLR 2027 接受，高效影片生成路線有了同儕審查背書。"
+      },
+      {
+        "id": "vendor.vendor.6:rocm-blog-vla-il-pi05",
+        "audience": "general",
+        "url": "https://rocm.blogs.amd.com/artificial-intelligence/vla-il-pi05/README.html",
+        "title": "Teaching a Robot Arm to Stack Blocks: Imitation Learning with π0.5 on AMD GPUs",
+        "takeaway": "AMD 展示 π0.5 VLA 模型在 AMD GPU 上以模仿學習訓練機械手臂堆積木，補上 ROCm 在機器人訓練的實例。"
+      }
+    ],
+    "models": [
+      {
+        "id": "models.models.0:arxiv-2612.27215",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2612.27215v1",
+        "title": "Causal Parallel Decoding Distillation for Few-Step Autoregressive Video Generation",
+        "takeaway": "以 distillation 讓自回歸影片模型只需少步生成，並緩解 KV cache 條件下的長時間視覺漂移，直接影響串流延遲。"
+      },
+      {
+        "id": "models.models.1:arxiv-2612.25958",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.25958",
+        "title": "Beyond Trial and Error: A Paradigm Shift toward Reliable Omni-Modal Video Generation",
+        "takeaway": "PixVerse-Omni 用最高 99% 的 sparse attention 與 NVFP4 expert 執行，論文稱服務運算成本約降 60%。"
+      },
+      {
+        "id": "models.models.2:arxiv-2612.27231",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.27231v1",
+        "title": "Noisy Latent Semantics Matter: Pushing the Reconstruction-Diffusability Frontier of VAEs for Multimodal Synthesis",
+        "takeaway": "主張對齊 noisy latent 而非 clean latent 的表徵，以推進 VAE 重建與 diffusability 的取捨。"
+      },
+      {
+        "id": "models.models.3:hf-Abiray-Ideogram-4.6-dev-GGUF",
+        "audience": "general",
+        "url": "https://huggingface.co/Abiray/Ideogram-4.6-dev-GGUF",
+        "title": "Abiray/Ideogram-4.6-dev-GGUF",
+        "takeaway": "Ideogram 4.6 dev 已有 GGUF 量化版，可在 ComfyUI 與 stable-diffusion.cpp 路線的本機卡上跑。"
+      },
+      {
+        "id": "models.models.4:hf-mistralai-NemoChonk-Nano-95B-A7B-Preview",
+        "audience": "both",
+        "url": "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview",
+        "title": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+        "takeaway": "Mistral 釋出 95B 總參數、7B 啟用參數的 MoE 預覽版，支援 vLLM，授權為 other 須先確認條款。"
+      }
+    ],
+    "benchmarks": [],
+    "aidaptiv": [
+      {
+        "id": "aidaptiv.aidaptiv.0:arxiv-2612.26616",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2612.26616v1",
+        "title": "CP-KV Sharding: Breaking the KV Capacity Wall in Context Parallelism for Long-Context LLM Serving",
+        "takeaway": "原生 context parallelism 會在 HBM、Host HiCache 與 P→D 傳輸三層複製 KV cache，此文以 sharding 破除容量瓶頸。"
+      },
+      {
+        "id": "aidaptiv.aidaptiv.1:arxiv-2612.26609",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2612.26609v1",
+        "title": "PD Next: Reconciling Prefill and Decode for High-Goodput Sparse-Attention MoE Serving",
+        "takeaway": "長上下文 agent 負載下，MoE 權重與 KV cache 爭搶 HBM，有效 KV 容量取代 FLOPs 成為吞吐瓶頸。"
+      },
+      {
+        "id": "aidaptiv.aidaptiv.2:arxiv-2612.27039",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2612.27039v1",
+        "title": "ExpertFetch: An Autonomous Engine for Predictive Prefetching and Deterministic Caching in LLMs",
+        "takeaway": "利用 MoE 路由可預測性，把 expert 權重預取進晶片內快取，補上 CPU-GPU 傳輸以外的空白。"
+      },
+      {
+        "id": "aidaptiv.aidaptiv.3:lmcache-v0.6.0rc2-rocm",
+        "audience": "both",
+        "url": "https://github.com/LMCache/LMCache/releases/tag/v0.6.0rc2-rocm",
+        "title": "Release v0.6.0rc2 · ROCm (gfx942, gfx950)",
+        "takeaway": "LMCache v0.6.0rc2 提供 MI300X/MI325X 與 MI350X/MI355X 的 ROCm wheel，KV cache 卸載擴及 AMD Instinct。"
+      },
+      {
+        "id": "aidaptiv.aidaptiv.4:sk-hynix-news-hbm-stco-iedm-2026",
+        "audience": "both",
+        "url": "https://news.skhynix.com/en/hbm-stco-in-iedm-2026/",
+        "title": "Different AI services require different 'optimal memory' solutions: SK hynix unveils next-generation HBM STCO platform linking devices to AI systems at IEDM 2026",
+        "takeaway": "SK hynix 在 IEDM 2026 發表連結元件特性與 16-Hi HBM 堆疊的 STCO 平台，依 AI 服務類型最佳化記憶體。"
+      },
+      {
+        "id": "aidaptiv.aidaptiv.5:vllm-v0.36.0rc0",
+        "audience": "work",
+        "url": "https://github.com/vllm-project/vllm/releases/tag/v0.36.0rc0",
+        "title": "v0.36.0rc0",
+        "takeaway": "vLLM v0.36.0rc0 釋出候選版，含 Rust frontend 的 token-ID prompt 修正，升級前需自行回歸測試。"
+      }
+    ]
+  },
+  "faithfulness": {
+    "checked": true,
+    "model": "claude-sonnet-5-5",
+    "ran_judge": true,
+    "report_date": "2026-12-18",
+    "flagged": [
+      {
+        "path": "signals.focus[0].body",
+        "type": "attribution",
+        "author": "Host Hi",
+        "verdict": "NOT_ENOUGH_INFO",
+        "quote": "NO_SUPPORTING_QUOTE"
+      }
+    ],
+    "repaired": 0
+  }
+}
