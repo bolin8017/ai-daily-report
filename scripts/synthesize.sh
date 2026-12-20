@@ -54,6 +54,8 @@ QUALITY_FILE_PATH="themes/${ACTIVE_THEME}/quality.md"
 
 LOG_DIR="$CURATED_DIR/.logs"
 mkdir -p "$LOG_DIR" "data/reports"
+# A run that stops before the claude call must not report the last call's usage.
+rm -f "$LOG_DIR/synthesize.meta.json"
 
 for sec in discoveries pulse; do
   if [ ! -f "$CURATED_DIR/$sec.json" ]; then

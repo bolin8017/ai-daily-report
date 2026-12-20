@@ -154,6 +154,14 @@ describe('synthesize.sh', () => {
     expect(r.stderr).toMatch(/prompt generation failed/);
   });
 
+  it('drops the usage sidecar of an earlier run when it stops before the claude call', () => {
+    const sidecar = path.join(sb.curated, '.logs', 'synthesize.meta.json');
+    fs.mkdirSync(path.dirname(sidecar), { recursive: true });
+    fs.writeFileSync(sidecar, '{"stage":"synthesize","cost_usd":1}');
+    run('synthesize.sh', { STUB_FAIL: 'build-synthesizer-prompt' });
+    expect(fs.existsSync(sidecar)).toBe(false);
+  });
+
   it('exits 1 when claude fails', () => {
     const r = run('synthesize.sh', { MOCK_CLAUDE_RC: '7' });
     expect(r.status).toBe(1);

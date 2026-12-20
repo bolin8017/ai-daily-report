@@ -33,6 +33,9 @@ CURATED_DIR="${CURATED_DIR:-${STAGING_DIR}/curated}"
 EDITORIAL_FILE="${STAGING_DIR}/editorial.json"
 LOG_DIR="$CURATED_DIR/.logs"
 mkdir -p "$LOG_DIR"
+# data/staging survives from run to run, and this stage often makes no judge
+# call: without this, the last call's usage is reported again as today's.
+rm -f "$LOG_DIR/faithfulness.meta.json"
 # Same timezone source as the rest of the pipeline (run.sh / merge-report.sh),
 # so the temporal reference date matches the report being checked.
 TODAY="$(TZ="${REPORT_TIMEZONE:-Asia/Taipei}" date +%F)"

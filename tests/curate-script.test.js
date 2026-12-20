@@ -116,6 +116,23 @@ describe('curate.sh per-section invocation (the sequencer path)', () => {
     );
   });
 
+  // merge-report.sh copies every *.meta.json into report.meta.stages, so the
+  // sidecar of a repair from an earlier run reappeared in each later report.
+  it('drops only its own usage sidecars of an earlier run', () => {
+    const log = (name) => path.join(sb.curated, '.logs', name);
+    for (const name of ['market.repair.meta.json', 'tech.repair.meta.json']) {
+      fs.writeFileSync(log(name), '{"stage":"stale","cost_usd":1}');
+    }
+    const r = runCurate(['market']);
+    expect(r.status).toBe(0);
+    expect(fs.existsSync(log('market.repair.meta.json'))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(log('market.meta.json'), 'utf8')).stage).toBe(
+      'curate.market',
+    );
+    // Sections run in parallel: another section's record is not ours to delete.
+    expect(fs.existsSync(log('tech.repair.meta.json'))).toBe(true);
+  });
+
   // The exit code is the sequencer's first signal (run.js classify() checks it
   // before the output check), but a file left behind by a failed curation also
   // has to fail satisfied()'s fresh-outputs check — otherwise a later --resume

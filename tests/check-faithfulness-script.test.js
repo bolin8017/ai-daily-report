@@ -133,6 +133,19 @@ describe('check-faithfulness.sh judge gate', () => {
     expect(fs.existsSync(logsPath('faithfulness.prompt.txt'))).toBe(false);
   });
 
+  // The sidecar feeds the stage's cost line and report.meta.stages: one left by
+  // an earlier run was billed to every zero-claim day after it (2026-12).
+  it('drops the usage sidecar of an earlier run when the judge does not run', () => {
+    writeStaging({ editorial: NO_CLAIM_EDITORIAL, curated: CURATED });
+    fs.writeFileSync(logsPath('faithfulness.meta.json'), '{"stage":"faithfulness","cost_usd":1}');
+
+    const r = runScript();
+
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('ran_judge=false');
+    expect(fs.existsSync(logsPath('faithfulness.meta.json'))).toBe(false);
+  });
+
   it('still judges when the run has its own attribution claims', () => {
     writeStaging({ editorial: CLAIM_EDITORIAL, curated: CURATED });
 
