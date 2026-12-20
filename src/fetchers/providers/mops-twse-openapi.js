@@ -52,8 +52,9 @@ function rocToIso(rocDate) {
 }
 
 const UNIT = { 仟: 1e3, 千: 1e3, 佰萬: 1e6, 百萬: 1e6 };
+// Group 1 is whatever names a currency right before the number, known or not.
 const AMOUNT_RE =
-  /(美金|美元|US\$|USD|人民幣|日幣|日圓|歐元|港幣|韓元|韓幣|越南盾)?\s*(\d{1,3}(?:,\d{3})+|\d{5,})(\.\d+)?\s*(仟|千|佰萬|百萬)?元/g;
+  /([\u4e00-\u9fff]{1,3}[幣圓元盾銖鎊]|美金|[A-Z]{2,3}\$?)?\s*(\d{1,3}(?:,\d{3})+|\d{5,})(\.\d+)?\s*(仟|千|佰萬|百萬)?元/g;
 const round2 = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US');
 
 /**
@@ -67,8 +68,8 @@ const round2 = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US');
  */
 export function annotateAmounts(text) {
   return text.replace(AMOUNT_RE, (match, currency, int, frac, unit) => {
-    const usd = /^(美|US)/.test(currency ?? '');
-    if (currency && !usd) return match;
+    const usd = /(美金|美元|US\$|USD)$/.test(currency ?? '');
+    if (currency && !usd && !/([台臺]幣|NT\$|NTD|TWD)$/.test(currency)) return match;
     const value = Number(int.replaceAll(',', '') + (frac ?? '')) * (UNIT[unit] ?? 1);
     if (value < 1e4) return match;
     const figure = value >= 1e8 ? `${round2(value / 1e8)} 億` : `${round2(value / 1e4)} 萬`;
