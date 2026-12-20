@@ -735,7 +735,8 @@ describe('authHealth', () => {
 
   it('reports the refresh-token deadline and days left', () => {
     const f = write({ refreshTokenExpiresAt: days(30) });
-    expect(authHealth(f, now)).toEqual({
+    expect(authHealth(f, now, {})).toEqual({
+      source: 'login',
       refresh_expires_at: new Date(days(30)).toISOString(),
       days_left: 30,
     });
@@ -744,20 +745,50 @@ describe('authHealth', () => {
 
   it('floors days left so a deadline later today is not reported as tomorrow', () => {
     const f = write({ refreshTokenExpiresAt: now + 3 * 3_600_000 });
-    expect(authHealth(f, now).days_left).toBe(0);
+    expect(authHealth(f, now, {}).days_left).toBe(0);
     cleanup();
   });
 
   it('reports a passed deadline as negative rather than clamping to zero', () => {
     const f = write({ refreshTokenExpiresAt: days(-2) });
-    expect(authHealth(f, now).days_left).toBe(-2);
+    expect(authHealth(f, now, {}).days_left).toBe(-2);
     cleanup();
   });
 
   it('returns null when the credential file is absent or shapeless', () => {
-    expect(authHealth(join(tmpdir(), 'no-such-credentials.json'), now)).toBeNull();
+    expect(authHealth(join(tmpdir(), 'no-such-credentials.json'), now, {})).toBeNull();
     const f = write({});
-    expect(authHealth(f, now)).toBeNull();
+    expect(authHealth(f, now, {})).toBeNull();
+    cleanup();
+  });
+
+  // The CLI prefers the token over the stored login, so the login's deadline
+  // says nothing about the next run once a token is set.
+  it('reports the token deadline instead of the login when a setup-token is set', () => {
+    const f = write({ refreshTokenExpiresAt: days(2) });
+    const env = {
+      CLAUDE_CODE_OAUTH_TOKEN: 'x',
+      CLAUDE_CODE_OAUTH_TOKEN_EXPIRES: '2027-09-28',
+    };
+    expect(authHealth(f, now, env)).toEqual({
+      source: 'token',
+      refresh_expires_at: '2027-09-28T00:00:00.000Z',
+      days_left: 364,
+    });
+    expect(authHealth(f, now, { ...env, CLAUDE_CODE_OAUTH_TOKEN: '' }).source).toBe('login');
+    cleanup();
+  });
+
+  it('reports a token without a readable date as unknown, not as healthy', () => {
+    const f = write({ refreshTokenExpiresAt: days(30) });
+    for (const date of [undefined, '', 'next year', '2027/09/28']) {
+      expect(
+        authHealth(f, now, {
+          CLAUDE_CODE_OAUTH_TOKEN: 'x',
+          CLAUDE_CODE_OAUTH_TOKEN_EXPIRES: date,
+        }),
+      ).toEqual({ source: 'token', refresh_expires_at: null, days_left: null });
+    }
     cleanup();
   });
 });
@@ -874,6 +905,26 @@ describe('expired login — the failure notice', () => {
     expect(text).toContain('--state-dir /srv/state/cron-production');
     expect(text).toContain('--wiki-root /srv/wiki');
     expect(text).not.toMatch(/<state-dir>|<wiki>/);
+  });
+
+  // The error is what `claude -p` printed for a rejected token on 2026-12-20.
+  it('names setup-token, not /login, when the rejected credential was a token', () => {
+    const text = renderFailure(
+      authFailed({
+        auth: { source: 'token', refresh_expires_at: '2026-11-25T00:00:00.000Z', days_left: 0 },
+        stages: {
+          'curate.discoveries': {
+            status: 'failed',
+            error: 'Failed to authenticate. API Error: 401 OAuth access token is invalid.',
+          },
+        },
+      }),
+    );
+    expect(headline(text)).toMatch(
+      /ACTION REQUIRED: claude token expired — run `claude setup-token` and update CLAUDE_CODE_OAUTH_TOKEN /,
+    );
+    expect(text).toContain('node --env-file=.env src/ops/production-run.js run');
+    expect(text).not.toMatch(/login/);
   });
 
   it('drops --wiki-root from the remedy when the run was given none', () => {
@@ -1004,6 +1055,24 @@ describe('expiring login — a notice of its own', () => {
     expect(decideNotice(succeeded(7), { nowMs, delivered }).marker).toBe('auth-2026-11-20');
     expect(decideNotice(succeeded(8), { nowMs, delivered })).toBeNull();
     expect(decideNotice(succeeded(8, { auth: null }), { nowMs, delivered })).toBeNull();
+  });
+
+  it('names setup-token, not /login, when the run used a token', () => {
+    const delivered = { success: true };
+    const auth = { source: 'token', refresh_expires_at: '2026-11-21T00:00:00.000Z', days_left: 1 };
+    const { text } = decideNotice(succeeded(1, { auth }), { nowMs, delivered });
+    expect(text).toMatch(
+      /claude token expires in 1 days \(2026-11-21\) — run `claude setup-token`/,
+    );
+    expect(text).not.toMatch(/login/);
+    const far = succeeded(1, { auth: { ...auth, days_left: 300 } });
+    expect(decideNotice(far, { nowMs, delivered })).toBeNull();
+  });
+
+  it('asks for the date when a token has none', () => {
+    const auth = { source: 'token', refresh_expires_at: null, days_left: null };
+    const n = decideNotice(succeeded(1, { auth }), { nowMs, delivered: { success: true } });
+    expect(n.text).toMatch(/ACTION REQUIRED: CLAUDE_CODE_OAUTH_TOKEN_EXPIRES in \.env is missing/);
   });
 
   it('keeps the line inside the success notice as well', () => {
