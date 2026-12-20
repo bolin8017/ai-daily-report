@@ -51,6 +51,31 @@ function rocToIso(rocDate) {
   return `${yearRoc + 1911}-${month}-${day}`;
 }
 
+const UNIT = { 仟: 1e3, 千: 1e3, 佰萬: 1e6, 百萬: 1e6 };
+const AMOUNT_RE =
+  /(美金|美元|US\$|USD|人民幣|日幣|日圓|歐元|港幣|韓元|韓幣|越南盾)?\s*(\d{1,3}(?:,\d{3})+|\d{5,})(\.\d+)?\s*(仟|千|佰萬|百萬)?元/g;
+const round2 = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US');
+
+/**
+ * Put the 億 / 萬 figure next to every large amount of a filing. Filings state
+ * amounts in 仟元 (thousands) or plain 元 while the brief writes 億元, and that
+ * conversion is not left to the curator model: on 2026-12-19 it turned
+ * 10,683,729仟元 (106.84 億元) into 1,068 億元. A currency other than TWD / USD
+ * is left as filed, and so is a number whose unit stands apart from it.
+ * @param {string} text
+ * @returns {string}
+ */
+export function annotateAmounts(text) {
+  return text.replace(AMOUNT_RE, (match, currency, int, frac, unit) => {
+    const usd = /^(美|US)/.test(currency ?? '');
+    if (currency && !usd) return match;
+    const value = Number(int.replaceAll(',', '') + (frac ?? '')) * (UNIT[unit] ?? 1);
+    if (value < 1e4) return match;
+    const figure = value >= 1e8 ? `${round2(value / 1e8)} 億` : `${round2(value / 1e4)} 萬`;
+    return `${match}（即 ${figure}${usd ? '美元' : '元'}）`;
+  });
+}
+
 // Unified normalizer. TWSE rows key on 公司代號/公司名稱/出表日期/'主旨 ' (note
 // the trailing space TWSE leaves in the key); TPEx rows use
 // SecuritiesCompanyCode/CompanyName/Date/主旨. The remaining fields
@@ -73,7 +98,7 @@ function normalizeDisclosure(row) {
       .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(parseInt(n, 10))),
     basis: row.符合條款 ?? null,
     fact_date: rocToIso(row.事實發生日),
-    detail: row.說明 ?? '',
+    detail: annotateAmounts(row.說明 ?? ''),
     // MOPS (公開資訊觀測站) hosts both 上市 and 上櫃 disclosures.
     url: `https://mops.twse.com.tw/mops/web/t05st01?co_id=${ticker}`,
   };
