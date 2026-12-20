@@ -132,7 +132,7 @@ Binary predictions. Each **must** have `resolution_date` (ISO YYYY-MM-DD) — sc
 
 Three is a ceiling, not a target. Every prediction here is checked against the outcome on its `resolution_date` and scored in public as 命中 or 落空, so write only the ones you would stake the score on: a thin day gets one or two, and anything past the third is dropped by the merge step.
 
-Prefer an outcome the pipeline can look up on the day, and name its subject in `text` the way it is looked up: a GitHub repo as `owner/repo` (releases, stars, commit titles), a Hugging Face model as `owner/model` (downloads, likes, derivatives), or a leaderboard by its name (LMArena, Artificial Analysis, tau2-bench, GAIA, SWE-bench-Live, Epoch GPQA, BFCL). An outcome only a news story would report is usually closed as 無法判定.
+Prefer an outcome the pipeline can look up on the day, and name its subject in `text` the way it is looked up: a GitHub repo as `owner/repo` (releases, stars, commit titles), a Hugging Face model as `owner/model` (total or 30-day downloads, likes, derivatives), or a leaderboard by its name (LMArena, Artificial Analysis, tau2-bench, GAIA, SWE-bench-Live, Epoch GPQA, BFCL). An outcome only a news story would report is usually closed as 無法判定.
 
 `status` is always `"pending"` on a new prediction. Do not use any other value here; a past prediction is resolved through `prediction_updates`, never by re-emitting it.
 

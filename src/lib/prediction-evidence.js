@@ -164,23 +164,29 @@ async function githubLines(gh, slug, entry, stars) {
   ];
 }
 
+// `downloads` is the last 30 days (Hugging Face Hub API docs); the cumulative
+// count has to be asked for.
+const HF_FIELDS = ['downloads', 'downloadsAllTime', 'likes', 'createdAt']
+  .map((f) => `expand[]=${f}`)
+  .join('&');
+
 async function huggingFaceLines(hf, slug) {
   const model = (m) =>
-    `${clean(m.id, 120)} (${m.downloads} downloads, ${m.likes} likes, created ${localDay(m.createdAt)})`;
+    `${clean(m.id, 120)} (${m.downloadsAllTime} downloads in total, ${m.downloads} in the last 30 days, ${m.likes} likes, created ${localDay(m.createdAt)})`;
   let main;
   try {
-    main = await hf(`models/${slug}`);
+    main = await hf(`models/${slug}?${HF_FIELDS}`);
   } catch {
     return []; // not a Hugging Face model (or unreachable)
   }
   const lines = [`Hugging Face today: ${model(main)}`];
   try {
     const derived = await hf(
-      `models?filter=base_model:${encodeURIComponent(slug)}&sort=downloads&direction=-1&limit=${MAX_DERIVED}&full=true`,
+      `models?filter=base_model:${encodeURIComponent(slug)}&sort=downloads&direction=-1&limit=${MAX_DERIVED}&${HF_FIELDS}`,
     );
     if (derived.length) {
       lines.push(
-        `Hugging Face today: top ${derived.length} models by downloads with base_model ${slug}: ${derived.map(model).join(', ')}`,
+        `Hugging Face today: top ${derived.length} models by 30-day downloads with base_model ${slug}: ${derived.map(model).join(', ')}`,
       );
     }
   } catch {}

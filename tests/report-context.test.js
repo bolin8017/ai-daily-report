@@ -195,6 +195,17 @@ describe('build-report-context', () => {
     );
   });
 
+  it('still lists the due predictions when the evidence lookup itself breaks', async () => {
+    const { stagingDir, wikiRoot, predictions } = await fixtureRoot();
+    const markdown = await buildReportContext({
+      date: '2026-06-03',
+      stagingDir,
+      wikiRoot,
+      predictions: { ...predictions, evidence: { starHistory: null } },
+    });
+    expect(markdown).toContain('`2026-03-07:pred-7`');
+  });
+
   it('says so instead of failing when the ledger cannot be read', async () => {
     const { stagingDir, wikiRoot } = await fixtureRoot();
     const markdown = await buildReportContext({

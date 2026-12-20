@@ -4,21 +4,21 @@
 // offers the checkable predictions first in Stage 2.5 and again in Stage 4, and
 // prediction-evidence.js looks the same targets up.
 
-import baseRegistry from '../sources/registry.js';
-
-// Projects the predictions call by bare name. Those with a feed come from the
-// registry; these two have none.
+// Projects the predictions call by bare name, lowercased. Listed by hand, not
+// derived from the feed registry: dropping a feed must not make its pending
+// predictions uncheckable, and a name that is also a common word or a platform
+// ("ROCm", "Cosmos") must not match.
 const REPO_BY_NAME = new Map([
+  ['vllm', 'vllm-project/vllm'],
+  ['lmcache', 'LMCache/LMCache'],
   ['sglang', 'sgl-project/sglang'],
   ['llama.cpp', 'ggml-org/llama.cpp'],
+  ['stable-diffusion.cpp', 'leejet/stable-diffusion.cpp'],
+  ['diffusers', 'huggingface/diffusers'],
+  ['comfyui', 'Comfy-Org/ComfyUI'],
+  ['fastvideo', 'hao-ai-lab/FastVideo'],
+  ['openvino', 'openvinotoolkit/openvino'],
 ]);
-for (const m of JSON.stringify(baseRegistry).matchAll(
-  /github\.com\/([\w.-]+\/([\w.-]+))\/(?:releases|commits)/g,
-)) {
-  REPO_BY_NAME.set(m[2].toLowerCase(), m[1]);
-}
-// In a prediction "ROCm" is the platform ("a ROCm wheel"), not the repo.
-REPO_BY_NAME.delete('rocm');
 
 // Ledger key (data/leaderboard-snapshots.json) of each board, by its names.
 export const BOARDS = {

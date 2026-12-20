@@ -146,19 +146,20 @@ describe('collectEvidence', () => {
     const model = (id, downloads) => ({
       id,
       downloads,
+      downloadsAllTime: downloads * 2,
       likes: 5,
       createdAt: '2026-12-03T02:45:46.000Z',
     });
     const lines = await evidence(entry('Qwen/Qwen4-35B-A3B 的下載數。'), {
       huggingFace: async (path) =>
-        path === 'models/Qwen/Qwen4-35B-A3B'
+        path.startsWith('models/Qwen/Qwen4-35B-A3B?')
           ? model('Qwen/Qwen4-35B-A3B', 10)
           : [model('unsloth/Qwen4-35B-A3B-GGUF', 900)],
     });
     expect(lines[0]).toBe(
-      'Hugging Face today: Qwen/Qwen4-35B-A3B (10 downloads, 5 likes, created 2026-12-03)',
+      'Hugging Face today: Qwen/Qwen4-35B-A3B (20 downloads in total, 10 in the last 30 days, 5 likes, created 2026-12-03)',
     );
-    expect(lines[1]).toContain('unsloth/Qwen4-35B-A3B-GGUF (900 downloads');
+    expect(lines[1]).toContain('unsloth/Qwen4-35B-A3B-GGUF (1800 downloads in total');
   });
 
   it('shows a leaderboard as last published and as of today', async () => {

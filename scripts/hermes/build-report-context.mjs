@@ -157,7 +157,10 @@ async function duePredictionLines(date, { evidence, ...opts }) {
     if (provenance === 'unavailable') return ['- none (prediction ledger unavailable)'];
     const due = selectDue(rewindDay(ledger.predictions, date), date);
     if (due.length === 0) return ['- none due'];
-    const found = await collectEvidence(due, evidence);
+    const found = await collectEvidence(due, evidence).catch((error) => {
+      console.error(`[build-report-context] prediction evidence skipped: ${error.message}`);
+      return new Map();
+    });
     return due.flatMap((e) => [
       `- \`${e.id}\` (issued ${e.issued}; due ${e.resolution_date}) — ${oneLine(e.text, 600)}`,
       ...(found.get(e.id) ?? []).map((line) => `  - evidence: ${line}`),
