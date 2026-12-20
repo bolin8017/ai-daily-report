@@ -127,6 +127,8 @@ describe('release and commit block rules', async () => {
     ['lightx2v-commits', 'docs: announce SenseNova-Realita V1.0 support (#1800)'],
     ['sageattention-commits', 'Merge pull request #412 from tgghzyh/fix/sageattn-smooth-k'],
     ['ggml-cuda-commits', 'cuda, ggml : fix compiler warnings (#34896)'],
+    // Commit feeds pad their titles with a newline and spaces.
+    ['ggml-cuda-commits', '\n        Revert "CUDA: few-row MMQ for MXFP4"\n    '],
     ['ggml-sycl-commits', 'sycl : support add() ut for f16_fp32 to fix the ut crash (#34567)'],
   ])('%s drops %s', (id, title) => expect(blocks(id, title)).toBe(true));
 

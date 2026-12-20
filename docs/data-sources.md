@@ -95,6 +95,8 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 | OpenVINO Releases | `https://github.com/openvinotoolkit/openvino/releases.atom` | 大廠技術 | 10 |
 | AMD ROCm Blog | `https://rocm.blogs.amd.com/blog/atom.xml` | 大廠技術 | 10 |
 | ROCm Releases | `https://github.com/ROCm/ROCm/releases.atom` | 大廠技術 | 10 |
+| DirectX Developer Blog | `https://devblogs.microsoft.com/directx/feed/` | 大廠技術 | 10 |
+| Chips and Cheese | `https://chipsandcheese.com/feed` | 大廠技術 | 20 |
 
 > 2026-09-11 新增後四者（加速器廠商的影像/影片角度）。操作者要求追蹤 Intel / AMD / NVIDIA 在影片圖片領域的動作，兩個面向都要：**硬體與 runtime 支援**（我的卡能不能跑、跑多快）以及**廠商自家的影像模型**。三家都沒有影像專屬的 feed，所以收的是領域通用 feed，由 `sections/tech/curator.md` 的「廠商硬體 / runtime 這一側」規則把範圍收回影像/影片相關項目；其餘照一般 `vendor` 標準審。
 >
@@ -109,6 +111,7 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 | 名稱 | URL | 上限 |
 |---|---|---|
 | aiDAPTIV-Phison Releases | `https://github.com/aiDAPTIV-Phison/aiDAPTIV/releases.atom` | 10 |
+| StorageReview | `https://www.storagereview.com/feed` | 30 |
 
 > Phison Blog / vLLM Releases / LMCache Releases / SK Hynix News / BlocksAndFiles 透過 theme 的 `phison_overlay` 提供，見 §5。
 >
@@ -137,6 +140,24 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 > Sander Dieleman（10 筆，最新 2026-08-24）、fal Blog（7 筆，最新 2026-10-20）、Stable Diffusion Art（10 筆，最新 2026-11-19）是部落格。前兩者一兩個月才發一篇，時效範圍（只收發布日落在最近幾天內的項目）設為 30 天，否則 4 天的預設值下永遠進不了 curator。Stable Diffusion Art 的 `robots.txt` 從這台主機只拿到 Cloudflare 驗證頁（HTTP 403），讀不到內容，所以沒有查到明確禁止抓取的聲明；feed 本身用預設與 Miniflux 的 user agent 都回 200，因此保留。
 >
 > `hf_trending` 另外抓取 `text-to-image`、`text-to-video`、`image-to-video` 三個 trending 清單：與全站前 20 名的重疊分別是 1、0、1 個模型，三個清單彼此重疊 0 個，各自帶來 29 到 30 個新模型。staging 保留全站 15 個，加上最多 10 個只出現在這三個清單的模型（三個清單輪流取）。
+
+#### 1.3.7a 引擎層：kernel、attention、量化、步間快取（→ `tech.vendor`）
+
+| 名稱 | URL | 上限 |
+|---|---|---|
+| LightX2V Commits | `https://github.com/ModelTC/LightX2V/commits/main.atom` | 20 |
+| SageAttention Commits | `https://github.com/thu-ml/SageAttention/commits/main.atom` | 20 |
+| Cache-DiT Releases | `https://github.com/vipshop/cache-dit/releases.atom` | 10 |
+| ggml CUDA / HIP Commits | `https://github.com/ggml-org/llama.cpp/commits/master/ggml/src/ggml-cuda.atom` | 20 |
+| ggml SYCL Commits | `https://github.com/ggml-org/llama.cpp/commits/master/ggml/src/ggml-sycl.atom` | 20 |
+
+> 2026-12-20 新增這 5 個，加上 DirectX Developer Blog、Chips and Cheese（§1.3.5）與 StorageReview（§1.3.6）。原因：讀者的工作在影像與影片模型底下的引擎層，但到 2026-12-20 為止的 20 份報告共 1,146 則，提到 SYCL 的只有 7 則、Wan 6 則，提到 agent 的有 164 則。
+>
+> 同日實測的更新量：LightX2V 14 天 38 個 commit（提交），SageAttention 30 天 6 個，Cache-DiT 30 天 10 個 release（發行版，一半是 `+cu13` 安裝檔）。llama.cpp 整個 repo 14 天有 523 個 commit，所以只追 CUDA（同時是 HIP 的來源）與 SYCL 兩個後端目錄的 commit feed。
+>
+> 標題看不出做法的項目（文件、測試、重構、編譯警告、安裝檔重包）由 `blockFilterEntryRules` 在 Miniflux 抓取時濾掉，規則用真實標題寫成測試，放在 `tests/sources-registry.test.js`。
+>
+> 評估後不收：`ROCm/rocm-libraries`（14 天 601 個 commit）、`intel/llvm` releases（多半是每日建置標籤），以及 Wan2.2、LTX-2、ComfyUI-WanVideoWrapper（到 2026-12-20 的 30 天內最多 1 個 commit，新模型由 `hf_trending` 涵蓋）。
 
 #### 1.3.7b 影片生成（→ `tech.vendor` / `tech.models`）
 
@@ -250,6 +271,8 @@ Topics 由 `themes/ai-builder/interests.yaml`（interest-subscription registry�
 | LMCache Releases | `https://github.com/LMCache/LMCache/releases.atom` | kv-cache-research | 10 |
 | SK Hynix News | `https://news.skhynix.com/feed/` | ssd-vendor | 10 |
 | BlocksAndFiles | `https://www.blocksandfiles.com/?lab_viewport=rss` | ssd-vendor | 10 |
+
+> vLLM 與 LMCache 自 2026-12-20 起只收正式版：rc（候選版）、每日建置（nightly）與各平台安裝檔由 `sources.yaml` 裡的 `blockFilterEntryRules` 濾掉。在那之前，LMCache 的一個 rc 版本會以多則項目連續出現在日報裡。
 
 ### 5.2 額外 GitHub Topics
 

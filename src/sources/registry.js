@@ -395,7 +395,7 @@ export default [
     {
       homepageUrl: 'https://github.com/ggml-org/llama.cpp/commits/master/ggml/src/ggml-cuda',
       blockFilterEntryRules:
-        'EntryTitle=(?i)compiler warning|\\bwarnings\\b|\\but\\b|^\\s*(ci|docs|sync|release)\\b|^revert',
+        'EntryTitle=(?i)compiler warning|\\bwarnings\\b|\\but\\b|^\\s*(ci|docs|sync|release|revert)\\b',
     },
   ),
   rss(
@@ -406,7 +406,7 @@ export default [
     {
       homepageUrl: 'https://github.com/ggml-org/llama.cpp/commits/master/ggml/src/ggml-sycl',
       blockFilterEntryRules:
-        'EntryTitle=(?i)compiler warning|\\bwarnings\\b|\\but\\b|^\\s*(ci|docs|sync|release)\\b|^revert',
+        'EntryTitle=(?i)compiler warning|\\bwarnings\\b|\\but\\b|^\\s*(ci|docs|sync|release|revert)\\b',
     },
   ),
 
