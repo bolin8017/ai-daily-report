@@ -106,6 +106,9 @@ run_curator() {
   local out_file="$CURATED_DIR/$section.json"
 
   echo "[curate.sh] starting $section (model=$MODEL)"
+  # data/staging survives from run to run, and merge reports every sidecar it
+  # finds: a repair that ran days ago must not be reported as today's.
+  rm -f "$LOG_DIR/$section.meta.json" "$LOG_DIR/$section.repair.meta.json"
 
   # Assemble the complete single-turn prompt: curator rules + the section's
   # staging inputs (manifest `inputs`) inlined + the execute instruction.
