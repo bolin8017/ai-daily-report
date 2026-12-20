@@ -2,6 +2,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectEvidence } from '../../src/lib/prediction-evidence.js';
 import { loadPredictions, rewindDay, selectDue } from '../../src/lib/predictions.js';
 
 const DEFAULT_SECTIONS = ['discoveries', 'pulse', 'market', 'tech'];
@@ -148,17 +149,19 @@ async function selectedMarkdownBlocks({ file, evidenceText, limit, emptyLabel })
 
 // Past predictions whose resolution date has arrived, from the repo-owned
 // ledger (data/predictions.json) — the only part of it the synthesizer sees.
-// Fail-soft: a ledger problem must never cost the day's report.
-function duePredictionLines(date, opts) {
+// Each is followed by what the evidence lookup found for it. Fail-soft: a
+// ledger or lookup problem must never cost the day's report.
+async function duePredictionLines(date, { evidence, ...opts }) {
   try {
     const { ledger, provenance } = loadPredictions(date, opts);
     if (provenance === 'unavailable') return ['- none (prediction ledger unavailable)'];
     const due = selectDue(rewindDay(ledger.predictions, date), date);
     if (due.length === 0) return ['- none due'];
-    return due.map(
-      (e) =>
-        `- \`${e.id}\` (issued ${e.issued}; due ${e.resolution_date}) — ${oneLine(e.text, 600)}`,
-    );
+    const found = await collectEvidence(due, evidence);
+    return due.flatMap((e) => [
+      `- \`${e.id}\` (issued ${e.issued}; due ${e.resolution_date}) — ${oneLine(e.text, 600)}`,
+      ...(found.get(e.id) ?? []).map((line) => `  - evidence: ${line}`),
+    ]);
   } catch (error) {
     console.error(`[build-report-context] prediction ledger skipped: ${error.message}`);
     return ['- none (prediction ledger unavailable)'];
@@ -232,7 +235,7 @@ export async function buildReportContext({
     '',
     '## Predictions due for resolution',
     '',
-    ...duePredictionLines(date, predictions),
+    ...(await duePredictionLines(date, predictions)),
     '',
     '## Do-not-repeat warnings',
     '- Do not frame arXiv shared `published` timestamps as same-day research bursts.',

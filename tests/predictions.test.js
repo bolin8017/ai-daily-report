@@ -91,7 +91,7 @@ describe('entriesFromSignals', () => {
 });
 
 describe('selectDue', () => {
-  it('offers only pending predictions whose date has arrived, oldest first, capped', () => {
+  it('offers only pending predictions whose date is over, oldest first, capped', () => {
     const entries = [
       entry('2026-01-01', 'late', '2026-02-20'),
       entry('2026-01-01', 'future', '2026-09-01'),
@@ -104,9 +104,21 @@ describe('selectDue', () => {
     expect(selectDue(entries, '2026-03-01').map((e) => e.id)).toEqual([
       '2026-01-02:early',
       '2026-01-01:late',
-      '2026-01-01:today',
     ]);
-    expect(selectDue(entries, '2026-03-01', 2)).toHaveLength(2);
+    expect(selectDue(entries, '2026-03-01', 1)).toHaveLength(1);
+    // The 07:00 run of the due date itself is too early for a `miss`.
+    expect(selectDue(entries, '2026-03-02').map((e) => e.id)).toContain('2026-01-01:today');
+  });
+
+  it('offers what can be looked up before older ones that cannot, once', () => {
+    const checkable = (extra) => ({
+      ...entry('2026-01-01', 'repo', '2026-02-25', extra),
+      text: 'LMCache 會在 2026-02-25 前發布 v0.6.0 正式版。',
+    });
+    const news = entry('2026-01-01', 'news', '2026-02-20');
+    const ids = (entries) => selectDue(entries, '2026-03-01').map((e) => e.id.slice(11));
+    expect(ids([news, checkable()])).toEqual(['repo', 'news']);
+    expect(ids([news, checkable({ unclear_on: ['2026-02-27'] })])).toEqual(['news', 'repo']);
   });
 
   it('caps at MAX_DUE_PER_DAY by default', () => {

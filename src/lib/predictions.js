@@ -25,6 +25,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { atomicWriteFileSync } from './fs-atomic.js';
+import { isCheckable } from './prediction-targets.js';
 import { gitShowBranchFile } from './seen-items.js';
 
 export const DEFAULT_LEDGER_PATH = 'data/predictions.json';
@@ -139,23 +140,28 @@ const closeUnjudged = (e, date, closed_reason) =>
   });
 
 /**
- * Pending predictions whose resolution date has arrived and is still inside
- * the judging window, earliest resolution date first — the ones closest to
- * expiring unjudged — capped. One answered `unclear` waits from that answer's
- * date, so it goes to the back instead of being re-asked the next morning.
+ * Pending predictions whose resolution date is over and still inside the
+ * judging window, capped. The run is at 07:00, so one due today still has the
+ * day to come true and is offered tomorrow. Those Stage 2.5 can look up
+ * (prediction-targets.js) come first, once each: a lump is far larger than the
+ * cap, and an offer without evidence nearly always ends `unclear`. Then by
+ * earliest resolution date, the closest to expiring unjudged. One answered
+ * `unclear` waits from that answer's date, so it goes to the back instead of
+ * being re-asked the next morning.
  * @param {object[]} entries already rewound to `date`
  */
 export function selectDue(entries, date, cap = MAX_DUE_PER_DAY) {
   const since = (e) => e.unclear_on.at(-1) ?? e.resolution_date;
+  const tier = (e) => (e.unclear_on.length === 0 && isCheckable(e.text) ? 0 : 1);
   return entries
     .filter(
       (e) =>
         e.status === 'pending' &&
         DATE_RE.test(e.resolution_date) &&
-        e.resolution_date <= date &&
+        e.resolution_date < date &&
         !isPastWindow(e, date),
     )
-    .sort((a, b) => (since(a) + a.id < since(b) + b.id ? -1 : 1))
+    .sort((a, b) => tier(a) - tier(b) || (since(a) + a.id < since(b) + b.id ? -1 : 1))
     .slice(0, cap);
 }
 

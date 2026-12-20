@@ -174,6 +174,27 @@ describe('build-report-context', () => {
     expect(markdown).not.toContain('pred-9'); // already resolved
   });
 
+  it('puts the looked-up evidence under the prediction it belongs to', async () => {
+    const { root, stagingDir, wikiRoot, predictions } = await fixtureRoot();
+    const ledgerPath = path.join(root, 'one.json');
+    const ledger = JSON.parse(await readFile(predictions.ledgerPath, 'utf8'));
+    const [one] = ledger.predictions;
+    await writeJson(ledgerPath, {
+      ...ledger,
+      predictions: [{ ...one, text: 'GPT-5.2 tops tau2-bench.' }],
+    });
+    const boards = { tau2: [{ model_id: 'RAFT', rank: 1, score: 1 }] };
+    const markdown = await buildReportContext({
+      date: '2026-06-03',
+      stagingDir,
+      wikiRoot,
+      predictions: { ...predictions, ledgerPath, evidence: { boards, stagedBoards: {} } },
+    });
+    expect(markdown).toContain(
+      'GPT-5.2 tops tau2-bench.\n  - evidence: leaderboard tau2 as of the last published report: #1 RAFT\n',
+    );
+  });
+
   it('says so instead of failing when the ledger cannot be read', async () => {
     const { stagingDir, wikiRoot } = await fixtureRoot();
     const markdown = await buildReportContext({
