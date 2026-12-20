@@ -70,11 +70,17 @@ A repo passes only if you can write a one-sentence selling point that is:
 4. **Domain ≠ mechanism:** a familiar mechanism applied to a new domain is **not** novel — the twist
    must be in the mechanism itself, not just the application domain.
 
-5. **Scope guard:** outside AI/agent/RAG/MCP/VLM/inference/dev-tooling (fonts, charting libs, ASCII art,
+5. **Scope guard:** outside AI/image and video generation/GPU inference engines/agent/RAG/MCP/VLM/inference/dev-tooling (fonts, charting libs, ASCII art,
    mirrors) → **fail** as out-of-scope. No category debate.
 
 6. **Ignore prestige:** author/org reputation (NVIDIA, Apple, Anthropic, Google DeepMind…) is not
    evidence of novelty — apply (a)/(b)/(c) identically to all repos.
+
+7. **Bar by topic.** The reader works on GPU inference for image and video models and on new uses of SSDs
+   in AI systems. A repo there (diffusion runtimes and nodes, CUDA / HIP / SYCL kernels, quantization,
+   offload, SSD or NVMe I/O for models) passes with a concrete improvement, `novelty_strength` 1. Agent,
+   MCP, RAG and coding-assistant tooling is a secondary interest with a daily flood of look-alikes: it
+   passes only with a genuinely new mechanism, `novelty_strength` 2 or 3.
 
 ### dev_watch nuance
 

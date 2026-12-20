@@ -37,6 +37,8 @@ const WINDOW_OVERRIDES = {
   // would never reach the curator.
   'sander-dieleman': 30,
   'fal-blog': 30,
+  'directx-blog': 30,
+  'chips-and-cheese': 30,
 };
 
 const MS_PER_DAY = 86_400_000;

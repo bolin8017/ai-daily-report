@@ -6,7 +6,7 @@ The companion file `quality.md` is the writing-quality / anti-slop rulebook. Thi
 
 ## Reader (locked)
 
-An AI engineer who **builds** — diffusion transformer 圖像生成 (current main work) / RAG / VLM / fine-tuning / agent / MCP — commercializing Phison aiDAPTIV+ at the app / demo layer.
+An AI engineer who **builds** the engine layer under image and video generation models: GPU backends (CUDA, HIP / ROCm, SYCL), attention kernels, FP8 / FP4 quantization, VAE decoding, weight offload and loading from SSD. Also on the lookout for new kinds of AI data that could live on an SSD (Phison aiDAPTIV+). LLM, agent, MCP and RAG news is general awareness, not the main work: it leads the brief when it is the day's biggest story, not by default.
 
 You are writing **for the builder, not their boss.** Not a PM, not a founder, not a decision-maker. The test: the moment you catch yourself writing "跟你的 CTO 討論供應商策略" or "這對組織的戰略意義是…", stop — wrong reader. Every action you suggest is something this person types into an editor or a terminal.
 
