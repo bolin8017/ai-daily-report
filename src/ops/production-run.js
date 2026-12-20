@@ -242,39 +242,78 @@ export function collectHealth(stagingDir, date) {
 // deadline is sitting in the credential file the whole time — so read it and
 // say it out loud. Cross-day state (star-history, seen-repos) makes a missed
 // day unrecoverable after 24h, which is why a week of warning matters.
+//
+// Since 2026-12-20 the host can run on a one-year token from `claude
+// setup-token` instead (CLAUDE_CODE_OAUTH_TOKEN in .env, which wins over the
+// stored login). The token is opaque and the command saves nothing, so its
+// deadline is the date the operator wrote next to it.
 const AUTH_WARN_DAYS = 7;
 
 /**
- * Read the claude credential's refresh-token deadline.
+ * Deadline of the credential `claude -p` will use: the setup-token when one is
+ * set, else the stored login's refresh token.
  *
- * Returns null when the file is missing or carries no deadline — an unknown
- * deadline must not be reported as a healthy one, and the pipeline runs fine
- * with no credential file at all when only Stage 1 is exercised.
+ * Returns null when there is no token and the credential file is missing or
+ * carries no deadline — an unknown deadline must not be reported as a healthy
+ * one, and the pipeline runs fine with no credential file at all when only
+ * Stage 1 is exercised. A token without a readable date comes back with null
+ * fields, which authWarning reports: nothing else would ever announce it.
  *
  * @param {string} [credentialsFile]
  * @param {number} [nowMs]
- * @returns {{refresh_expires_at: string, days_left: number}|null}
+ * @param {Record<string, string|undefined>} [env]
+ * @returns {{source: 'token'|'login', refresh_expires_at: string|null, days_left: number|null}|null}
  */
 export function authHealth(
   credentialsFile = path.join(os.homedir(), '.claude', '.credentials.json'),
   nowMs = Date.now(),
+  env = process.env,
 ) {
+  // An empty value counts as unset, as it does for the claude CLI.
+  if (env.CLAUDE_CODE_OAUTH_TOKEN) {
+    const date = env.CLAUDE_CODE_OAUTH_TOKEN_EXPIRES ?? '';
+    const expiresAt = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : Number.NaN;
+    if (!Number.isFinite(expiresAt)) {
+      return { source: 'token', refresh_expires_at: null, days_left: null };
+    }
+    return deadline('token', expiresAt, nowMs);
+  }
   const expiresAt = readJson(credentialsFile)?.claudeAiOauth?.refreshTokenExpiresAt;
-  if (!Number.isFinite(expiresAt)) return null;
+  return Number.isFinite(expiresAt) ? deadline('login', expiresAt, nowMs) : null;
+}
+
+function deadline(source, expiresAt, nowMs) {
   return {
+    source,
     refresh_expires_at: new Date(expiresAt).toISOString(),
     days_left: Math.floor((expiresAt - nowMs) / 86_400_000),
   };
 }
 
+// What the notices call the credential and how to renew it. A state file
+// written before `source` was recorded came from a login.
+function credential(auth) {
+  return auth?.source === 'token'
+    ? {
+        name: 'claude token',
+        renew:
+          'run `claude setup-token` and update CLAUDE_CODE_OAUTH_TOKEN and CLAUDE_CODE_OAUTH_TOKEN_EXPIRES in .env on the host',
+      }
+    : { name: 'claude login', renew: 'run /login on the host' };
+}
+
 function authWarning(auth) {
+  if (auth?.source === 'token' && auth.days_left == null) {
+    return 'CLAUDE_CODE_OAUTH_TOKEN_EXPIRES in .env is missing or not YYYY-MM-DD — set it to the date the claude token expires, or no warning will precede that day';
+  }
   if (!auth || !Number.isFinite(auth.days_left) || auth.days_left > AUTH_WARN_DAYS) return null;
   const date = auth.refresh_expires_at.slice(0, 10);
   const left =
     auth.days_left < 0
       ? `expired ${-auth.days_left} days ago (${date})`
       : `expires in ${auth.days_left} days (${date})`;
-  return `claude login ${left} — run /login on the host, or tomorrow's run fails at the first curator`;
+  const { name, renew } = credential(auth);
+  return `${name} ${left} — ${renew}, or tomorrow's run fails at the first curator`;
 }
 
 // Did this run die on expired auth? The four curators fan out in parallel, so
@@ -287,16 +326,18 @@ function isAuthFailure(stages) {
 }
 
 // The command is printed with this run's own state dir and wiki root so it can
-// be pasted as-is; the placeholders remain only for a state file written
+// be pasted as-is (--env-file: the runner itself does not load .env, and needs
+// the Pages dispatch token and the claude token from it); the placeholders remain only for a state file written
 // before the run recorded them. A run given no --wiki-root gets none back.
 function authFailureRemedy(latest) {
   if (!isAuthFailure(latest.stages)) return null;
   const wikiRoot = latest.wiki_root === undefined ? '<wiki>' : latest.wiki_root;
+  const { name, renew } = credential(latest.auth);
   return [
-    'this is an expired claude login, not a pipeline bug — only an interactive',
-    'login fixes it: run /login on the host, then recover the SAME day',
+    `this is an expired ${name}, not a pipeline bug — only a person can renew it:`,
+    `${renew}, then recover the SAME day`,
     '(staging inputs are gone tomorrow):',
-    `  node src/ops/production-run.js run --state-dir ${latest.state_dir ?? '<state-dir>'} \\`,
+    `  node --env-file=.env src/ops/production-run.js run --state-dir ${latest.state_dir ?? '<state-dir>'} \\`,
     `    ${wikiRoot ? `--wiki-root ${wikiRoot} ` : ''}--recover-from curate.discoveries`,
   ].join('\n');
 }
@@ -320,8 +361,9 @@ function lostStreak(latest) {
 function failureHeadline(latest) {
   if (!isAuthFailure(latest.stages)) return '[ai-daily-report production] FAILED';
   const lost = lostStreak(latest);
+  const { name, renew } = credential(latest.auth);
   return (
-    '[ai-daily-report production] ACTION REQUIRED: claude login expired — run /login on the host' +
+    `[ai-daily-report production] ACTION REQUIRED: ${name} expired — ${renew}` +
     (lost > 0 ? ` (day ${lost + 1}, ${lost} reports lost)` : '')
   );
 }
@@ -398,8 +440,8 @@ export function renderAuthWarning(latest) {
   return [
     `[ai-daily-report production] ACTION REQUIRED: ${authWarning(latest.auth)}`,
     `report_date: ${latest.report_date ?? '?'} (this run succeeded)`,
-    'only an interactive login renews it; every run after the deadline fails',
-    'until someone does, and a missed day cannot be regenerated later.',
+    'only a person can renew it; every run after the deadline fails until',
+    'someone does, and a missed day cannot be regenerated later.',
   ].join('\n');
 }
 
