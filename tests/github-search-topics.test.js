@@ -55,7 +55,9 @@ describe('shipped registry: search terms after the 2026-11-28 re-level', () => {
       'quantization',
       'image-editing',
       'ai-coding',
-      'agent-memory',
+      'rocm',
+      'sycl',
+      'inference-optimization',
     ];
     for (const topics of await everyDay()) expect(topics).toEqual(expect.arrayContaining(daily));
   });
@@ -74,9 +76,9 @@ describe('shipped registry: search terms after the 2026-11-28 re-level', () => {
     for (const term of dropped) expect(searched.has(term)).toBe(false);
   });
 
-  it('rotates code-generation and llm-memory instead of searching them daily', async () => {
+  it('rotates the secondary agent terms instead of searching them daily', async () => {
     const days = await everyDay();
-    for (const term of ['code-generation', 'llm-memory']) {
+    for (const term of ['code-generation', 'llm-memory', 'agent-memory', 'mcp', 'rag']) {
       const hits = days.filter((topics) => topics.includes(term)).length;
       expect(hits).toBeGreaterThan(0);
       expect(hits).toBeLessThan(days.length);

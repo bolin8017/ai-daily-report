@@ -62,6 +62,8 @@ phison_overlay:
             url: https://github.com/vllm-project/vllm/releases.atom
             sourceName: vllm-releases
             category: kv-cache-research
+            # Final releases only (rc tags and the proto package are dropped).
+            blockFilterEntryRules: 'EntryTitle=(?i)rc\d|^proto-'
         - provider: jina-reader
           config:
             url: https://github.com/vllm-project/vllm/releases
@@ -78,6 +80,9 @@ phison_overlay:
             url: https://github.com/LMCache/LMCache/releases.atom
             sourceName: lmcache-releases
             category: kv-cache-research
+            # Final releases only: no nightlies, rc tags or per-platform wheel
+            # entries ("Release v0.5.9 · Intel XPU (SYCL)").
+            blockFilterEntryRules: 'EntryTitle=(?i)^nightly|rc\d| · '
         - provider: jina-reader
           config:
             url: https://github.com/LMCache/LMCache/releases

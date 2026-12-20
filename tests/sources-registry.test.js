@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { listProviders } from '../src/fetchers/providers/_registry.js';
+import { resolveEffectiveSources } from '../src/lib/sources.js';
 import { ItemSchemas } from '../src/schemas/items/index.js';
 import { RegistrySchema } from '../src/schemas/source.js';
 import sources from '../src/sources/registry.js';
@@ -22,11 +23,11 @@ import '../src/fetchers/providers/native-rss.js';
 import '../src/fetchers/providers/rsshub.js';
 
 describe('source registry', () => {
-  it('all 68 sources validate against RegistrySchema', () => {
+  it('all 76 sources validate against RegistrySchema', () => {
     const result = RegistrySchema.safeParse(sources);
     if (!result.success) console.error(JSON.stringify(result.error.issues, null, 2));
     expect(result.success).toBe(true);
-    expect(sources).toHaveLength(68);
+    expect(sources).toHaveLength(76);
   });
 
   // Retired 2026-11-28: Epoch's ECI CSV no longer carries an HLE benchmark, and
@@ -99,4 +100,44 @@ describe('fastvideo-commits block rule', () => {
     'Add H3 support into Dreamverse (#1800)',
     'feat(mlx): add FastH3-8-Step-V2 DMD schedule and thermal-safe MLX inference',
   ])('keeps %s', (title) => expect(re.test(title)).toBe(false));
+});
+
+// Same translation for the engine-layer feeds and the two overlay rules, pinned
+// on real titles sampled 2026-12-20.
+describe('release and commit block rules', async () => {
+  const effective = await resolveEffectiveSources();
+  const blocks = (id, title) => {
+    const rule = effective.find((s) => s.id === id).chain[0].config.blockFilterEntryRules;
+    const [field, pattern] = rule.split(/=(.*)/s);
+    expect(field).toBe('EntryTitle');
+    const flags = pattern.startsWith('(?i)') ? 'i' : '';
+    return new RegExp(pattern.replace(/^\(\?i\)/, ''), flags).test(title);
+  };
+
+  it.each([
+    ['lmcache-releases', 'v0.6.0rc2'],
+    ['lmcache-releases', 'Release v0.6.0rc2 · Intel XPU (SYCL)'],
+    ['lmcache-releases', 'Release v0.5.9 · ROCm (gfx942, gfx950)'],
+    ['lmcache-releases', 'Nightly 2026-12-20 · CUDA 13.0'],
+    ['vllm-releases', 'v0.36.0rc1'],
+    ['vllm-releases', 'proto-v0.7.0: vllm-proto 0.7.0'],
+    ['cache-dit-releases', 'v1.5.10+cu13: feat(cache): migrate v2 normalization (#1551)'],
+    ['lightx2v-commits', 'Update README (#1837)'],
+    ['lightx2v-commits', 'Remove benchmark and profiling tests (#1833)'],
+    ['lightx2v-commits', 'docs: announce SenseNova-Realita V1.0 support (#1800)'],
+    ['sageattention-commits', 'Merge pull request #412 from tgghzyh/fix/sageattn-smooth-k'],
+    ['ggml-cuda-commits', 'cuda, ggml : fix compiler warnings (#34896)'],
+    ['ggml-sycl-commits', 'sycl : support add() ut for f16_fp32 to fix the ut crash (#34567)'],
+  ])('%s drops %s', (id, title) => expect(blocks(id, title)).toBe(true));
+
+  it.each([
+    ['lmcache-releases', 'v0.5.9'],
+    ['vllm-releases', 'v0.35.0'],
+    ['cache-dit-releases', 'v1.5.10'],
+    ['lightx2v-commits', 'Support 4090 offload in Relayvsr (#1839)'],
+    ['lightx2v-commits', 'perf(minimax_h3): allow aiter_attn in the video VAE (#1776)'],
+    ['sageattention-commits', 'Use int64 element offsets in the Triton kernels'],
+    ['ggml-cuda-commits', 'CUDA/HIP: optimize the masking kernel for sparse tile fattn (#32741)'],
+    ['ggml-sycl-commits', 'sycl: bring scalar transpose to SYCL (#34236)'],
+  ])('%s keeps %s', (id, title) => expect(blocks(id, title)).toBe(false));
 });

@@ -52,6 +52,9 @@
 # Re-curated 2026-09-09: video-generation added as core, local-diffusion-runtime
 # as rotating — the operator wants a newly-released video-gen technique to reach
 # the next morning's brief.
+# Re-curated 2026-12-20: the operator's focus is the engine layer of image /
+# video generation (GPU backends, attention, quantization, VAE, offload) and new
+# uses of SSDs in AI systems. Agents dropped to a secondary interest.
 # Re-levelled 2026-11-28 by measured yield (published 新發現 picks whose repo
 # carries the term, over the 70 days to 2026-11-28):
 #   - promoted rotating → core: local-llm (39 picks in 28 searched days),
@@ -69,8 +72,8 @@
 # day. This is the only place the number lives; the code reads it. The picks
 # are a date-indexed round-robin over the rotating ids in sorted order, so with
 # R such interests each one is searched exactly `rotating_per_day` days in
-# every R, and never waits more than ceil(R / rotating_per_day) days (8 of 19
-# → 8 days in every 19, at most 3 days apart). Adding, removing or renaming a
+# every R, and never waits more than ceil(R / rotating_per_day) days (8 of 24
+# → 8 days in every 24, at most 3 days apart). Adding, removing or renaming a
 # rotating interest re-phases the rotation from that day on; coverage stays
 # even. Reordering this file changes nothing.
 rotation:
@@ -95,17 +98,22 @@ rotation:
 #     median 6 per 2 days, 3.4 per day (34 over the 10 days that had
 #     submissions), so 3. Re-measure before raising it.
 arxiv_domains:
+  # Halved 2026-12-20 when agents became a secondary interest; the slots go to
+  # the other domains.
+  agents:
+    quota: 4
   storage:
     categories: [cs.AI, cs.CL, cs.LG, cs.IR, cs.CV, cs.AR, cs.DC, cs.OS, cs.PF]
     quota: 3
 
 interests:
-  # ── Agents  (PRIMARY focus — current main work) → CORE ────────────────
+  # ── Agents  (secondary since 2026-12-20: general and coding agents → CORE,
+  #    memory / workflows / multi-agent / MCP → ROTATING) ─────────────────
   agent:              { level: core,     label: "AI Agent",                github: [agent, ai-agent],            domain: agents, arxiv: ["LLM agent", agentic], headlines: [Agent, 代理式, 代理人, AI代理, 智慧體] }
-  agent-memory:       { level: core,     label: "Agent 記憶體/記憶管理",    github: [agent-memory],               domain: agents, arxiv: ["agent memory", "long-term memory", "memory-augmented", "episodic memory"] }
-  agent-applications: { level: core,     label: "Agent 應用 / agentic 工作流", github: [autonomous-agents, ai-agent], domain: agents, arxiv: ["agentic workflow", "LLM agents", "autonomous agent", "tool use"] }
-  multi-agent:        { level: core,     label: "多 Agent 協作",            github: [multi-agent],                domain: agents, arxiv: ["multi-agent", "multi agent"] }
-  mcp:                { level: core,     label: "MCP (Model Context Protocol)", github: [mcp, model-context-protocol], domain: agents, arxiv: ["model context protocol"], headlines: [MCP] }
+  agent-memory:       { level: rotating, label: "Agent 記憶體/記憶管理",    github: [agent-memory],               domain: agents, arxiv: ["agent memory", "long-term memory", "memory-augmented", "episodic memory"] }
+  agent-applications: { level: rotating, label: "Agent 應用 / agentic 工作流", github: [autonomous-agents], domain: agents, arxiv: ["agentic workflow", "LLM agents", "autonomous agent", "tool use"] }
+  multi-agent:        { level: rotating, label: "多 Agent 協作",            github: [multi-agent],                domain: agents, arxiv: ["multi-agent", "multi agent"] }
+  mcp:                { level: rotating, label: "MCP (Model Context Protocol)", github: [mcp, model-context-protocol], domain: agents, arxiv: ["model context protocol"], headlines: [MCP] }
   ai-coding:          { level: core,     label: "AI 寫程式 / coding agents", github: [ai-coding],                  domain: agents, arxiv: ["code generation", "coding agent", "code LLM"] }
   # Split out 2026-11-28: as core terms these two yielded 2 picks each in 70
   # days. GitHub search only — their arxiv keywords stay with agent-memory and
@@ -113,24 +121,31 @@ interests:
   llm-memory:         { level: rotating, label: "LLM 記憶 (GitHub topic)",  github: [llm-memory],                 arxiv: [] }
   code-generation:    { level: rotating, label: "程式碼生成 (GitHub topic)", github: [code-generation],            arxiv: [] }
 
-  # ── Foundational for agents → CORE ────────────────────────────────────
-  rag:                { level: core,     label: "RAG / 檢索增強",           github: [rag],                        domain: agents, arxiv: [retrieval, RAG, "retrieval-augmented"], headlines: [RAG] }
+  # ── Foundational: LLM → CORE, RAG → ROTATING (2026-12-20) ─────────────
+  rag:                { level: rotating, label: "RAG / 檢索增強",           github: [rag],                        domain: agents, arxiv: [retrieval, RAG, "retrieval-augmented"], headlines: [RAG] }
   llm:                { level: core,     label: "LLM (通用)",              github: [llm],                        domain: agents, arxiv: ["large language model"], headlines: [AI, 人工智慧, LLM, 語言模型, 生成式, 模型, Token, 算力] }
 
   # ── Diffusion / 圖像生成  (current main work, 2026-07-24) → CORE ──────
-  diffusion:          { level: core,     label: "擴散 / 圖像生成 (DiT)",    github: [diffusion-models, text-to-image, image-generation, image-editing], domain: generation, arxiv: ["diffusion transformer", DiT, diffusion, "image generation", "text-to-image", "flow matching", "rectified flow", "latent diffusion"] }
+  diffusion:          { level: core,     label: "擴散 / 圖像生成 (DiT)",    github: [diffusion-models, text-to-image, image-generation, image-editing], domain: generation, arxiv: ["diffusion transformer", DiT, diffusion, "image generation", "text-to-image", "flow matching", "rectified flow", "latent diffusion", "few-step", "step distillation", "feature caching"] }
 
   # ── 影片生成  (2026-09-09) → CORE ──────────────────────────────────────
   # The operator wants a newly-released video-gen technique in the next
   # morning's brief. `core` (not rotating) is the requirement: a rotating
-  # interest is searched 8 days in every 19 and can wait up to 3 days between
+  # interest is searched 8 days in every 24 and can wait up to 3 days between
   # searches, which cannot meet a next-morning bar.
-  video-generation:   { level: core,     label: "影片生成 (video diffusion)", github: [video-generation, text-to-video, image-to-video, video-diffusion], domain: generation, arxiv: ["video generation", "video diffusion", "text-to-video", "image-to-video", "temporal consistency", "video acceleration"] }
+  video-generation:   { level: core,     label: "影片生成 (video diffusion)", github: [video-generation, text-to-video, image-to-video, video-diffusion], domain: generation, arxiv: ["video generation", "video diffusion", "text-to-video", "image-to-video", "temporal consistency", "video acceleration", "reference-to-video"] }
 
   # ── 本地 diffusion 執行環境 (ComfyUI / sdcpp) → CORE (2026-11-28) ──────
   # `stable-diffusion` rides along with the interest; its own yield was not
   # measured separately.
   local-diffusion-runtime: { level: core,     label: "本地 diffusion 執行環境", note: "source-backed: comfy-blog, comfyui-releases, sdcpp-releases", github: [comfyui, comfyui-nodes, stable-diffusion], arxiv: [] }
+
+  # ── GPU 推論引擎 / 後端  (2026-12-20) → CORE ──────────────────────────
+  # Repos created in the 30 days to 2026-12-20 with >40 stars: rocm 6, sycl 2,
+  # inference-optimization 3, mostly inference engines. Tried and left out:
+  # cuda (26, with several apparent cracked-software repos), lora (6) and ggml
+  # (2), mostly unrelated.
+  gpu-inference-engines: { level: core,     label: "GPU 推論引擎 / 後端 (ROCm/SYCL)", note: "source-backed: lightx2v-commits, ggml-cuda-commits, ggml-sycl-commits, sageattention-commits, cache-dit-releases", github: [rocm, sycl, inference-optimization], arxiv: [] }
 
   # ── 本地推論 / 量化  (promoted 2026-11-28, measured yield) → CORE ──────
   quantization:       { level: core,     label: "量化",                    github: [quantization],               domain: efficiency, arxiv: [quantization, "low-bit", FP8, INT8] }
