@@ -1,0 +1,745 @@
+{
+  "schema_version": 2.1,
+  "date": "2026-12-22",
+  "meta": {
+    "run_id": "29069435-74a9-44b2-86cf-77df38878002",
+    "pipeline_version": "b1ee037",
+    "model": "claude-opus-5-5",
+    "generated_at": "2026-12-21T23:08:13.807Z",
+    "source_health": {
+      "feeds": {
+        "ok": true,
+        "count": 4732
+      },
+      "trending": {
+        "ok": true,
+        "count": 15
+      },
+      "search": {
+        "ok": true,
+        "count": 481
+      },
+      "developers": {
+        "ok": true,
+        "count": 10
+      },
+      "leaderboards": {
+        "ok": true,
+        "count": 2
+      },
+      "mops": {
+        "ok": true,
+        "count": 2
+      },
+      "hf_trending": {
+        "ok": true,
+        "count": 109
+      },
+      "arxiv": {
+        "ok": true,
+        "count": 47
+      }
+    },
+    "feeds_sections": {
+      "pulse": 239,
+      "market": 228,
+      "tech": 108,
+      "shipped": 47
+    },
+    "degraded_sources": [
+      "anthropic-news"
+    ],
+    "stages": {
+      "curate.discoveries": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.3437589,
+        "duration_ms": 27969,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 3857,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 76280,
+        "is_error": false,
+        "session_id": "219e19b3-e4c6-4b07-b8a3-947a26678d57"
+      },
+      "curate.market": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.3316769,
+        "duration_ms": 14655,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 1922,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 78097,
+        "is_error": false,
+        "session_id": "c64a33c1-7ee7-4088-b375-95870e65dc03"
+      },
+      "curate.pulse": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.2599229,
+        "duration_ms": 22426,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 3625,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 55901,
+        "is_error": false,
+        "session_id": "59f70675-7216-4eb9-9ee8-14f7b34ec997"
+      },
+      "synthesize": {
+        "model": "claude-opus-5-5",
+        "cost_usd": 0.9820536,
+        "duration_ms": 175176,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 19816,
+        "cache_read_tokens": 3028,
+        "cache_creation_tokens": 73140,
+        "is_error": false,
+        "session_id": "a5ba0392-85d0-43e3-93cf-0a2a1681301a"
+      },
+      "curate.tech": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.2902389,
+        "duration_ms": 46277,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 6767,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 55625,
+        "is_error": false,
+        "session_id": "49273ebc-73a8-4754-aecd-dc70044bccf7"
+      },
+      "curate.tech.repair": {
+        "model": "claude-sonnet-5-5",
+        "cost_usd": 0.10265850000000001,
+        "duration_ms": 22251,
+        "num_turns": 3,
+        "input_tokens": 6,
+        "output_tokens": 3600,
+        "cache_read_tokens": 27305,
+        "cache_creation_tokens": 15979,
+        "is_error": false,
+        "session_id": "fb2ba84d-ce00-4334-aeec-5cf8a5e08976"
+      }
+    },
+    "total_cost_usd": 2.3103097,
+    "total_tokens": 39603,
+    "confidence": {
+      "band": "reliable",
+      "citation_coverage": 1,
+      "cited_signals": "4/4",
+      "unique_domains": 25,
+      "source_tier": 0.10204081632653061
+    },
+    "lint": {
+      "findings": [],
+      "counts": {}
+    }
+  },
+  "lead": {
+    "html": "<h3>2026-12-22 — 今日重點</h3><h4>MiniMax H3 同一天成了兩個引擎的優化對象</h4><p>LightX2V 的 #1848 同時改 MiniMax H3 的多卡推論與 VAE 解碼，stable-diffusion.cpp 的 #2676 同一天替它加上 CUDA kernel 融合。這不是 sdcpp 第一次針對 H3：12-07 到 12-21 合併的 77 個 commit 裡，已有 3 個標題點名 MiniMax H3，分別處理 adaptive token tiling 降 VRAM、重用 CUDA scratch buffer，以及 Spark-Attn。需求端在 Hugging Face trending 上看得到：DataifyResearch/Minimax-h3_Singularity_V3 累積 246,175 次下載，社群 merge 版直接標上 int8、w6a8、w4a8 量化。做 VAE 與記憶體路徑的人，現在最值得拿 H3 當量測用的工作負載。</p><h4>AMD 這週補上 GEMM 與 attention</h4><p>llama.cpp 的 #32741 重寫 sparse tile flash attention 的 masking kernel，並在 RDNA 與 CDNA 上啟用；stable-diffusion.cpp 的 #2667 讓 Vulkan 後端用 cooperative matrix 跑 AMD 的 BF16 GEMM。DiT 每個 step 的時間大多花在這兩類運算，兩條路徑在一週內都有了 AMD 版的快速路徑。我的解讀是兩者押的是同一件事，ROCm 部落格的 Ozaki GEMM 文章直接寫出了這個前提：低精度 matrix core 的吞吐成長快過 FP32，所以連 FP32 精度的 GEMM 都改用它來模擬。</p><h4>權重放不進 VRAM 之後，該省的是同步</h4><p>stable-diffusion.cpp 的 #2643 減少分段載入時，常駐權重與 LoRA 合併權重的同步次數；LightX2V 的 #1839 讓 Relayvsr 在 RTX 4090 上，把原本得常駐 VRAM 的權重移到主機端。sdcpp 在 12-18 合併的 #2639，則是在 RAM 與 VRAM 吃緊時避免重複載入權重。三筆都沒有動 kernel，改的是權重放在哪裡、搬幾次、等幾次。Linux 7.5 加快了 4K direct I/O 讀取；我的判斷是，整塊循序讀權重的路徑受益有限，以頁為單位的隨機讀（MoE expert、KV）比較有感。</p><h4>Opus 5.6 拿下 Artificial Analysis 前兩名</h4><p>Anthropic 同時推出 Opus 5.6 與 Sonnet 5.6，HN 上 790 分、216 則留言。Artificial Analysis Intelligence Index 上，Opus 5.6 的 Max 與 Xhigh 設定排第一、第二，High 設定也進了前五。HN 另一篇 583 分的文章主張 Fable 5.2 與 Opus 5.5 已經沒有使用理由，但同一份榜單上 Fable 5.2（Max）仍排第三，高於第四名的 GPT-6.3 Astra（Max）。要不要換模型，拿自己 repo 最近幾個已解決的 issue 在兩個模型上各重跑一次，會比看榜單準。</p>"
+  },
+  "signals": {
+    "focus": [
+      {
+        "id": "focus-minimax-h3-engine-target",
+        "title": "MiniMax H3 成為 diffusion 引擎共同的優化目標",
+        "body": "LightX2V（#1848，多卡推論與 VAE 解碼）和 stable-diffusion.cpp（#2676，CUDA kernel 融合）同一天優化 MiniMax H3。sdcpp 在 12-07 到 12-21 之間另有 3 個點名 H3 的 commit，處理 VRAM tiling、scratch buffer 重用和 Spark-Attn。Hugging Face trending 上，H3 衍生模型 Minimax-h3_Singularity_V3 有 246,175 次下載，Relic-Studios/DWD-UltraFrame 標明針對 RTX 3090 與 2K 影片。",
+        "mechanism": "社群衍生模型標著 RTX 3090、int8、w4a8，代表有一批使用者想在 24GB 級的卡上跑 H3。要讓它在那種卡上跑得動，引擎就得同時壓低 VRAM 峰值和 VAE 解碼時間；兩個專案的 commit 改的正是這兩處。",
+        "evidence": "LightX2V #1848 與 sdcpp #2676 的 source age 都是 1 天；sdcpp 的 #2541、#2605、#2591 分別在 12-07、12-13、12-12 合併。",
+        "cross_source": 3,
+        "product_opportunity": "在 24GB 卡上量 H3 2K 影片 VAE 解碼的峰值 VRAM，再對照 sdcpp 的 adaptive token tiling 做法，算出你的 VAE 路徑能省多少。",
+        "source_links": [
+          "vendor.0:lightx2v-fe5e0a8c",
+          "vendor.1:sdcpp-e368242a"
+        ]
+      },
+      {
+        "id": "focus-amd-matrix-core-paths",
+        "title": "AMD 的 attention 與 GEMM 快速路徑在一週內補齊",
+        "body": "llama.cpp #32741 重寫 sparse tile flash attention 的 masking kernel，並在 RDNA 與 CDNA 啟用（age 4 天）。stable-diffusion.cpp #2667 讓 Vulkan 後端以 cooperative matrix 處理 AMD 的 BF16 GEMM（age 2 天）。ROCm 部落格近期發表兩篇：Ozaki 方法用低精度 matrix core 模擬 FP32 精度的 GEMM（age 4 天）；KernelForge 讓 LLM agent 在固定時間預算內無人值守地最佳化單一 GPU kernel，採 MIT 授權（age 1 天）。",
+        "mechanism": "Ozaki 文章寫明低精度 matrix core 的吞吐成長快過 FP32；我的推論是，AMD 卡上的速度因此集中在 matrix core。Vulkan 的 cooperative matrix 不必經過 ROCm 就能碰到它，flash attention 的 masking kernel 則決定帶遮罩的 attention 能不能留在快速路徑上。sdcpp 建在 ggml 上，llama.cpp 這邊的 kernel 改動同步 ggml 之後，會流進 diffusion 這一側。",
+        "cross_source": 3,
+        "product_opportunity": "如果你的 HIP 後端還在用通用 GEMM，拿 sdcpp 的 Vulkan cooperative matrix 路徑當 RDNA3 上的效能基準，先量出差距再決定要不要自己寫 WMMA kernel。",
+        "source_links": [
+          "vendor.2:ggmlcuda-9eb67f8f",
+          "vendor.3:sdcpp-cfe66d91",
+          "vendor.4:rocm-blog-ozaki-gemm",
+          "vendor.6:rocm-blog-kernelforge"
+        ]
+      },
+      {
+        "id": "focus-offload-sync-cost",
+        "title": "權重 offload 的成本從頻寬轉到同步與重複載入",
+        "body": "stable-diffusion.cpp #2643 減少分段載入時常駐權重與 LoRA 合併權重的同步次數（age 3 天）；LightX2V #1839 讓 Relayvsr 在 RTX 4090 上把原本常駐 VRAM 的權重移到主機端（age 4 天）。sdcpp 12-18 的 #2639 在 RAM 與 VRAM 吃緊時避免重複載入權重。Linux 7.5 加快 4K direct I/O 讀取（age 1 天）。",
+        "mechanism": "權重一旦分段串流，每個同步點都會讓 GPU 停下來等搬運完成，重複載入則是把同一批 bytes 再付一次頻寬。sdcpp 這兩筆 commit 都在拿掉多餘的等待和搬運，沒有改運算本身。",
+        "cross_source": 3,
+        "product_opportunity": "用 Nsight Systems 或 rocprof 數出你的串流路徑每個 step 有幾次 stream synchronize 和 event wait，對照 sdcpp #2643 的做法，看哪些同步可以改成 event 相依。",
+        "source_links": [
+          "aidaptiv.0:lightx2v-a013679e",
+          "aidaptiv.1:sdcpp-a2888750",
+          "pulse.lobsters.2:lobsters-linux-7-5-faster-4k-direct-io-phoronix"
+        ]
+      }
+    ],
+    "sleeper": {
+      "id": "sleeper-amafloat-bf16-lossless",
+      "title": "58 stars 的 AmaFloat：BF16 權重無損壓縮少約 33%",
+      "body": "AmaLS367/AmaFloat 目前只有 58 stars，主打 BF16 權重無損壓縮：位元完全一致，權重記憶體少約 33%，decode 也更快。它說的 decode 更快是 memory-bound 的 LLM decode。DiT 每一步是 compute-bound，收益只會出現在權重從 SSD 或主機搬進 GPU 的那一段。",
+      "mechanism": "我的猜測是，33% 這個量級和 BF16 exponent 欄位在訓練後權重裡熵很低相符；DFloat11 先前就用 exponent 熵編碼做到約 30% 的無損壓縮。這點尚未從 AmaFloat 原始碼確認。對權重串流來說，每個 step 少讀三分之一的 bytes，只要 GPU 端解壓吞吐高過 SSD 到 GPU 的實際讀取頻寬，省下的 bytes 就直接變成省下的時間。",
+      "product_opportunity": "拿 AmaFloat 壓一份 DiT 權重，量 GPU 端解壓吞吐，和你 SSD 到 GPU 的實測讀取頻寬比較；解壓比較快，才值得接進串流路徑。",
+      "source_links": [
+        "discoveries.rising.0:AmaLS367/AmaFloat"
+      ]
+    },
+    "predictions": [
+      {
+        "id": "pred-2026-12-22-sdcpp-h3-vae",
+        "text": "到 2027-01-05，leejet/stable-diffusion.cpp 會合併至少一個標題同時提到 MiniMax H3 與 VAE（或 decode）的 commit。",
+        "resolution_date": "2027-01-05",
+        "status": "pending",
+        "rationale": "sdcpp 在 12-07 到 12-21 已有 3 個點名 MiniMax H3 的 commit，今天又加上 kernel 融合，但這些標題都沒提到 VAE；LightX2V 已經先動了 H3 的 VAE 解碼。"
+      },
+      {
+        "id": "pred-2026-12-22-lmcache-060-final",
+        "text": "到 2027-01-05，LMCache/LMCache 會發布 v0.6.0 正式版（非 rc）。",
+        "resolution_date": "2027-01-05",
+        "status": "pending",
+        "rationale": "v0.6.0rc1 在 12-08、rc2 在 12-17 發布；上一版 v0.5.9 從 rc3 到正式版只隔一天。"
+      },
+      {
+        "id": "pred-2026-12-22-aa-opus56-top1",
+        "text": "2027-01-05 的 Artificial Analysis Intelligence Index 第一名，仍是 Claude Opus 5.6 的某個設定。",
+        "resolution_date": "2027-01-05",
+        "status": "pending",
+        "rationale": "Opus 5.6 的 Max 與 Xhigh 今天包辦前兩名，第三名是同家的 Fable 5.2（Max）；要在兩週內翻盤，得有競爭者發布新模型並被收錄。"
+      }
+    ],
+    "prediction_updates": [
+      {
+        "id": "2026-12-07:pred-2026-12-07-sdcpp-h3-memory",
+        "text": "到 2026-12-21，stable-diffusion.cpp 會再合併至少一個標題提到 MiniMax H3，而且和記憶體、VRAM 或 tiling 有關的 commit。",
+        "status": "hit",
+        "note": "12-13 合併的 #2605「stabilize MiniMax-H3 timestep shapes and reuse CUDA scratch buffers」標題點名 MiniMax-H3，重用 CUDA scratch buffer 屬於記憶體配置，在期限內。",
+        "issued": "2026-12-07",
+        "resolution_date": "2026-12-21",
+        "source_report": "2026-12-07",
+        "rationale": "12 月 3 日到 6 日已經合併三個記憶體相關 commit，最新一個 adaptive token tiling 沒附實測數字，通常會有後續調整；HF trending 上 MiniMax H3 的 LoRA 與量化合併版下載量也很高，需求還在。",
+        "resolved_on": "2026-12-22",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-12-07:pred-2026-12-07-vllm-0350-final",
+        "text": "vLLM 會在 2026-12-21 前發布 v0.35.0 正式版（不是 rc）。",
+        "status": "hit",
+        "note": "vLLM 在 2026-12-08 發布 v0.35.0 正式版，晚於預測發出日、早於 12-21 期限。",
+        "issued": "2026-12-07",
+        "resolution_date": "2026-12-21",
+        "source_report": "2026-12-07",
+        "rationale": "今天最新的是 v0.35.0rc2，已經進入修硬體路徑問題的收尾階段；用 GitHub releases 頁面判定。",
+        "resolved_on": "2026-12-22",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      }
+    ],
+    "prediction_scoreboard": {
+      "hit": 9,
+      "miss": 3,
+      "unclear": 24,
+      "expired": 385,
+      "pending": 652
+    }
+  },
+  "discoveries": {
+    "rising": [
+      {
+        "id": "discoveries.rising.1:RNA4219/NemoSand",
+        "audience": "work",
+        "url": "https://github.com/RNA4219/NemoSand",
+        "name": "RNA4219/NemoSand",
+        "stars": 100,
+        "relevance": "把 DeepSeek-V4.1 的 Engram 記憶層零拷貝接到權重固定的 95B 模型，跨 tokenizer 與架構。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 1,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.3:Matieusz0/Commonplace",
+        "audience": "both",
+        "url": "https://github.com/Matieusz0/Commonplace",
+        "name": "Matieusz0/Commonplace",
+        "stars": 61,
+        "relevance": "Pixel 10 的 Tensor NPU 跑 Gemma 4，首字約 2 秒，離線查維基並附引用。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 6,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.2:tongchen126/LiteNPU",
+        "audience": "both",
+        "url": "https://github.com/tongchen126/LiteNPU",
+        "name": "tongchen126/LiteNPU",
+        "stars": 63,
+        "relevance": "換模型或重訓權重不必重新合成 FPGA bitstream，ONNX 編譯後直接部署。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 10,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.0:AmaLS367/AmaFloat",
+        "audience": "both",
+        "url": "https://github.com/AmaLS367/AmaFloat",
+        "name": "AmaLS367/AmaFloat",
+        "stars": 58,
+        "relevance": "BF16 權重無損壓縮，位元完全一致且權重記憶體少約 33%，decode 更快。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 15,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      }
+    ],
+    "dev_watch": []
+  },
+  "pulse": {
+    "hn": [
+      {
+        "id": "pulse.hn.0:hn-opus-5-6-and-sonnet-5-6",
+        "audience": "general",
+        "url": "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6",
+        "title": "Opus 5.6 and Sonnet 5.6",
+        "score": 790,
+        "comments": 216,
+        "takeaway": "Anthropic 同時推出 Opus 5.6 與 Sonnet 5.6，上一代 5.5 的選型要重新評估。"
+      },
+      {
+        "id": "pulse.hn.1:hn-fable-5-2-opus-5-5",
+        "audience": "general",
+        "url": "https://micjm.com/blog/fable-5-2-and-opus-5-5/",
+        "title": "There's currently no reason to use Fable 5.2 or Opus 5.5",
+        "score": 583,
+        "comments": 96,
+        "takeaway": "5.6 發表後有人主張舊版已無使用理由，可當成升級成本的第一手反方意見。"
+      },
+      {
+        "id": "pulse.hn.2:hn-pi-roam",
+        "audience": "general",
+        "url": "https://pi.dev/roam",
+        "title": "Pi Roam",
+        "score": 605,
+        "comments": 62,
+        "takeaway": "coding agent 走向跨裝置漫遊，開發流程不再綁在單一電腦。"
+      },
+      {
+        "id": "pulse.hn.3:hn-google-antigravity-mobile",
+        "audience": "general",
+        "url": "https://antigravity.google/blog/antigravity-mobile/",
+        "title": "Google Antigravity on Android and iOS",
+        "score": 301,
+        "comments": 46,
+        "takeaway": "Antigravity 上手機，加上免費遠端代理，雲端 agent 寫程式的門檻再降一級。"
+      },
+      {
+        "id": "pulse.hn.4:hn-commontraces",
+        "audience": "general",
+        "url": "https://commontraces.org/",
+        "title": "Upload your agent logs to accelerate open-source LLM research",
+        "score": 180,
+        "comments": 12,
+        "takeaway": "以公開 agent 軌跡餵開源模型研究，資料來源從網頁文字轉向真實工作紀錄。"
+      },
+      {
+        "id": "pulse.hn.5:hn-share-your-traces",
+        "audience": "general",
+        "url": "https://www.jonat.li/writing/share-your-traces",
+        "title": "Don't cancel your subscriptions, open-source your traces",
+        "score": 339,
+        "comments": 28,
+        "takeaway": "主張用分享 agent traces 取代退訂，討論焦點是使用者資料的議價能力。"
+      },
+      {
+        "id": "pulse.hn.6:hn-malicious-agent-skills",
+        "audience": "general",
+        "url": "https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/",
+        "title": "4k malicious agent skills on skills.sh deliver a Windows infostealer",
+        "score": 246,
+        "comments": 20,
+        "takeaway": "約 4,000 個惡意 agent skill 散布 Windows infostealer，skill 供應鏈要當成不可信輸入。"
+      },
+      {
+        "id": "pulse.hn.7:hn-gpt-ada-physics",
+        "audience": "general",
+        "url": "https://openai.com/index/gpt-ada-physics/",
+        "title": "GPT‑Ada helps physicists make progress on decades-old problems",
+        "score": 307,
+        "comments": 20,
+        "takeaway": "OpenAI 宣稱 GPT-Ada 協助物理學家推進數十年懸而未決的問題，有待獨立驗證。"
+      }
+    ],
+    "lobsters": [
+      {
+        "id": "pulse.lobsters.0:lobsters-databases-dont-simplify-where-filters",
+        "audience": "general",
+        "url": "https://theconsensus.dev/p/2026/12/13/databases-dont-simplify-where-filters.html?focus=1",
+        "title": "How well does your favorite database simplify a WHERE filter?",
+        "score": 16,
+        "comments": 0,
+        "takeaway": "實測各資料庫對 WHERE 條件的化簡能力，查詢寫法不能指望最佳化器代勞。"
+      },
+      {
+        "id": "pulse.lobsters.1:lobsters-yubikey-agent-pqc",
+        "audience": "general",
+        "url": "https://words.filippo.io/yubikey-agent-pqc/",
+        "title": "yubikey-agent, Now with Post-Quantum SSH Keys",
+        "score": 39,
+        "comments": 0,
+        "takeaway": "yubikey-agent 支援後量子 SSH 金鑰，硬體金鑰也開始走 PQC 轉型。"
+      },
+      {
+        "id": "pulse.lobsters.2:lobsters-linux-7-5-faster-4k-direct-io-phoronix",
+        "audience": "both",
+        "url": "https://www.phoronix.com/news/Linux-7.5-Faster-4K-Direct-Read",
+        "title": "Faster 4K Direct I/O Reads With Linux 7.5",
+        "score": 0,
+        "comments": 0,
+        "takeaway": "Linux 7.5 加快 4K direct I/O 讀取，直接影響 SSD 為底的推論與載入路徑。"
+      },
+      {
+        "id": "pulse.lobsters.3:lobsters-linux-7-5-listing-big-directory-phoronix",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/Linux-7.5-Listing-Big-Directory",
+        "title": "Linux 7.5 Makes It 8~21% Faster Listing Big Directories",
+        "score": 0,
+        "comments": 0,
+        "takeaway": "VFS readdir 最佳化讓大型目錄列舉快 8% 到 21%，大量小檔案的資料集受惠。"
+      },
+      {
+        "id": "pulse.lobsters.4:lobsters-guix-adastra",
+        "audience": "general",
+        "url": "https://hpc.guix.info/blog/2026/12/guix-deployed-on-top-500-supercomputer-adastra/",
+        "title": "Guix deployed on Top-500 supercomputer Adastra",
+        "score": 35,
+        "comments": 0,
+        "takeaway": "Guix 進入 Top-500 超級電腦 Adastra，可重現環境在 HPC 場域有了實例。"
+      },
+      {
+        "id": "pulse.lobsters.5:lobsters-intel-onednn-3-15-phoronix",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/Intel-oneDNN-3.15",
+        "title": "Intel oneDNN 3.15 Promotes RISC-V From Experimental To Production",
+        "score": 0,
+        "comments": 0,
+        "takeaway": "oneDNN 3.15 把 RISC-V 從實驗升為正式支援，深度學習運算庫的非 x86 路線更明確。"
+      }
+    ],
+    "chinese_community": [
+      {
+        "id": "pulse.chinese_community.0:ithome-181504-bun-1-5",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181512",
+        "title": "Bun 1.5支援將JavaScript預先編譯成機器碼，Claude Code記憶體用量減少4成",
+        "takeaway": "Bun 1.5 的 AOT 編譯讓 Claude Code 記憶體用量降 4 成，agent CLI 的執行成本有了實測數字。"
+      },
+      {
+        "id": "pulse.chinese_community.1:ithome-181533-ai-cost-saving",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181533",
+        "title": "不只挑便宜的AI模型，五倍學院創辦人揭3大AI省錢術",
+        "takeaway": "Prompt caching、依難度選模型、控制 context 量，是 Claude Code 降本的三個具體做法。"
+      },
+      {
+        "id": "pulse.chinese_community.2:ithome-181494-spannercg",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181494",
+        "title": "Google開源程式碼圖譜工具SpannerCG，AI程式開發代理人Token用量最多減半",
+        "takeaway": "SpannerCG 把程式碼相依關係建成圖譜，讓 coding agent 少做重複搜尋，token 用量最多減半。"
+      },
+      {
+        "id": "pulse.chinese_community.3:ithome-181496-muse-glimmer-1-5",
+        "audience": "both",
+        "url": "https://www.ithome.com.tw/news/181496",
+        "title": "Meta發表本地端模型Muse Glimmer 1.5，效能媲美數千億參數模型",
+        "takeaway": "300 億參數稠密模型可在單張消費級 GPU 執行 agent 任務，on-device 推論的門檻再降。"
+      },
+      {
+        "id": "pulse.chinese_community.4:ithome-181521-wimaas",
+        "audience": "both",
+        "url": "https://www.ithome.com.tw/news/181521",
+        "title": "緯謙主權AI平臺WiMaaS上線，以Token儲值制提供境內AI模型服務",
+        "takeaway": "緯謙 WiMaaS 以 token 儲值制提供境內模型服務，鎖定政府、金融、醫療等高合規需求。"
+      },
+      {
+        "id": "pulse.chinese_community.5:technews-tw-samsung-dram-70-percent",
+        "audience": "both",
+        "url": "https://technews.tw/2026/12/21/traditional-dram-still-accounts-for-70-percent-of-samsungs-profit-this-year/",
+        "title": "HBM 當紅  三星今年七成獲利仍靠傳統 DRAM",
+        "takeaway": "HBM 話題之外，三星七成獲利仍來自傳統 DRAM，記憶體景氣不只靠 AI。"
+      }
+    ],
+    "ai_bloggers": [
+      {
+        "id": "pulse.ai_bloggers.0:gary-marcus-9a1c4e72",
+        "audience": "general",
+        "url": "https://garymarcus.substack.com/p/nine-predictions-for-2027-from-a",
+        "title": "Nine predictions for 2027 from a generative AI realist",
+        "takeaway": "Gary Marcus 回顧 2026 預測命中並提出 2027 九項預測，是對 AI 樂觀論調的固定反方。"
+      },
+      {
+        "id": "pulse.ai_bloggers.1:latent-space-5d2b8f31",
+        "audience": "general",
+        "url": "https://latent.space/p/how-y-combinator-reinvented-itself-for-ai-jared-friedman-y-combinator/",
+        "title": "How Y Combinator Reinvented Itself for AI | Jared Friedman, Y Combinator",
+        "takeaway": "YC 公司在三個月梯次內做到 200 萬美元 ARR 已成常態，AI 新創的成長基準被改寫。"
+      },
+      {
+        "id": "pulse.ai_bloggers.2:simonwillison-7c4e1a90",
+        "audience": "general",
+        "url": "https://simonwillison.net/2026/Dec/15/hn-50906511/",
+        "title": "Ask HN: How do I stop getting dumber",
+        "takeaway": "Simon Willison 引 Brad Fitzpatrick 的建議談保持好奇，回應 AI 輔助下技能退化的焦慮。"
+      }
+    ]
+  },
+  "market": {
+    "ma": [],
+    "funding": [],
+    "taiwan": [
+      {
+        "id": "market.taiwan.0:money-udn-tech-9953572",
+        "audience": "both",
+        "url": "https://money.udn.com/money/story/5612/9953572",
+        "title": "群聯搶攻後量子資安商機 多款 SSD 控制晶片量產、跨足 IP 授權",
+        "takeaway": "群聯的 PQC 已隨多款 SSD 控制晶片量產，並開放 IP 授權，晶片銷售之外新增授權金與權利金收入。",
+        "companies": [
+          "群聯"
+        ]
+      },
+      {
+        "id": "market.taiwan.1:money-udn-tech-9953077",
+        "audience": "both",
+        "url": "https://money.udn.com/money/story/5612/9953077",
+        "title": "環球晶攜美光有新進展 可轉債轉換價保底900元 溢價七成、閉鎖期再延一年",
+        "takeaway": "美光全數認購環球晶 5 億美元私募可轉債，轉換價下限 900 元、溢價 70.1%，閉鎖期延至四年。",
+        "amount": "5 億美元",
+        "companies": [
+          "環球晶",
+          "美光"
+        ]
+      },
+      {
+        "id": "market.taiwan.2:eettaiwan-20261221nt21",
+        "audience": "both",
+        "url": "https://www.eettaiwan.com/20261221nt21-pc-oem-memory-procurement-2027-pc-dram-client-ssd-inventory/",
+        "title": "整機庫存堆高　PC OEM調整2027年記憶體採購策略",
+        "takeaway": "記憶體漲價逾一年，PC OEM 因整機庫存偏高，部分業者調降 2026 年第四季至 2027 年第一季的採購規模。",
+        "companies": [
+          "TrendForce"
+        ]
+      },
+      {
+        "id": "market.taiwan.3:money-udn-tech-9953821",
+        "audience": "both",
+        "url": "https://money.udn.com/money/story/5612/9953821",
+        "title": "威剛擬買回6000張庫藏股　區間價格222.6至416.9元",
+        "takeaway": "威剛董事會決議自 12/22 起買回 6000 張庫藏股，價格區間為每股 222.6 至 416.9 元。",
+        "companies": [
+          "威剛"
+        ]
+      }
+    ]
+  },
+  "tech": {
+    "vendor": [
+      {
+        "id": "vendor.0:lightx2v-fe5e0a8c",
+        "audience": "general",
+        "url": "https://github.com/ModelTC/LightX2V/commit/fe5e0a8c790c92ba71706981dca948ebadfc8d81",
+        "title": "perf(minimax-h3): optimize multi-GPU inference and VAE decoding (#1848)",
+        "takeaway": "MiniMax H3 的多卡推論與 VAE 解碼路徑一起優化，針對影片生成的延遲瓶頸。"
+      },
+      {
+        "id": "vendor.1:sdcpp-e368242a",
+        "audience": "general",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/e368242a89a819659e72d0f6afebc4c141cd79ba",
+        "title": "perf: optimize MiniMax H3 inference and CUDA kernel fusion (#2676)",
+        "takeaway": "stable-diffusion.cpp 為 MiniMax H3 加入 CUDA kernel 融合，與 LightX2V 同日優化同一個模型。"
+      },
+      {
+        "id": "vendor.2:ggmlcuda-9eb67f8f",
+        "audience": "general",
+        "url": "https://github.com/ggml-org/llama.cpp/commit/9eb67f8feac7cb6485163827b4295f219862861a",
+        "title": "CUDA/HIP: optimize the masking kernel for sparse tile fattn and tune for RDNA3/4 and CDNA1 (#32741)",
+        "takeaway": "sparse tile flash attention 的 masking kernel 重寫，並在 RDNA2/3/4 與 CDNA 啟用，AMD GPU 也走得到這條 attention 路徑。"
+      },
+      {
+        "id": "vendor.3:sdcpp-cfe66d91",
+        "audience": "general",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/cfe66d91cbff436d91169395cf4322402c8199a1",
+        "title": "perf(vulkan): accelerate AMD BF16 GEMM with cooperative matrices (#2667)",
+        "takeaway": "Vulkan 後端以 cooperative matrix 處理 AMD 的 BF16 GEMM，非 CUDA 平台的 diffusion 多了一條矩陣乘法快速路徑。"
+      },
+      {
+        "id": "vendor.4:rocm-blog-ozaki-gemm",
+        "audience": "general",
+        "url": "https://rocm.blogs.amd.com/software-tools-optimization/ozaki-gemm/README.html",
+        "title": "FP32-Accurate GEMM from Low-Precision Matrix Cores on AMD GPUs",
+        "takeaway": "低精度 matrix core 吞吐成長快於 FP32，Ozaki 方法用它模擬出 FP32 精度的 GEMM。"
+      },
+      {
+        "id": "vendor.5:rocm-blog-minimax-m31-sglang",
+        "audience": "general",
+        "url": "https://rocm.blogs.amd.com/artificial-intelligence/m3.1flash-sglang-speculative/README.html",
+        "title": "Optimizing MiniMax-M3.1 Serving on AMD Instinct™ MI355X GPUs with Pipeline Parallelism in SGLang",
+        "takeaway": "MiniMax-M3.1 在 MI355X 上以 pipeline parallelism 搭配 SGLang 調校服務效能。"
+      },
+      {
+        "id": "vendor.6:rocm-blog-kernelforge",
+        "audience": "general",
+        "url": "https://rocm.blogs.amd.com/software-tools-optimization/kernelforge/README.html",
+        "title": "KernelForge: Long-Horizon GPU Kernel Optimization on AMD Instinct™ GPUs",
+        "takeaway": "MIT 授權的開源系統，由 LLM agent 在固定時間預算內無人值守地最佳化單一 GPU kernel。"
+      },
+      {
+        "id": "vendor.7:nvidia-cosmos-787c77f6",
+        "audience": "general",
+        "url": "https://github.com/NVIDIA/cosmos/commit/787c77f61626d47ed1c7a9be08655fe7287bad98",
+        "title": "skills: add the TensorRT-LLM recipe for Cosmos3-Nano-Sim-Bimanual (#446)",
+        "takeaway": "Cosmos3-Nano-Sim-Bimanual 新增 TensorRT-LLM 的服務 recipe，補上這個模型的 NVIDIA 部署路徑。"
+      }
+    ],
+    "models": [
+      {
+        "id": "models.0:arxiv-2612.30448",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.30448",
+        "title": "PITA: Unified Multimodal Flow Modeling in Raw Pixel Space",
+        "takeaway": "直接在原始像素上做 flow matching，不需外部 VAE，生成速度比 JUICE-2B 快 1.6 倍（論文自述）。"
+      },
+      {
+        "id": "models.1:arxiv-2612.30758",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.30758",
+        "title": "WorldMirror 3: Scalable Feed-Forward 3D Reconstruction with Geometry-Aware Sparse Attention",
+        "takeaway": "以幾何感知 sparse attention 讓 attention 成本隨視角數線性成長，單 GPU 可處理 2,000 以上影格，VGGT 在此規模會記憶體不足。"
+      },
+      {
+        "id": "models.2:arxiv-2612.31221",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.31221",
+        "title": "jina-embeddings-v5.1-omni: Improving Embeddings Across Tasks and Modalities",
+        "takeaway": "0.95B 與 1.56B 兩個尺寸的全模態 embedding 模型，涵蓋文字、圖像、文件、影片與音訊。"
+      },
+      {
+        "id": "models.3:arxiv-2612.29867",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.29867",
+        "title": "Drift-WAM: Tailoring Video and Action Objectives for One-Step World-Action Models",
+        "takeaway": "不靠多步 teacher 訓練單步 world-action model，RoboTwin 2.0 達 92.6%，每個 action chunk 45.5 ms。"
+      },
+      {
+        "id": "models.4:apple-FLiTo",
+        "audience": "general",
+        "url": "https://huggingface.co/apple/FLiTo",
+        "title": "apple/FLiTo",
+        "takeaway": "Apple 釋出支援 MLX 的 image-to-3D 模型，輸出 Gaussian splatting，授權為 apple-amlr。"
+      }
+    ],
+    "benchmarks": [
+      {
+        "id": "benchmarks.0:epoch-gpqa-gpt-ada",
+        "audience": "general",
+        "url": "https://epoch.ai/benchmarks/gpqa-diamond",
+        "title": "GPQA Diamond (Epoch): GPT-Ada enters top-5",
+        "takeaway": "GPT-Ada 進入前五，原第五名以下全數順位下移一名。",
+        "benchmark_changes": {
+          "new_top_5": [
+            "GPT-Ada"
+          ],
+          "rank_changes": [
+            "Gemini 4 Argon: #5 → #6 ↓",
+            "Gemini 4 Neon: #6 → #7 ↓",
+            "GPT-6.2 Sol: #7 → #8 ↓",
+            "Claude Fable 5.2: #8 → #9 ↓",
+            "GPT-6 Astra: #9 → #10 ↓"
+          ]
+        }
+      },
+      {
+        "id": "benchmarks.1:artificial-analysis-claude-opus-5-6",
+        "audience": "general",
+        "url": "https://artificialanalysis.ai/",
+        "title": "Artificial Analysis Intelligence Index: Claude Opus 5.6 takes #1 and #2, third variant enters top-5",
+        "takeaway": "Claude Opus 5.6 的 Max 與 Xhigh 設定登上第一、第二，High 設定也進前五，Fable 5.2 退到第三。",
+        "benchmark_changes": {
+          "new_top_5": [
+            "Claude Opus 5.6 (Max, Default Fallback)",
+            "Claude Opus 5.6 (Xhigh, Default Fallback)",
+            "Claude Opus 5.6 (High, Default Fallback)"
+          ],
+          "rank_changes": [
+            "Claude Fable 5.2 (Max, Default Fallback): #1 → #3 ↓",
+            "GPT-6.3 Astra (Max): #2 → #4 ↓",
+            "GPT-6.3 Astra (Xhigh): #3 → #7 ↓",
+            "Claude Fable 5.2 (Xhigh, Default Fallback): #4 → #9 ↓",
+            "Gemini 4 Neon (Xhigh): #5 → #10 ↓"
+          ]
+        }
+      }
+    ],
+    "aidaptiv": [
+      {
+        "id": "aidaptiv.0:lightx2v-a013679e",
+        "audience": "both",
+        "url": "https://github.com/ModelTC/LightX2V/commit/a013679eae617b47e5db207b253d8f018297e172",
+        "title": "Support 4090 offload in Relayvsr (#1839)",
+        "takeaway": "Relayvsr 加入 RTX 4090 的 offload 支援，把原本得常駐 VRAM 的權重移到主機端。"
+      },
+      {
+        "id": "aidaptiv.1:sdcpp-a2888750",
+        "audience": "both",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/a2888750bff19666862652574cec0f10e15ec888",
+        "title": "perf: reduce segment synchronization for resident and LoRA-merged weights (#2643)",
+        "takeaway": "分段載入權重時減少常駐與 LoRA 合併權重的同步次數，降低權重串流的等待成本。"
+      }
+    ]
+  },
+  "faithfulness": {
+    "checked": true,
+    "model": "sonnet",
+    "ran_judge": false,
+    "report_date": "2026-12-22",
+    "flagged": [
+      {
+        "path": "signals.focus[1].body",
+        "type": "temporal",
+        "marker": "同週",
+        "ids": [
+          "vendor.2:ggmlcuda-9eb67f8f",
+          "vendor.3:sdcpp-cfe66d91",
+          "vendor.4:rocm-blog-ozaki-gemm"
+        ]
+      }
+    ],
+    "repaired": 1
+  }
+}
