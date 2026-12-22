@@ -4,7 +4,10 @@
 // (seen-repos.js); this one is its url-keyed sibling and follows the same
 // rules.
 //
-// Shape: { "<normalized url>": "<YYYY-MM-DD last shown>" }. Lives on the `data`
+// Shape: { "<normalized url>" | "title:<source>|<normalized title>":
+// "<YYYY-MM-DD last shown>" }. The title key catches an article its site serves
+// at several addresses (two SK hynix posts took seven slots in December 2026).
+// Lives on the `data`
 // branch (committed by run.sh with the report), written by Stage 4 (merge),
 // read by Stage 2 (curators/_base.js) to filter the staging inputs.
 //
@@ -45,11 +48,15 @@ const SECTIONS = ['pulse', 'market', 'tech'];
 const EXEMPT_SUBGROUPS = new Set(['tech.benchmarks']);
 const EXEMPT_HOSTS = new Set(['mops.twse.com.tw']);
 
+const ARXIV_PATH_RE = /^\/(?:abs|pdf|html)\/(\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?\/?$/;
+// Shorter titles are too likely to be shared by different items.
+const MIN_TITLE_KEY = 12;
+
 export const SeenItemsSchema = z.record(z.string(), z.string().regex(DATE_RE));
 
 /**
  * The one url identity both sides of the ledger use: lowercase host, no
- * fragment, no trailing slash, no utm_* params. Path case and every other
+ * fragment, no trailing slash, no utm_* params, an arXiv paper by its id. Path case and every other
  * query param are kept (`?co_id=3711`, `/Lightricks/LTX-2.5` are identity).
  * @param {unknown} raw
  * @returns {string|null} null when `raw` is not an http(s) url
@@ -63,6 +70,9 @@ export function normalizeItemUrl(raw) {
     return null;
   }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+  // One paper, whichever version or form a source links to.
+  const paper = /(^|\.)arxiv\.org$/.test(u.host) && u.pathname.match(ARXIV_PATH_RE);
+  if (paper) return `https://arxiv.org/abs/${paper[1]}`;
   for (const key of [...u.searchParams.keys()]) {
     if (key.toLowerCase().startsWith('utm_')) u.searchParams.delete(key);
   }
@@ -80,6 +90,30 @@ export function itemIdentityUrl(raw) {
   return url && !EXEMPT_HOSTS.has(new URL(url).host) ? url : null;
 }
 
+/** Letters and digits only, lowercase: titles differ in quotes, dashes and spacing. */
+export function normalizeTitle(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+// The keys one item is known by: its url, and its title within its source.
+function itemKeys(item) {
+  const url = normalizeItemUrl(item?.url);
+  if (!url) return [];
+  const title = item.source ? normalizeTitle(item.title) : '';
+  return title.length >= MIN_TITLE_KEY ? [url, `title:${item.source}|${title}`] : [url];
+}
+
+// Entries written before a url rule existed, under the key it gives them now.
+function rekey(ledger) {
+  const out = {};
+  for (const [key, date] of Object.entries(ledger)) {
+    const k = key.startsWith('title:') ? key : (normalizeItemUrl(key) ?? key);
+    if (!out[k] || out[k] < date) out[k] = date;
+  }
+  return out;
+}
+
 // YYYY-MM-DD `days` before `date`; entries dated before it have aged out.
 function cutoffFor(date, days = RETENTION_DAYS) {
   const d = new Date(`${date}T00:00:00Z`);
@@ -88,23 +122,23 @@ function cutoffFor(date, days = RETENTION_DAYS) {
 }
 
 /**
- * Normalized urls of everything a report shows in pulse / market / tech, minus
- * the exempt sub-group and hosts. Order of first appearance, deduplicated.
+ * Ledger keys of everything a report shows in pulse / market / tech, minus the
+ * exempt sub-group and hosts. Order of first appearance, deduplicated.
  * @param {object} report
  * @returns {string[]}
  */
-export function collectShownUrls(report) {
-  const urls = new Set();
+export function collectShownKeys(report) {
+  const keys = new Set();
   for (const section of SECTIONS) {
     for (const [sub, items] of Object.entries(report?.[section] ?? {})) {
       if (!Array.isArray(items) || EXEMPT_SUBGROUPS.has(`${section}.${sub}`)) continue;
       for (const item of items) {
-        const url = itemIdentityUrl(item?.url);
-        if (url) urls.add(url);
+        if (!itemIdentityUrl(item?.url)) continue;
+        for (const key of itemKeys(item)) keys.add(key);
       }
     }
   }
-  return [...urls];
+  return [...keys];
 }
 
 /**
@@ -121,8 +155,10 @@ export function filterSeenItems(data, ledger, reportDate) {
   if (!data || typeof data !== 'object' || !Array.isArray(data.items)) return { data, dropped: 0 };
   const cutoff = cutoffFor(reportDate);
   const items = data.items.filter((item) => {
-    const shown = ledger[normalizeItemUrl(item?.url)];
-    return !(shown && shown < reportDate && shown >= cutoff);
+    return !itemKeys(item).some((key) => {
+      const shown = ledger[key];
+      return shown && shown < reportDate && shown >= cutoff;
+    });
   });
   return { data: { ...data, items }, dropped: data.items.length - items.length };
 }
@@ -158,7 +194,7 @@ function seedFromReports(reportsDir, date) {
     if (!file.endsWith('.json') || !DATE_RE.test(day) || day < cutoff || day > date) continue;
     try {
       const report = JSON.parse(readFileSync(join(reportsDir, file), 'utf8'));
-      for (const url of collectShownUrls(report)) ledger[url] = day;
+      for (const key of collectShownKeys(report)) ledger[key] = day;
     } catch (err) {
       console.error(`[seen-items] seed: skipping unreadable ${file} (${err.message})`);
     }
@@ -187,7 +223,7 @@ export function loadSeenItems(
   if (localExists) {
     try {
       const ledger = SeenItemsSchema.parse(JSON.parse(readFileSync(ledgerPath, 'utf8')));
-      return { ledger, provenance: 'local' };
+      return { ledger: rekey(ledger), provenance: 'local' };
     } catch (err) {
       console.error(`[seen-items] local ledger unreadable (${err.message}) — trying data branch`);
     }
@@ -195,7 +231,7 @@ export function loadSeenItems(
   const br = branchRead(ledgerPath);
   if (br.status === 'ok') {
     try {
-      return { ledger: SeenItemsSchema.parse(JSON.parse(br.raw)), provenance: 'branch' };
+      return { ledger: rekey(SeenItemsSchema.parse(JSON.parse(br.raw))), provenance: 'branch' };
     } catch (err) {
       console.error(`[seen-items] data-branch ledger unreadable (${err.message})`);
     }
@@ -239,9 +275,9 @@ export function recordShown(report, date, opts = {}) {
   }
   let added = 0;
   const next = { ...ledger };
-  for (const url of collectShownUrls(report)) {
-    if (!(url in next)) added++;
-    if (!next[url] || next[url] < date) next[url] = date;
+  for (const key of collectShownKeys(report)) {
+    if (!(key in next)) added++;
+    if (!next[key] || next[key] < date) next[key] = date;
   }
   const cutoff = cutoffFor(date);
   const kept = Object.entries(next)
