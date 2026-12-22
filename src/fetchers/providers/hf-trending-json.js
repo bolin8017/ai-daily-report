@@ -1,3 +1,4 @@
+import { filterSeenItems } from '../../lib/seen-items.js';
 import { defineProvider } from './_registry.js';
 
 const HF_API = 'https://huggingface.co/api/models';
@@ -90,6 +91,20 @@ export function capHfTrending(items) {
     for (const q of qs) if (rank < q.length && task.length < HF_TASK_CAP) task.push(q[rank]);
   }
   return [...global, ...task];
+}
+
+/**
+ * The hf_trending staging bucket: models shown on an earlier day go first, then
+ * the cap, so that their slots reach models the reader has not seen. Stage 2
+ * applies the same filter again, which is then a no-op.
+ * @param {{ok: boolean, items: object[]}|undefined} bucket
+ * @param {Record<string,string>} ledger seen-items ledger
+ * @param {string} date YYYY-MM-DD the report date
+ */
+export function stageHfTrending(bucket, ledger, date) {
+  if (!bucket) return { ok: false, items: [] };
+  const { data } = filterSeenItems(bucket, ledger, date);
+  return { ...data, items: capHfTrending(data.items ?? []) };
 }
 
 defineProvider('hf-trending-json', hfTrendingJsonProvider);

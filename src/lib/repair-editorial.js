@@ -1,12 +1,14 @@
 // Repair known LLM-drift patterns in editorial.json before EditorialSchema
 // validation, so cosmetic synthesizer variance never aborts a full daily run.
 //
-// Two patterns are handled:
+// Handled everywhere in the document: null is read as absent, so an empty
+// `sleeper: null` costs nothing. Then, per list:
 //
 //   1. `signals.predictions` (new predictions): an entry missing the
 //      schema-required `text` / `resolution_date` is dropped (one entry, never
 //      the whole run); an out-of-enum `status` (e.g. an invented
-//      "needs_revision") is coerced to "unverifiable".
+//      "needs_revision") is coerced to "unverifiable"; a missing `id` is
+//      numbered, since it only has to be unique within the day.
 //   2. `signals.prediction_updates` (verdicts on past predictions,
 //      `{id, status, note}`): an entry without a string `id` is dropped; a
 //      status outside hit / miss / unclear becomes "unclear" — the ledger
@@ -14,22 +16,26 @@
 //      close a prediction; a missing `note` becomes "". Whether the id is real
 //      is Stage 4's check (src/lib/predictions.js), not this one.
 //
-// Pure and in-place: mutates `editorial.signals.{predictions,prediction_updates}`,
-// returning a stats object. No fs access, so it is unit-testable;
+// Pure and in-place: mutates `editorial`, returning a stats object. No fs access, so it is unit-testable;
 // scripts/synthesize.sh wires in the file I/O.
+
+import { dropNulls } from './drop-nulls.js';
 
 const VALID_STATUS = new Set(['pending', 'resolved-yes', 'resolved-no', 'unverifiable']);
 const VALID_VERDICT = new Set(['hit', 'miss', 'unclear']);
 
 /**
  * @param {object} editorial  parsed editorial.json (mutated in place)
- * @returns {{statusCoerced: number, dropped: number}}
+ * @returns {{statusCoerced: number, dropped: number, nullsRemoved: number,
+ *   idsAssigned: number}}
  */
 export function repairEditorial(editorial) {
-  const stats = { statusCoerced: 0, dropped: 0 };
+  const stats = { statusCoerced: 0, dropped: 0, nullsRemoved: 0, idsAssigned: 0 };
 
   const signals = editorial?.signals;
   if (!signals || typeof signals !== 'object') return stats;
+  if (signals.predictions === null) signals.predictions = [];
+  stats.nullsRemoved = dropNulls(editorial);
 
   if (Array.isArray(signals.predictions)) {
     const out = [];
@@ -45,6 +51,15 @@ export function repairEditorial(editorial) {
       } else {
         out.push(entry);
       }
+    }
+    const taken = new Set(out.map((e) => e.id));
+    let n = 0;
+    for (const [i, entry] of out.entries()) {
+      if (typeof entry.id === 'string' && entry.id !== '') continue;
+      do n++;
+      while (taken.has(`pred-${n}`));
+      out[i] = { ...entry, id: `pred-${n}` };
+      stats.idsAssigned++;
     }
     signals.predictions = out;
   }

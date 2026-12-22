@@ -652,6 +652,20 @@ describe('runPipeline — failure cause reporting', () => {
     expect(res.error).toBe('OAuth session expired');
   });
 
+  // $0.103 was missing from the run state on 2026-12-22 (ops-15).
+  it('adds what a curator repair call cost to its stage', async () => {
+    const logs = path.join(staging, 'curated', '.logs');
+    mkdirSync(logs, { recursive: true });
+    const sidecar = (name, usage) => writeFileSync(path.join(logs, name), JSON.stringify(usage));
+    sidecar('market.meta.json', { cost_usd: 0.25, output_tokens: 1000 });
+    sidecar('market.repair.meta.json', { cost_usd: 0.5, output_tokens: 200 });
+    const stage = { id: 'curate.market', command: ['bash', '-c', 'exit 0'] };
+
+    const res = await spawnStage(stage, { stagingDir: staging, repoRoot: process.cwd() });
+
+    expect(res).toMatchObject({ cost_usd: 0.75, tokens: 1200 });
+  });
+
   it('records no error for a stage that exited cleanly', async () => {
     const stage = { id: 'curate.market', command: ['bash', '-c', 'exit 0'] };
 

@@ -98,17 +98,21 @@ function spawnAsync(cmd, args, opts) {
   });
 }
 
-const SIDECAR_FILE = { synthesize: 'synthesize.meta.json', faithfulness: 'faithfulness.meta.json' };
-function readSidecar(stagingDir, stageId) {
-  const file = stageId.startsWith('curate.')
-    ? `${stageId.slice('curate.'.length)}.meta.json`
-    : SIDECAR_FILE[stageId];
-  if (!file) return {};
-  try {
-    return JSON.parse(readFileSync(path.join(stagingDir, 'curated', '.logs', file), 'utf8'));
-  } catch {
-    return {};
+// The usage sidecars a stage's claude calls leave: one, or two when a curator's
+// reply needed a repair call. curate.sh removes both before it starts.
+function readUsage(stagingDir, stageId) {
+  const name = stageId.replace(/^curate\./, '');
+  const usage = { cost_usd: 0, tokens: 0 };
+  for (const file of [`${name}.meta.json`, `${name}.repair.meta.json`]) {
+    try {
+      const side = JSON.parse(
+        readFileSync(path.join(stagingDir, 'curated', '.logs', file), 'utf8'),
+      );
+      if (typeof side.cost_usd === 'number') usage.cost_usd += side.cost_usd;
+      if (Number.isInteger(side.output_tokens)) usage.tokens += side.output_tokens;
+    } catch {}
   }
+  return usage;
 }
 
 // Artifact clocks are coarser than Date.now(), so date the run slightly early
@@ -119,12 +123,10 @@ export async function spawnStage(stage, { stagingDir, repoRoot }) {
   const t0 = Date.now();
   const [cmd, ...args] = stage.command;
   const exitCode = await spawnAsync(cmd, args, { cwd: repoRoot, env: process.env });
-  const side = readSidecar(stagingDir, stage.id);
   const result = {
     exitCode,
     duration_ms: Date.now() - t0,
-    cost_usd: typeof side.cost_usd === 'number' ? side.cost_usd : 0,
-    tokens: Number.isInteger(side.output_tokens) ? side.output_tokens : 0,
+    ...readUsage(stagingDir, stage.id),
   };
   if (exitCode !== 0) {
     result.error = stageFailureReason(stagingDir, stage.id, {

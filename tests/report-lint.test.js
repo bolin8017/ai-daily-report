@@ -146,6 +146,22 @@ describe('lintReport — wording (driven by the theme wording block)', () => {
     expect(f[0].snippet).toContain('顯存 → VRAM／顯示記憶體');
   });
 
+  // Both are rendered and are the model's own prose (review 2026-12-22, rpt-24).
+  it('reads the contrarian check and the verdict notes', () => {
+    const r = base({
+      signals: {
+        focus: [],
+        contrarian: { id: 'c', title: 't', verification: '看顯存用量' },
+        predictions: [],
+        prediction_updates: [{ id: 'p', status: 'hit', note: '編程工具已更新' }],
+      },
+    });
+    expect(lintReport(r).findings.map((f) => f.path)).toEqual([
+      'signals.contrarian.verification',
+      'signals.prediction_updates[0].note',
+    ]);
+  });
+
   it('leaves source-language item titles and descriptions alone', () => {
     const r = base({
       pulse: {

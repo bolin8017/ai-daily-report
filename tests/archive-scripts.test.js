@@ -1,7 +1,7 @@
 // Shell-level integration tests for scripts/archive-month.sh and
 // scripts/hydrate-archive.sh: the real scripts run in a tmp sandbox with
-// `curl` and `node` mocked via PATH, so tar / sha256sum / jq behavior is
-// real but no network or git is ever touched.
+// `curl` and `node` mocked via PATH, so tar / sha256sum / jq / git behavior is
+// real; the `data` branch lives in a bare repo inside the sandbox.
 //
 // Pins the 2026-07-21 review findings:
 //   archive-1  tar exit unchecked → corrupt tarball uploaded, month removed
@@ -64,6 +64,7 @@ case "$url" in
     emit '{"id": 111}' 201
     ;;
   *uploads.github.com*/assets*)
+    cp "$databin" "$MOCK_DIR/uploads/"
     size=$(wc -c < "$databin")
     emit "{\\"size\\": $size}" 201
     ;;
@@ -100,6 +101,7 @@ function makeSandbox() {
   fs.mkdirSync(path.join(mockDir, 'tags'), { recursive: true });
   fs.mkdirSync(path.join(mockDir, 'assets'), { recursive: true });
   fs.mkdirSync(path.join(mockDir, 'assets-by-id'), { recursive: true });
+  fs.mkdirSync(path.join(mockDir, 'uploads'), { recursive: true });
   for (const s of ['archive-month.sh', 'hydrate-archive.sh']) {
     fs.copyFileSync(path.join(REPO_ROOT, 'scripts', s), path.join(root, 'scripts', s));
   }
@@ -124,10 +126,29 @@ function runScript(script, args = [], env = {}) {
 }
 
 function writeReport(name) {
-  const p = path.join(sb.root, 'data', 'reports', `${name}.json`);
-  fs.writeFileSync(p, `{"date":"${name}"}\n`);
-  return p;
+  fs.writeFileSync(path.join(sb.root, 'data', 'reports', `${name}.json`), `{"date":"${name}"}\n`);
 }
+
+// Make the reports written so far the content of origin's `data` branch.
+function publishReports() {
+  const git = (args) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+      cwd: sb.root,
+      encoding: 'utf8',
+      env: { ...process.env, GIT_INDEX_FILE: path.join(sb.root, 'data-index') },
+    }).trim();
+  git(['init', '-q', '--bare', 'origin.git']);
+  git(['init', '-q']);
+  git(['remote', 'add', 'origin', './origin.git']);
+  git(['add', '-f', 'data/reports']);
+  const commit = git(['commit-tree', git(['write-tree']), '-m', 'data']);
+  git(['push', '-q', 'origin', `${commit}:refs/heads/data`]);
+}
+
+const runArchive = (...args) => {
+  publishReports();
+  return runScript('archive-month.sh', args);
+};
 
 function setTag(tag, status, releaseJson) {
   fs.writeFileSync(path.join(sb.mockDir, 'tags', `${tag}.status`), `${status}\n`);
@@ -157,29 +178,57 @@ afterEach(() => {
 });
 
 describe('archive-month.sh', () => {
-  // chmod 000 does not block reads for root, so the tar failure cannot be
-  // simulated there; CI runners and dev hosts are non-root.
-  it.skipIf(process.getuid?.() === 0)(
-    'aborts the month when tar fails — nothing uploaded, nothing removed (archive-1)',
-    () => {
-      writeReport('2026-04-01');
-      const blocked = writeReport('2026-04-02');
-      fs.chmodSync(blocked, 0o000);
+  // What the job publishes and removes is the branch. Local files are only a
+  // copy of it, and hold reports that were never published: 2026-11-30 would
+  // have entered the November archive (review 2026-12-22, arc-4).
+  it('packs what is on the data branch, not what is in the local folder', () => {
+    writeReport('2026-04-01');
+    writeReport('2026-04-02');
+    publishReports();
+    writeReport('2026-04-03'); // never published
+    fs.writeFileSync(path.join(sb.root, 'data/reports/2026-04-01.json'), 'edited');
+    fs.rmSync(path.join(sb.root, 'data/reports/2026-04-02.json'));
 
-      const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
+    const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
 
-      const log = calls();
-      expect(log).not.toMatch(/uploads\.github\.com/);
-      expect(log).not.toMatch(/^node /m);
-      expect(r.status).toBe(2);
-    },
-  );
+    expect(r.status).toBe(0);
+    const tarball = path.join(sb.mockDir, 'uploads', 'reports-2026-04.tar.gz');
+    const tar = (...args) => execFileSync('tar', [...args], { encoding: 'utf8' });
+    expect(tar('-tzf', tarball)).toBe('2026-04-01.json\n2026-04-02.json\n');
+    expect(tar('-xzOf', tarball, '2026-04-01.json')).toBe('{"date":"2026-04-01"}\n');
+    expect(calls().match(/^node .*--remove.*$/m)?.[0]).not.toContain('2026-04-03');
+  });
+
+  it('does nothing when the data branch cannot be read', () => {
+    writeReport('2026-04-01');
+    const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/cannot fetch the data branch/);
+    expect(calls()).toBe('');
+  });
+
+  it('aborts the month when tar fails — nothing uploaded, nothing removed (archive-1)', () => {
+    writeReport('2026-04-01');
+    const real = execFileSync('bash', ['-c', 'command -v tar'], { encoding: 'utf8' }).trim();
+    fs.writeFileSync(
+      path.join(sb.root, 'bin', 'tar'),
+      `#!/usr/bin/env bash\n[ "$1" = -czf ] && exit 2\nexec ${real} "$@"\n`,
+      { mode: 0o755 },
+    );
+
+    const r = runArchive('--ref', '2026-07-21');
+
+    const log = calls();
+    expect(log).not.toMatch(/uploads\.github\.com/);
+    expect(log).not.toMatch(/^node /m);
+    expect(r.status).toBe(2);
+  });
 
   it('completes an existing empty release instead of skipping it forever (archive-3)', () => {
     writeReport('2026-04-01');
     setTag('archive-2026-04', 200, { id: 222, assets: [] });
 
-    const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
+    const r = runArchive('--ref', '2026-07-21');
 
     const log = calls();
     expect(log).toMatch(/releases\/222\/assets\?name=reports-2026-04\.tar\.gz/);
@@ -195,7 +244,7 @@ describe('archive-month.sh', () => {
       assets: [{ name: 'reports-2026-04.tar.gz', id: 999 }],
     });
 
-    const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
+    const r = runArchive('--ref', '2026-07-21');
 
     const log = calls();
     expect(log).toMatch(/DELETE .*releases\/assets\/999/);
@@ -208,7 +257,7 @@ describe('archive-month.sh', () => {
     writeReport('2026-04-01');
     setTag('archive-2026-04', 500);
 
-    const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
+    const r = runArchive('--ref', '2026-07-21');
 
     const log = calls();
     expect(log).not.toMatch(/POST .*\/releases$/m);
@@ -226,7 +275,7 @@ describe('archive-month.sh', () => {
     writeReport('2026-05-01');
     // --ref 2026-07-10, HOT_DAYS=60 → cutoff 2026-05-11: May 1 is archivable
     // by age but May is not fully past the cutoff.
-    const r = runScript('archive-month.sh', ['--ref', '2026-07-10']);
+    const r = runArchive('--ref', '2026-07-10');
 
     const log = calls();
     expect(log).not.toMatch(/archive-2026-05/);
@@ -241,7 +290,7 @@ describe('archive-month.sh', () => {
     writeReport('2026-04-01');
     writeReport('2026-04-02');
 
-    const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
+    const r = runArchive('--ref', '2026-07-21');
 
     const log = calls();
     expect(log).toMatch(/POST .*\/releases$/m);
@@ -284,7 +333,7 @@ describe('archive-month.sh', () => {
     writeReport('2026-04-02');
     stageCompleteRelease('2026-04', ['2026-04-01.json', '2026-04-02.json']);
 
-    const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
+    const r = runArchive('--ref', '2026-07-21');
 
     const log = calls();
     expect(log).not.toMatch(/uploads\.github\.com/);
@@ -302,7 +351,7 @@ describe('archive-month.sh', () => {
     writeReport('2026-04-03');
     stageCompleteRelease('2026-04', ['2026-04-01.json']);
 
-    const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
+    const r = runArchive('--ref', '2026-07-21');
 
     const log = calls();
     expect(log).not.toMatch(/^node /m);
@@ -316,7 +365,7 @@ describe('archive-month.sh', () => {
     stageCompleteRelease('2026-04', ['2026-04-01.json']);
     writeReport('2026-07-20'); // recent, stays hot
 
-    const r = runScript('archive-month.sh', ['--ref', '2026-07-21']);
+    const r = runArchive('--ref', '2026-07-21');
 
     expect(calls()).not.toMatch(/^node /m);
     expect(r.status).toBe(0);
@@ -326,7 +375,7 @@ describe('archive-month.sh', () => {
     writeReport('2026-04-01');
     stageCompleteRelease('2026-04', ['2026-04-01.json']);
 
-    const r = runScript('archive-month.sh', ['--ref', '2026-07-21', '--dry-run']);
+    const r = runArchive('--ref', '2026-07-21', '--dry-run');
 
     expect(calls()).not.toMatch(/^node /m);
     expect(r.stdout).toMatch(/DRY-RUN/);
