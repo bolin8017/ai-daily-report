@@ -197,6 +197,9 @@ describe('synthesize.sh', () => {
     const r = run('synthesize.sh', { MOCK_EDITORIAL: INVALID_EDITORIAL });
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/EDITORIAL VALIDATION FAILED/);
+    // Left on disk it would count as finished: `--recover-from merge` skipped
+    // synthesis and then failed on this very file (ops-16).
+    expect(fs.existsSync(path.join(sb.root, 'data', 'staging', 'editorial.json'))).toBe(false);
   });
 
   it('exits 0 and validates a well-formed editorial', () => {
