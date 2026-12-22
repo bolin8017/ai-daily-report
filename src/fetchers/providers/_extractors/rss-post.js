@@ -1,7 +1,9 @@
 // Site homepages rendered as markdown vary widely, but blog-style sites tend
-// to share two patterns:
+// to share three patterns:
 //   - **[Title](url)** (link in bold) → most common for atom-rendered entries
-//   - ### [Title](url)              → section heading for new entries
+//   - ### [Title](url)              → section heading for new entries, also as a
+//                                     list row with more links after it
+//   - [**Title**](url) (bold in link) → how Firecrawl renders such a row
 // We dedupe by URL and skip nav/footer links by requiring title length >= 15
 // and skipping URLs containing fragment / common navigation paths.
 const NAV_PATTERNS =
@@ -12,7 +14,8 @@ export function extractRSSPost(markdown, { sourceName, category, sourceUrl } = {
   const seen = new Set();
   const patterns = [
     /\*\*\[([^\]]{15,})\]\((https?:\/\/[^)]+)\)\*\*/g,
-    /^#{2,4}\s+\[([^\]]{15,})\]\((https?:\/\/[^)]+)\)\s*$/gm,
+    /^(?:[*-]\s+)?#{2,4}\s+\[([^\]]{15,})\]\((https?:\/\/[^)]+)\)/gm,
+    /\[\*\*([^\]*]{15,})\*\*\]\((https?:\/\/[^)]+)\)/g,
   ];
   let rank = 0;
   for (const re of patterns) {
