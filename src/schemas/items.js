@@ -89,7 +89,6 @@ export const SignalItem = z
     body: z.string().optional(),
     mechanism: z.string().optional(),
     evidence: z.string().optional(),
-    cross_source: z.number().optional(),
     product_opportunity: z.string().optional(),
     source_links: z.array(z.string()).optional(),
     // Contrarian-only. The prompt demands both; before they were declared the

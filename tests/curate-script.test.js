@@ -33,6 +33,7 @@ fi
 case " \${MOCK_FAIL_SECTIONS:-} " in
   *" $SEC "*) echo "mock claude: simulated failure for $SEC" >&2; exit 1 ;;
 esac
+echo "claude $*" >> "$MOCK_ENVELOPE_DIR/calls.log"
 cat "$MOCK_ENVELOPE_DIR/$SEC.json"
 `;
 
@@ -113,6 +114,13 @@ describe('curate.sh per-section invocation (the sequencer path)', () => {
     expect(r.status).toBe(0);
     expect(JSON.parse(fs.readFileSync(path.join(sb.curated, 'market.json'), 'utf8'))).toEqual(
       VALID.market,
+    );
+  });
+
+  it('loads no user, project or local settings file', () => {
+    runCurate(['market']);
+    expect(fs.readFileSync(path.join(sb.envelopes, 'calls.log'), 'utf8')).toMatch(
+      /^claude .*--setting-sources {2}--settings /m,
     );
   });
 

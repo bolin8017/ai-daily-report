@@ -5,6 +5,7 @@
 // only trim once it exceeds the hard ceiling — there is intentionally NO
 // soft-target truncation inside the engine.
 import { estimateTokens } from './condense.js';
+import { normalizeItemUrl } from './seen-items.js';
 
 export const FEED_SECTIONS = ['pulse', 'market', 'tech'];
 
@@ -41,6 +42,9 @@ const WINDOW_OVERRIDES = {
   'chips-and-cheese': 30,
 };
 
+// The widest window above; the Miniflux pull has to reach at least this far.
+export const WIDEST_WINDOW_DAYS = Math.max(WINDOW_DEFAULT_DAYS, ...Object.values(WINDOW_OVERRIDES));
+
 const MS_PER_DAY = 86_400_000;
 
 export function ageInDays(published, dateString) {
@@ -57,7 +61,7 @@ export function signalOf(item) {
   return null;
 }
 
-function maxAgeFor(sourceId) {
+export function maxAgeFor(sourceId) {
   return WINDOW_OVERRIDES[sourceId] ?? WINDOW_DEFAULT_DAYS;
 }
 
@@ -70,10 +74,7 @@ function windowKeep(item, dateString) {
 export function dedupeByUrl(items) {
   const best = new Map();
   for (const it of items) {
-    const key = (it.url || '')
-      .replace(/[#?].*$/, '')
-      .replace(/\/$/, '')
-      .toLowerCase();
+    const key = normalizeItemUrl(it.url);
     if (!key) {
       best.set(Symbol('urlless'), it);
       continue;

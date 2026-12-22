@@ -57,7 +57,7 @@ Source: mops.json (TWSE + TPEx 重大訊息 for tracked tickers) + feeds items w
 
 For each item: `id`, `title`, `url`, `audience`, `companies`, `amount` (if applicable), `takeaway`.
 
-For MOPS items: prefer the headline (`主旨`) as title; `companies` = [`公司名稱`]; `url` can be a synthetic mops disclosure page link. Filings state amounts in 仟元 or 元; `detail` already carries the converted figure right after each one, as `（即 106.84 億元）`. Copy that figure into `takeaway` and `amount`; never convert the unit yourself.
+For MOPS items: prefer the headline (`主旨`) as title; `companies` = [`公司名稱`]; copy `url` verbatim, `#` part included. Filings state amounts in 仟元 or 元; `detail` already carries the converted figure right after each one, as `（即 106.84 億元）`. Copy that figure into `takeaway` and `amount`; never convert the unit yourself.
 
 ### Numeric magnitude discipline
 

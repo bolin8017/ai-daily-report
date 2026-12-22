@@ -31,7 +31,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/llm-settings.sh"
 # interactive effortLevel / modelSettings. `high` is what the synthesizer ran at
 # (inherited) through 2026-11.
 LEAN_FLAGS=(--strict-mcp-config --mcp-config '{"mcpServers":{}}'
-  --settings "$(llm_settings_json)" --effort high)
+  --setting-sources "" --settings "$(llm_settings_json)" --effort high)
 # Same timezone source as run.sh / merge-report.sh — the date the LLM writes
 # into editorial.date becomes report.date, while merge-report.sh names the
 # report file from REPORT_TIMEZONE; deriving them differently can split
@@ -135,18 +135,18 @@ if [ ! -s "$EDITORIAL_FILE" ]; then
 fi
 
 # Safety net: repair known synthesizer drift before schema validation rather
-# than throwing away an expensive synthesis. With Hermes Wiki migration, legacy
-# memory is no longer an input; terse/unknown prediction updates are dropped
-# unless report-context supplied complete prediction details.
+# than throwing away an expensive synthesis. Terse/unknown prediction updates are
+# dropped unless report-context supplied complete prediction details.
 SYNTH_EDITORIAL_FILE="$EDITORIAL_FILE" node --input-type=module -e '
   import { readFile, writeFile } from "node:fs/promises";
   import { repairEditorial } from "./src/lib/repair-editorial.js";
   const EDITORIAL_FILE = process.env.SYNTH_EDITORIAL_FILE;
   const doc = JSON.parse(await readFile(EDITORIAL_FILE, "utf8"));
   const r = repairEditorial(doc);
-  if (r.statusCoerced || r.dropped) {
+  const done = Object.entries(r).filter(([, n]) => n > 0).map(([k, n]) => k + "=" + n);
+  if (done.length > 0) {
     await writeFile(EDITORIAL_FILE, JSON.stringify(doc, null, 2));
-    console.error("[synthesize.sh] repaired editorial: statusCoerced=" + r.statusCoerced + " dropped=" + r.dropped);
+    console.error("[synthesize.sh] repaired editorial: " + done.join(" "));
   }
 '
 
@@ -158,6 +158,9 @@ if ! SYNTH_EDITORIAL_FILE="$EDITORIAL_FILE" node -e '
     console.log("[synthesize.sh] editorial validates against EditorialSchema 2.1-editorial");
   }).catch(e => { console.error("[synthesize.sh] EDITORIAL VALIDATION FAILED:", e.message); process.exit(2); });
 ' 2> >(tee "$LOG_DIR/synthesizer.err.txt.validate" >&2); then
+  # Parseable and fresh, a rejected editorial would count as finished on a later
+  # resume. The reply itself stays in synthesizer.raw.txt.
+  rm -f "$EDITORIAL_FILE"
   exit 2
 fi
 

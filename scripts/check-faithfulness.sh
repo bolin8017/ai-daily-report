@@ -27,7 +27,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/llm-settings.sh"
 # interactive effortLevel / modelSettings. `medium` is what the judge ran at
 # (inherited) through 2026-11.
 LEAN_FLAGS=(--strict-mcp-config --mcp-config '{"mcpServers":{}}'
-  --settings "$(llm_settings_json)" --effort medium)
+  --setting-sources "" --settings "$(llm_settings_json)" --effort medium)
 STAGING_DIR="${STAGING_DIR:-data/staging}"
 CURATED_DIR="${CURATED_DIR:-${STAGING_DIR}/curated}"
 EDITORIAL_FILE="${STAGING_DIR}/editorial.json"
@@ -134,7 +134,7 @@ node --input-type=module -e '
     attributionVerdicts = parseJudgeVerdicts(verdictText, claims);
   }
   const judgeFailedRc = process.env.FAITH_JUDGE_RC ? Number(process.env.FAITH_JUDGE_RC) : null;
-  const { audit } = applyRepairs(editorial, { temporalFlags, attributionVerdicts }, { reportDate: FAITH_TODAY, model: FAITH_MODEL, ranJudge: RAN_JUDGE, judgeFailedRc });
+  const { audit } = applyRepairs(editorial, { temporalFlags, attributionVerdicts }, { reportDate: FAITH_TODAY, model: FAITH_MODEL, ranJudge: RAN_JUDGE, judgeFailedRc, judgeClaims: claims.length });
   await writeFile(FAITH_EDITORIAL_FILE, JSON.stringify(editorial, null, 2));
   console.error("[check-faithfulness.sh] flagged=" + audit.flagged.length + " repaired=" + audit.repaired + " ran_judge=" + audit.ran_judge);
 ' || { echo '[check-faithfulness.sh] apply failed — leaving editorial unchanged (never-abort)' >&2; exit 0; }

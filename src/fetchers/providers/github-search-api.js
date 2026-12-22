@@ -134,6 +134,7 @@ export async function githubSearchApiProvider(_cfg, _ctx) {
   const allItems = [];
   let topicsOk = 0;
   let topicsTotal = 0;
+  const failedTopics = [];
   // Per-topic removals by the owner cap (topics with none are omitted).
   const ownerCapped = {};
   let ownerCappedTotal = 0;
@@ -149,6 +150,8 @@ export async function githubSearchApiProvider(_cfg, _ctx) {
         ownerCapped[topic] = res.owner_capped;
         ownerCappedTotal += res.owner_capped;
       }
+    } else {
+      failedTopics.push(topic);
     }
   }
   console.error(
@@ -158,10 +161,13 @@ export async function githubSearchApiProvider(_cfg, _ctx) {
   return {
     ok: topicsOk >= okThreshold,
     items: allItems,
-    topics_ok: topicsOk,
-    topics_total: topicsTotal,
     // run-chain forwards only `meta`, so this is what reaches collect's results.
-    meta: { owner_capped: ownerCapped, owner_capped_total: ownerCappedTotal },
+    meta: {
+      owner_capped: ownerCapped,
+      owner_capped_total: ownerCappedTotal,
+      topics_total: topicsTotal,
+      failed_topics: failedTopics,
+    },
   };
 }
 

@@ -40,7 +40,7 @@
         {% if s.body %}<p>{{ s.body }}</p>{% endif %}
         {% if s.mechanism %}<p class="mechanism"><em>機制：</em>{{ s.mechanism }}</p>{% endif %}
         {% if s.evidence %}<p class="signal-evidence"><em>佐證：</em>{{ s.evidence }}</p>{% endif %}
-        {% if s.cross_source %}<p class="cross-source"><em>跨來源：</em>{{ s.cross_source }} 則</p>{% endif %}
+        {% if (s.source_links | length) > 1 %}<p class="cross-source"><em>跨來源：</em>{{ s.source_links | length }} 則</p>{% endif %}
         {% if s.product_opportunity %}<p class="opportunity"><em>機會：</em>{{ s.product_opportunity }}</p>{% endif %}
         {{ sourceLinks(s.source_links) }}
       </li>
@@ -79,16 +79,16 @@
 
   {#- Past predictions this report resolved and the running score both come from
      the prediction ledger as Stage 4 stored it in this report, so an archive
-     page never changes after the fact. 無法判定 counts only predictions the
-     synthesizer judged unclear; 逾期未判 counts those closed without ever
-     being judged (past the judging window, or due before the ledger existed). Reports from before the ledger carry
+     page never changes after the fact. 無法判定 counts predictions the
+     synthesizer answered unclear; 逾期未判 counts those closed without ever
+     being answered (past the judging window, or due before the ledger existed). Reports from before the ledger carry
      neither key and render exactly as they did. #}
   {%- set board = report.signals.prediction_scoreboard %}
   {%- set resolvedPreds = report.signals.prediction_updates %}
 
   {% if (report.signals.predictions and (report.signals.predictions | length)) or (resolvedPreds and (resolvedPreds | length)) %}
   <div class="sub-section" data-subsection="predictions">
-    <h3 class="sub-section-title"><span class="sub-title-text">預測追蹤</span><span class="sub-count">{{ report.signals.predictions | length }} 項</span></h3>
+    <h3 class="sub-section-title"><span class="sub-title-text">預測追蹤</span><span class="sub-count">{{ (report.signals.predictions | length) + (resolvedPreds | length) }} 項</span></h3>
     {%- if board %}
     <p class="prediction-scoreboard">
       <span class="pred-status-text pred-status-text--resolved-yes">命中 {{ board.hit }}</span>

@@ -152,7 +152,7 @@ describe('check-faithfulness.sh judge gate', () => {
     const r = runScript();
 
     expect(r.status).toBe(0);
-    expect(calls()).toContain('claude');
+    expect(calls()).toMatch(/^claude .*--setting-sources {2}--settings /m);
     expect(r.stderr).toContain('ran_judge=true');
     expect(fs.readFileSync(path.join(sb.mockDir, 'judge-stdin.txt'), 'utf8')).toContain(
       'Sebastian Raschka',
@@ -173,6 +173,24 @@ describe('check-faithfulness.sh judge gate', () => {
     expect(f.ran_judge).toBe(false);
     expect(f.judge_failed).toBe(true);
     expect(f.judge_rc).toBe(7);
+  });
+
+  // The judge exits 0 with prose, or answers half the claims: that is not a
+  // clean audit (review 2026-12-22, ops-12).
+  it('records the claims a judge left unanswered', () => {
+    writeStaging({ editorial: CLAIM_EDITORIAL, curated: CURATED });
+    fs.writeFileSync(
+      path.join(sb.root, 'bin', 'claude'),
+      `#!/usr/bin/env bash\ncat > /dev/null\necho '{"result":"I cannot decide."}'\n`,
+      { mode: 0o755 },
+    );
+
+    expect(runScript().status).toBe(0);
+
+    const f = JSON.parse(
+      fs.readFileSync(path.join(sb.staging, 'editorial.json'), 'utf8'),
+    ).faithfulness;
+    expect(f).toMatchObject({ ran_judge: true, judge_claims: 1, judge_unanswered: 1 });
   });
 
   it('does not mark judge_failed when there was nothing to judge', () => {

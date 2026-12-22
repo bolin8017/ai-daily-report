@@ -16,7 +16,7 @@ import { MAX_NEW_PREDICTIONS } from './predictions.js';
 import { canonicalRepoKey } from './repo-key.js';
 import { computeConfidence } from './report-confidence.js';
 import { lintReport } from './report-lint.js';
-import { normalizeItemUrl } from './seen-items.js';
+import { itemIdentityUrl } from './seen-items.js';
 import { listActiveSections } from './theme.js';
 
 /**
@@ -120,12 +120,21 @@ export function stripDanglingSourceLinks(editorial, idSpace) {
   return { editorial: cleaned, dropped, rewritten };
 }
 
+// Where an article stays when several groups picked it, most specific first.
+// pulse.hn / lobsters are not listed: a card there is about the discussion, so
+// it may point at an article another section covers.
+const DEDUP_ORDER = [
+  ['market', 'ma'],
+  ['market', 'funding'],
+  ['market', 'taiwan'],
+  ['pulse', 'chinese_community'],
+];
+
 /**
- * Cross-section same-URL dedup. `ithome` and `technews-tw` are routed to both
- * the pulse and the market feeds, and the section curators run in parallel
- * and cannot see each other, so one article can be picked twice. Precedence is
- * fixed: the item stays in `market.taiwan` (the more specific home) and is
- * dropped from `pulse.chinese_community`. Urls compare via normalizeItemUrl.
+ * Same-day dedup by url. The Taiwan news feeds are routed to both the pulse and
+ * the market curator, which run in parallel and cannot see each other, and the
+ * market curator sometimes files one article under two groups. The first group
+ * in DEDUP_ORDER keeps it. Urls compare via itemIdentityUrl.
  * Ids of dropped items are not renumbered; a signal citing one is dropped by
  * the dangling source_link cure, so this must run before the id space is built.
  * Returns a new curated object (input untouched) plus what was dropped.
@@ -134,24 +143,25 @@ export function stripDanglingSourceLinks(editorial, idSpace) {
  * @returns {{curated: object, dropped: string[]}}
  */
 export function dedupeAcrossSections(curated) {
-  const keepers = curated?.market?.taiwan;
-  const victims = curated?.pulse?.chinese_community;
-  if (!Array.isArray(keepers) || !Array.isArray(victims)) return { curated, dropped: [] };
-  const kept = new Set(keepers.map((i) => normalizeItemUrl(i?.url)).filter(Boolean));
+  const home = new Map(); // url → the group that keeps it
   const dropped = [];
-  const remaining = victims.filter((item) => {
-    const url = normalizeItemUrl(item?.url);
-    if (url && kept.has(url)) {
-      dropped.push(`${item.id} (also in market.taiwan: ${url})`);
-      return false;
-    }
-    return true;
-  });
-  if (dropped.length === 0) return { curated, dropped };
-  return {
-    curated: { ...curated, pulse: { ...curated.pulse, chinese_community: remaining } },
-    dropped,
-  };
+  const out = { ...curated };
+  for (const [section, group] of DEDUP_ORDER) {
+    const items = curated?.[section]?.[group];
+    if (!Array.isArray(items)) continue;
+    const kept = items.filter((item) => {
+      const url = itemIdentityUrl(item?.url);
+      if (!url) return true;
+      if (home.has(url)) {
+        dropped.push(`${item.id} (also in ${home.get(url)}: ${url})`);
+        return false;
+      }
+      home.set(url, `${section}.${group}`);
+      return true;
+    });
+    out[section] = { ...out[section], [group]: kept };
+  }
+  return { curated: dropped.length === 0 ? curated : out, dropped };
 }
 
 /**
@@ -283,6 +293,8 @@ export function buildDiscoveriesSection(curatedDiscoveries, discoveriesStaging) 
  *
  * @param {object} args
  * @param {object} args.editorial
+ * @param {string} [args.date]  the report's day; the editorial's own date is
+ *   what the model typed, used only when this is not given
  * @param {object} args.curated
  * @param {object} [args.meta]  optional report.meta observability block
  * @param {string} args.themeName  default "ai-builder"
@@ -293,6 +305,7 @@ export function buildDiscoveriesSection(curatedDiscoveries, discoveriesStaging) 
  */
 export async function composeReport({
   editorial,
+  date,
   curated: curatedIn,
   meta,
   themeName = 'ai-builder',
@@ -306,9 +319,7 @@ export async function composeReport({
   // the dropped items and any source_link to them is cured like a dangling one.
   const { curated, dropped: dupes } = dedupeAcrossSections(curatedIn);
   if (dupes.length > 0) {
-    console.warn(
-      `[merge] dropped ${dupes.length} cross-section duplicate(s) from pulse.chinese_community:\n  ${dupes.join('\n  ')}`,
-    );
+    console.warn(`[merge] dropped ${dupes.length} same-day duplicate(s):\n  ${dupes.join('\n  ')}`);
   }
 
   // 2 + 3. Referential-integrity cure (Path Y): drop unresolvable source_links
@@ -346,7 +357,7 @@ export async function composeReport({
   }
   const composed = {
     schema_version: 2.1,
-    date: cured.date,
+    date: date ?? cured.date,
     lead: cured.lead,
     signals,
   };
