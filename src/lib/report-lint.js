@@ -9,7 +9,7 @@
 import { ACTIVE_THEME } from './config.js';
 import { emDashRe, findBannedTerms, halfwidthPunctRe, loadBannedTerms } from './wording.js';
 
-// Leaked Hermes-Wiki id slugs (arc/topic/thread/pred). Require >=2 kebab
+// Leaked internal id slugs (arc/topic/thread/pred). Require >=2 kebab
 // segments after the prefix so legit single-segment words ("thread-safe",
 // "topic-based") don't false-positive; real leaked slugs are multi-segment.
 const SLUG_LEAK_RE = /\b(?:arc|topic|thread|pred)-[a-z0-9]+(?:-[a-z0-9]+)+\b/g;

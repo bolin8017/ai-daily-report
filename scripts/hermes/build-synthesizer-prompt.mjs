@@ -128,7 +128,7 @@ pass. Start from these — they are usually all you need. The raw per-section fe
 \`data/staging/source-ages.json\` are not inlined; when curated isn't enough, look up the
 specific items you need with Grep / a ranged Read rather than reading whole files. Do not read
 anything else.
-- \`${reportContextFile}\` — local-only Hermes Wiki context selected for today's evidence. This is your only cross-day context.
+- \`${reportContextFile}\` — a digest of today's evidence and the past predictions due for resolution. This is your only cross-day context.
 
 <output_contract>
 Produce exactly ONE artifact: the editorial layer. Your reply is saved verbatim as

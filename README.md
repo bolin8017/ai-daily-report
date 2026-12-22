@@ -13,7 +13,7 @@ An automated daily tech brief for **AI engineers who build** — inference engin
 Hermes cron / operator trigger → repository pipeline
   ├── Stage 1 (collect):    Node.js fetchers → condense → snapshot (staging)
   ├── Stage 2 (curate):     4× claude -p (CURATE_MODEL) → curated/<section>.json
-  ├── Stage 2.5 (context):  Hermes Wiki → bounded report-context.md
+  ├── Stage 2.5 (context):  curated digest + due predictions → report-context.md
   ├── Stage 3 (synthesize): claude -p (CLAUDE_MODEL) → editorial.json only
   └── Stage 4 (merge):      mechanical compose → report.json → validate → commit
 
@@ -24,7 +24,7 @@ repository_dispatch after data push → GitHub Actions → 11ty → Pages
 
 **Stage 2 (curate)** runs four parallel `claude -p` subprocesses (one per section: discoveries / pulse / market / tech), each on `CURATE_MODEL` (default: the `haiku` alias, set in `scripts/curate.sh`). Each applies its section curator prompt and writes validated `data/staging/curated/<section>.json`.
 
-**Stage 3 (synthesize)** runs a single `claude -p` on `CLAUDE_MODEL` (default: the `sonnet` alias, set in `scripts/synthesize.sh`). It reads the curated sections plus a bounded `data/staging/report-context.md` generated from the local Hermes Wiki, applies the editorial prompt, and writes **only** the editorial layer (`data/staging/editorial.json`: lead and signals). It no longer reads or writes `data/memory.json`.
+**Stage 3 (synthesize)** runs a single `claude -p` on `CLAUDE_MODEL` (default: the `sonnet` alias, set in `scripts/synthesize.sh`). It reads the curated sections plus a bounded `data/staging/report-context.md` (a digest of the curated items and the past predictions due for resolution), applies the editorial prompt, and writes **only** the editorial layer (`data/staging/editorial.json`: lead and signals). It no longer reads or writes `data/memory.json`.
 
 **Stage 4 (merge)** is mechanical (no LLM): it composes `data/reports/<date>.json` from `editorial.json` + `curated/*.json`, drops any dangling `source_links` (degrading the citing item rather than aborting the report), validates against Zod schemas, then commits to the `data` branch.
 

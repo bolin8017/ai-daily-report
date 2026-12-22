@@ -135,9 +135,8 @@ if [ ! -s "$EDITORIAL_FILE" ]; then
 fi
 
 # Safety net: repair known synthesizer drift before schema validation rather
-# than throwing away an expensive synthesis. With Hermes Wiki migration, legacy
-# memory is no longer an input; terse/unknown prediction updates are dropped
-# unless report-context supplied complete prediction details.
+# than throwing away an expensive synthesis. Terse/unknown prediction updates are
+# dropped unless report-context supplied complete prediction details.
 SYNTH_EDITORIAL_FILE="$EDITORIAL_FILE" node --input-type=module -e '
   import { readFile, writeFile } from "node:fs/promises";
   import { repairEditorial } from "./src/lib/repair-editorial.js";

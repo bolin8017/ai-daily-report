@@ -9,7 +9,7 @@
 // here we only run, observe, and report.
 //
 // Commands:
-//   node src/ops/production-run.js run     --state-dir D [--wiki-root W] [--skip-push] [--recover-from STAGE]
+//   node src/ops/production-run.js run     --state-dir D [--skip-push] [--recover-from STAGE]
 //   node src/ops/production-run.js status  --state-dir D [--json]
 //   node src/ops/production-run.js monitor --state-dir D
 //
@@ -325,19 +325,13 @@ function isAuthFailure(stages) {
   );
 }
 
-// The command every notice prints, with the run's own state dir and wiki root so
-// it can be pasted as-is (--env-file: the runner itself does not load .env, and
-// needs the Pages dispatch token and the claude token from it); the placeholders
-// remain only for a state file written before the run recorded them. A run given
-// no --wiki-root gets none back.
+// The command every notice prints, with the run's own state dir so it can be
+// pasted as-is (--env-file: the runner itself does not load .env, and needs the
+// Pages dispatch token and the claude token from it); the placeholder remains
+// only for a state file written before the run recorded it.
 function recoveryCommand(latest, fromStage = null) {
-  const wikiRoot = latest.wiki_root === undefined ? '<wiki>' : latest.wiki_root;
-  const rest = [
-    ...(wikiRoot ? [`--wiki-root ${wikiRoot}`] : []),
-    ...(fromStage ? [`--recover-from ${fromStage}`] : []),
-  ].join(' ');
   const run = `  node --env-file=.env src/ops/production-run.js run --state-dir ${latest.state_dir ?? '<state-dir>'}`;
-  return rest ? `${run} \\\n    ${rest}` : run;
+  return fromStage ? `${run} \\\n    --recover-from ${fromStage}` : run;
 }
 
 function authFailureRemedy(latest) {
@@ -748,7 +742,7 @@ function writeToFd(fd, text) {
 
 // ---- commands -------------------------------------------------------------
 
-function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
+function cmdRun({ stateDir, skipPush, recoverFrom }) {
   const active = activeRun(readJson(path.join(stateDir, 'latest.json')));
   if (active) {
     process.stderr.write(
@@ -770,7 +764,6 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
   const startMs = Date.now();
   const { args: runArgs, env: runEnv } = buildRunArgs({ recoverFrom, skipPush });
   const extraEnv = { REPORT_TIMEZONE: tz, ...runEnv };
-  if (wikiRoot) extraEnv.AI_DAILY_REPORT_WIKI_ROOT = wikiRoot;
   const mode = recoverFrom ? `recover-from:${recoverFrom}` : skipPush ? 'skip-push' : 'full';
 
   // Mark running before the long step so monitor can report a stuck run.
@@ -788,7 +781,6 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
     skip_push: Boolean(skipPush),
     // What a recovery command needs to be pasteable (see recoveryCommand).
     state_dir: path.resolve(stateDir),
-    wiki_root: wikiRoot ? path.resolve(wikiRoot) : null,
     stages: {},
     recovery: { attempted: [], retried: [], rerolled: [] },
     publish: {
@@ -998,7 +990,8 @@ export function parseArgs(argv) {
   for (let i = 0; i < rest.length; i += 1) {
     const a = rest[i];
     if (a === '--state-dir') opts.stateDir = rest[++i];
-    else if (a === '--wiki-root') opts.wikiRoot = rest[++i];
+    // No longer used. The cron wrapper, outside this repo, still passes it.
+    else if (a === '--wiki-root') i += 1;
     else if (a === '--recover-from') opts.recoverFrom = rest[++i];
     else if (a === '--skip-push') opts.skipPush = true;
     else if (a === '--json') opts.json = true;
