@@ -18,16 +18,15 @@
 // seen-repos.js's appendSeen does. Paths and the branch reader are
 // parameterised so tests never touch the real file or invoke git.
 
-import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { gitShowBranchFile } from './data-branch.js';
 import { atomicWriteFileSync } from './fs-atomic.js';
 
 export const DEFAULT_LEDGER_PATH = 'data/seen-items.json';
 export const DEFAULT_REPORTS_DIR = 'data/reports';
 export const RETENTION_DAYS = 30;
-const DATA_BRANCH_REF = 'refs/remotes/origin/data';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Staging inputs whose items each carry their own url. leaderboards.json and
@@ -161,23 +160,6 @@ export function filterSeenItems(data, ledger, reportDate) {
     });
   });
   return { data: { ...data, items }, dropped: data.items.length - items.length };
-}
-
-// Same three-way reader as seen-repos.js: { status: 'ok', raw } | 'absent' (the
-// ref exists and holds no ledger — a genuine cold start) | 'error' (ref missing
-// or git failed — prior state unknowable, NOT known-empty).
-export function gitShowBranchFile(ledgerPath) {
-  try {
-    const raw = execFileSync('git', ['show', `${DATA_BRANCH_REF}:${ledgerPath}`], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    return { status: 'ok', raw };
-  } catch (err) {
-    const stderr = err?.stderr?.toString?.() ?? '';
-    if (/does not exist in|exists on disk, but not in/.test(stderr)) return { status: 'absent' };
-    return { status: 'error', detail: stderr.trim() || err.message };
-  }
 }
 
 // Cold-start seed: what the reports dated [date - RETENTION_DAYS, date] showed.

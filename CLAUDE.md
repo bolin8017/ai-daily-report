@@ -68,7 +68,7 @@ Five stages, run under Hermes cron (07:00 Asia/Taipei) or local operator control
 │   │                         #   publish.js (Stage 5) + unpublished.js (reports still owed)
 │   ├── ops/                  # production-run.js (Hermes-facing runner), report-gaps.js, stage-results.js
 │   ├── schemas/              # Zod schemas: config, staging, editorial, report, curated, items/
-│   └── lib/                  # config, theme, sources, scope, condense, snapshot, merge,
+│   └── lib/                  # config, theme, sources, scope, condense, snapshot, merge, data-branch,
 │                             #   commit, validate, feeds-opml, miniflux-client/-sync,
 │                             #   build-discoveries, excellence, star-history, seen-repos,
 │                             #   seen-items, leaderboard-snapshots, faithfulness, report-nav,

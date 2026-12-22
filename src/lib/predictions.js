@@ -23,9 +23,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
+import { gitShowBranchFile } from './data-branch.js';
 import { atomicWriteFileSync } from './fs-atomic.js';
 import { isCheckable } from './prediction-targets.js';
-import { gitShowBranchFile } from './seen-items.js';
 
 export const DEFAULT_LEDGER_PATH = 'data/predictions.json';
 export const DEFAULT_REPORTS_DIR = 'data/reports';
