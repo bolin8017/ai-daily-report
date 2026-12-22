@@ -59,9 +59,32 @@ export function dropBlankItems(curated) {
 }
 
 /**
+ * Give every item its `<section>.<group>.<index>` prefix, which the signals'
+ * source_links resolve by. The model is told the format and still leaves out or
+ * repeats a part of it for one item in four; its slug, the readable half, stays.
+ *
+ * @param {string} section
+ * @param {Record<string, object[]>} curated
+ * @returns {Record<string, object[]>}
+ */
+export function assignIds(section, curated) {
+  const slugOf = (id) =>
+    id
+      .slice(id.indexOf(':') + 1)
+      .trim()
+      .replace(/\s+/g, '-');
+  return Object.fromEntries(
+    Object.entries(curated).map(([group, items]) => [
+      group,
+      items.map((item, i) => ({ ...item, id: `${section}.${group}.${i}:${slugOf(item.id)}` })),
+    ]),
+  );
+}
+
+/**
  * Parse (repairing if needed), validate against the section's schema, drop
- * blank items, take each item's url and source from its staging record, and
- * write the normalized JSON back in place.
+ * blank items, take each item's url and source from its staging record, assign
+ * the ids, and write the normalized JSON back in place.
  *
  * @param {string} section 'discoveries' | 'pulse' | 'market' | 'tech'
  * @param {string} filePath `<staging>/curated/<section>.json`
@@ -83,7 +106,7 @@ export async function validateOutputFile(section, filePath) {
   for (const line of grounded.unknown) {
     console.error(`[curate.sh] ${section}: WARN url and title in no staging record: ${line}`);
   }
-  await writeFile(filePath, JSON.stringify(grounded.curated, null, 2));
+  await writeFile(filePath, JSON.stringify(assignIds(section, grounded.curated), null, 2));
   return { items: Object.values(curated).flat().length, repaired, blank };
 }
 
