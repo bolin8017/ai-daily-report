@@ -682,7 +682,7 @@ describe('runPipeline — faithfulness judge failure (disk-backed)', () => {
       if (stage.id === 'faithfulness') {
         writeFileSync(path.join(staging, 'editorial.json'), JSON.stringify({ faithfulness }));
       }
-      sat.add(stage.id);
+      if (stage.id !== 'faithfulness' || faithfulness) sat.add(stage.id);
       return { exitCode: 0, duration_ms: 1, cost_usd: 0, tokens: 0 };
     };
     const { ok } = await runPipeline({
@@ -706,6 +706,24 @@ describe('runPipeline — faithfulness judge failure (disk-backed)', () => {
     expect(ok).toBe(true);
     expect(f.status).toBe('degraded');
     expect(f.error).toBe('faithfulness judge failed (rc=7) — editorial published un-audited');
+  });
+
+  it('classifies unanswered claims as degraded, with the count', async () => {
+    const { f } = await run({
+      checked: true,
+      ran_judge: true,
+      judge_claims: 3,
+      judge_unanswered: 2,
+    });
+    expect(f.status).toBe('degraded');
+    expect(f.error).toMatch(/left 2 of 3 claims unanswered/);
+  });
+
+  // ops-19: detection threw, the script exited 0 and wrote no audit.
+  it('says why when the stage left no audit at all', async () => {
+    const { f } = await run(undefined);
+    expect(f.status).toBe('degraded');
+    expect(f.error).toBe('exit 0 but outputs unsatisfied (editorial-audited)');
   });
 
   it('stays ok when the judge simply had no claims to judge', async () => {

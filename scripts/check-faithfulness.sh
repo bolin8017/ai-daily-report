@@ -134,7 +134,7 @@ node --input-type=module -e '
     attributionVerdicts = parseJudgeVerdicts(verdictText, claims);
   }
   const judgeFailedRc = process.env.FAITH_JUDGE_RC ? Number(process.env.FAITH_JUDGE_RC) : null;
-  const { audit } = applyRepairs(editorial, { temporalFlags, attributionVerdicts }, { reportDate: FAITH_TODAY, model: FAITH_MODEL, ranJudge: RAN_JUDGE, judgeFailedRc });
+  const { audit } = applyRepairs(editorial, { temporalFlags, attributionVerdicts }, { reportDate: FAITH_TODAY, model: FAITH_MODEL, ranJudge: RAN_JUDGE, judgeFailedRc, judgeClaims: claims.length });
   await writeFile(FAITH_EDITORIAL_FILE, JSON.stringify(editorial, null, 2));
   console.error("[check-faithfulness.sh] flagged=" + audit.flagged.length + " repaired=" + audit.repaired + " ran_judge=" + audit.ran_judge);
 ' || { echo '[check-faithfulness.sh] apply failed — leaving editorial unchanged (never-abort)' >&2; exit 0; }
