@@ -42,6 +42,9 @@ const WINDOW_OVERRIDES = {
   'chips-and-cheese': 30,
 };
 
+// The widest window above; the Miniflux pull has to reach at least this far.
+export const WIDEST_WINDOW_DAYS = Math.max(WINDOW_DEFAULT_DAYS, ...Object.values(WINDOW_OVERRIDES));
+
 const MS_PER_DAY = 86_400_000;
 
 export function ageInDays(published, dateString) {
@@ -58,7 +61,7 @@ export function signalOf(item) {
   return null;
 }
 
-function maxAgeFor(sourceId) {
+export function maxAgeFor(sourceId) {
   return WINDOW_OVERRIDES[sourceId] ?? WINDOW_DEFAULT_DAYS;
 }
 

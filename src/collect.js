@@ -18,7 +18,7 @@ import './fetchers/providers/github-developers-api.js';
 import './fetchers/providers/github-developers-html.js';
 import './fetchers/providers/github-search-api.js';
 import './fetchers/providers/github-trending-html.js';
-import { capHfTrending } from './fetchers/providers/hf-trending-json.js';
+import { stageHfTrending } from './fetchers/providers/hf-trending-json.js';
 import './fetchers/providers/hn-firebase.js';
 import './fetchers/providers/jina-reader.js';
 import './fetchers/providers/leaderboard-html.js';
@@ -58,6 +58,7 @@ import {
   FEED_SECTIONS,
 } from './lib/section-condense.js';
 import { loadSectionMap } from './lib/section-map.js';
+import { loadSeenItems } from './lib/seen-items.js';
 import { loadSeenSet } from './lib/seen-repos.js';
 import { buildSnapshot } from './lib/snapshot.js';
 import { buildSourceDateMap, computeAges } from './lib/source-dates.js';
@@ -640,10 +641,11 @@ async function main() {
     // previous run's rankings are never what gets promoted.
     [LEADERBOARD_STAGED_PATH]: stagedLeaderboardSnapshots(results, sources),
     'data/staging/mops.json': raw.mops ?? { ok: false, items: [] },
-    'data/staging/hf_trending.json': {
-      ...(raw.hf_trending ?? { ok: false, items: [] }),
-      items: capHfTrending(raw.hf_trending?.items ?? []),
-    },
+    'data/staging/hf_trending.json': stageHfTrending(
+      raw.hf_trending,
+      loadSeenItems(date).ledger,
+      date,
+    ),
     'data/staging/arxiv.json': raw.arxiv ?? { ok: false, items: [] },
     // Section slices are the sole feed staging (Plan 5 cutover — unified.json
     // and the per-GitHub condensed files are no longer written).
