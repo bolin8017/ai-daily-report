@@ -24,53 +24,6 @@ if [ -f .env ]; then
   set -a; source .env; set +a
 fi
 
-DATE=$(TZ="${REPORT_TIMEZONE:-Asia/Taipei}" date +%F)
-
-# Commit the day's report + feeds snapshot to the data branch (the publish tail,
-# previously part of the analyze orchestrator). Gated by SKIP_PUSH so dev modes
-# never publish. The sequencer runs to merge first; with set -e a sequencer
-# failure aborts run.sh before this is reached, so a failed run never publishes.
-commit_outputs() {
-  local date="$1"
-  if [ "${SKIP_PUSH:-0}" = "1" ]; then
-    echo "[run] SKIP_PUSH — skipping commit and push"
-    return 0
-  fi
-  local report_file="data/reports/${date}.json"
-  local commit_paths=()
-  # The prediction ledger advances at publish too (see the leaderboard note
-  # below): merge only staged it, so a rehearsal's verdicts never become fact.
-  node src/lib/predictions.js promote "$date" ||
-    echo "[run] WARN: prediction ledger promotion failed — ledger not advanced" >&2
-  # The leaderboard baseline advances here and nowhere else: collect only stages
-  # today's rankings, so a run that never reaches this line (failed stage,
-  # SKIP_PUSH rehearsal) leaves the ledger at the last published state and the
-  # next run still reports the rank changes. Best-effort — a ledger that cannot
-  # be promoted must not strand a finished report.
-  node src/lib/leaderboard-snapshots.js promote ||
-    echo "[run] WARN: leaderboard snapshot promotion failed — baseline not advanced" >&2
-  [ -f "$report_file" ] && commit_paths+=("$report_file")
-  [ -f "data/feeds-snapshot.json" ] && commit_paths+=("data/feeds-snapshot.json")
-  [ -f "data/seen-repos.json" ] && commit_paths+=("data/seen-repos.json")
-  [ -f "data/seen-items.json" ] && commit_paths+=("data/seen-items.json")
-  [ -f "data/star-history.json" ] && commit_paths+=("data/star-history.json")
-  [ -f "data/leaderboard-snapshots.json" ] && commit_paths+=("data/leaderboard-snapshots.json")
-  [ -f "data/predictions.json" ] && commit_paths+=("data/predictions.json")
-  if [ "${#commit_paths[@]}" -eq 0 ]; then
-    echo "[run] no outputs to commit — exiting nonzero" >&2
-    return 1
-  fi
-  echo "[run] committing ${#commit_paths[@]} files to data branch..."
-  if ! node src/lib/commit.js "$date" "report: ${date} daily creative brief" "${commit_paths[@]}"; then
-    # Nothing was published, so the ledgers go back too.
-    node src/lib/predictions.js rollback ||
-      echo "[run] WARN: prediction ledger rollback failed" >&2
-    node src/lib/leaderboard-snapshots.js rollback ||
-      echo "[run] WARN: leaderboard snapshot rollback failed" >&2
-    return 1
-  fi
-}
-
 # Capture any caller-supplied SKIP_PUSH intent BEFORE we set the script default,
 # so a publish-capable mode (--recover-from) can honor a deliberate
 # `SKIP_PUSH=1 bash run.sh ...` rehearsal instead of always publishing.
@@ -128,26 +81,33 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 
+# The sequencer publishes only when told to, and only after merge succeeded.
+PUBLISH=()
+[ "${SKIP_PUSH:-0}" = "1" ] || PUBLISH=(--publish)
+
 case "$MODE" in
   collect-only)
     echo "[run] Stage 1 only (collect, --skip-push)"
     node src/collect.js --skip-push
     ;;
   full)
-    echo "[run] Stage 1 (collect) + sequencer (curate → context → synthesize → faithfulness → merge)"
+    # A report whose push failed goes out before collect replaces its staging.
+    if [ "${#PUBLISH[@]}" -gt 0 ]; then
+      node src/pipeline/publish.js --catch-up ||
+        echo "[run] WARN: catching up on unpublished reports failed" >&2
+    fi
+    echo "[run] Stage 1 (collect) + sequencer (curate → context → synthesize → faithfulness → merge → publish)"
     node src/collect.js
-    node src/pipeline/run.js --resume --auto-recover
-    commit_outputs "$DATE"
+    node src/pipeline/run.js --resume --auto-recover ${PUBLISH[@]+"${PUBLISH[@]}"}
     ;;
   recover-from)
-    echo "[run] recover: sequencer --from $RECOVER_STAGE (+ downstream), then publish"
-    node src/pipeline/run.js --from "$RECOVER_STAGE"
-    commit_outputs "$DATE"
+    echo "[run] recover: sequencer --from $RECOVER_STAGE (+ downstream)"
+    node src/pipeline/run.js --from "$RECOVER_STAGE" ${PUBLISH[@]+"${PUBLISH[@]}"}
     ;;
   analyze-only)
     echo "[run] sequencer --resume (Stages 2-4; assumes data/staging/ is populated)"
     node src/pipeline/run.js --resume
-    # No commit_outputs here — --analyze is no-push by design; use --full to publish.
+    # Never --publish: --analyze is no-push by design; use --full to publish.
     ;;
   curate-only)
     echo "[run] Stage 2 only (curate)"

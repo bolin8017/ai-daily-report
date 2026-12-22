@@ -29,8 +29,11 @@ Every `cap N` below is a ceiling, not a quota: feed / model / paper items shown 
 
 ### vendor (cap 8) — 大廠技術
 
-Source: feeds items, matched by each item's `source` id: `anthropic-news`, `google-ai-blog`, `openai`, `microsoft-research-ai`, `aws-ml-blog`, `nvidia-developer-blog`, `meta-research`, the accelerator-vendor feeds (`trt-model-optimizer-releases`, `openvino-releases`, `rocm-blog`, `rocm-releases`), plus the image/video-generation feeds (`nvlabs-sana-commits`, `fastvideo-commits`, `nvidia-cosmos-commits`, `comfy-blog`, `comfyui-releases`, `diffusers-releases`, `sdcpp-commits`, `comfyui-discussions`, `sdcpp-discussions`, `sander-dieleman`, `fal-blog`, `stable-diffusion-art`).
+Source: feeds items, matched by each item's `source` id: `anthropic-news`, `google-ai-blog`, `openai`, `microsoft-research-ai`, `aws-ml-blog`, `nvidia-developer-blog`, `meta-research`, the accelerator-vendor feeds (`trt-model-optimizer-releases`, `openvino-releases`, `rocm-blog`, `rocm-releases`), the GPU-architecture and Windows-GPU blogs (`chips-and-cheese`, `directx-blog`), the engine-layer feeds (`lightx2v-commits`, `sageattention-commits`, `cache-dit-releases`, `ggml-cuda-commits`, `ggml-sycl-commits`), plus the image/video-generation feeds (`nvlabs-sana-commits`, `fastvideo-commits`, `nvidia-cosmos-commits`, `comfy-blog`, `comfyui-releases`, `diffusers-releases`, `sdcpp-commits`, `comfyui-discussions`, `sdcpp-discussions`, `sander-dieleman`, `fal-blog`, `stable-diffusion-art`).
 
+- **Engine layer comes first.** The reader works on the inference engine under image and video models. An item that changes how such a model runs on a GPU outranks any other `vendor` item and is cut last at the cap: attention kernels, FP8 / FP4 / INT8 paths, VAE decoding, weight offload and loading, step caching, and the CUDA, HIP / ROCm and SYCL / Intel XPU backends. It must say what changed and what it buys (the mechanism, or a measured speed or memory figure).
+- **Commit feeds carry many small entries.** Skip pure build, compiler, CI, test and packaging fixes, and changes that only concern a model family or chip no builder here would run. When several entries of one repo on the same day serve the same change, emit one item: link the most substantial entry and name the rest in its `takeaway`.
+- **At least half the cap stays open for what the engine layer does not cover** (model APIs, tools, platform news) on days that have it: at most 4 engine-layer commit items a day.
 - **Discussions feeds** (`comfyui-discussions`, `sdcpp-discussions`): take only a post that reports something a builder can use: a measurement (VRAM, speed, a quality comparison), a working recipe or workflow, or a release or node announcement with specifics. Skip help requests, bug reports without a resolution, and showcase-only posts.
 - **Substance test (include):** post contains model card details, API feature specs with quantitative claims, OSS releases, paper links, OR benchmark numbers.
 - **Marketing-fluff test (exclude):** post is "X enables Y for customers" / "partner X chose us" / pure case study without technical substance.
@@ -107,11 +110,17 @@ Source: leaderboards.json (per-bench snapshots + diff fields: `new_top_5`, `rank
 
 For each item: `id`, `title` (e.g. "BFCL: <model> enters top-5"), `audience`, `takeaway`, `benchmark_changes: { new_top_5: [...], rank_changes: [...] }`. Do NOT emit a `url` — the official leaderboard link is attached deterministically by the system; never construct, copy, or guess one.
 
-### aidaptiv (cap 6) — aiDAPTIV 相關
+### aidaptiv (cap 6) — SSD 與 aiDAPTIV+ 相關
 
-Source: feeds items where `source` ∈ {`vllm-releases`, `lmcache-releases`, `aidaptiv-phison-releases`, `sk-hynix-news` (SK Hynix News), `blocksandfiles` (BlocksAndFiles), `phison-blog` (Phison official blog)}, plus `nvidia-developer-blog` posts that are KV-cache-tagged, + arxiv.json items whose `domain` is `storage` or whose `domains` includes it, + arxiv.json items matching `kv cache` / `inference quantization` / `sparse attention` / `flash attention` / `paged attention`. A `storage` paper belongs here, not in `models`; the keyword match alone still does not earn it a place.
+Source: feeds items where `source` ∈ {`storagereview` (StorageReview), `blocksandfiles` (BlocksAndFiles), `phison-blog` (Phison official blog), `sk-hynix-news` (SK Hynix News), `aidaptiv-phison-releases`, `vllm-releases`, `lmcache-releases`}, plus `directx-blog` and `nvidia-developer-blog` posts about storage I/O (DirectStorage, GPUDirect Storage), + arxiv.json items whose `domain` is `storage` or whose `domains` includes it. A `storage` paper belongs here, not in `models`; the keyword match alone still does not earn it a place.
 
-- **Include:** KV-cache mechanisms, SSD-as-memory architectures, on-device LLM frameworks, hardware AI accelerator news, HBM / DRAM industry events, **Phison aiDAPTIV+ Inference product news** (new aiDAPTIV+ releases, Pascari SSD launches, trade-show announcements, demos of large models running on small DRAM with SSD offload).
+The question this sub-group answers: **what in an AI system can live on an SSD, and how fast can it be read back?** Fill it in this order:
+
+1. **A new kind of AI data moved to disk or host memory**: weights of image / video models, VAE or feature caches, model state snapshots, intermediate results, anything that used to have to stay in VRAM or RAM. A project or paper that moves something to host memory counts: the same data could go to an SSD.
+2. **Storage I/O for GPUs**: direct reads into VRAM, DirectStorage, GPUDirect Storage, asynchronous and parallel reads, measured throughput or latency.
+3. **SSD, NAND and flash hardware**, and **Phison products** (aiDAPTIV+ releases, Pascari SSDs, demos of large models on small DRAM with SSD offload). From `storagereview`, take drives and storage systems a local AI machine or a small server could use; skip enterprise software, backup, security and channel news.
+
+- **LLM KV cache, MoE expert offload and fine-tuning offload: at most ONE item a day in total**, and only for a major step (a stable release that adds disk-backed caching, a result that changes what hardware is needed). An eviction policy, a sharding scheme or a routine release does not qualify. An empty slot is better than a second KV-cache paper.
 - **Audience:** ALL items in this sub-group default `work` or `both`. NEVER pure `general`.
 
 For each item: `id`, `title`, `url`, `audience` (only `work` | `both`), `takeaway`.

@@ -15,10 +15,11 @@
 #   the home directory.
 # - blockReads/WritesOutsideWorkingDirectories confine the file tools to cwd in
 #   every permission mode, so the home-directory rules are a second layer.
-# - claudeMdExcludes drops this repo's CLAUDE.md (developer docs, ~18K tokens)
-#   from the model's context; the user-level instructions still load. Paths
-#   resolve from the repo root, where run.sh runs every stage; elsewhere the
-#   exclude simply matches nothing.
+# - claudeMdExcludes drops two files from the model's context: this repo's
+#   CLAUDE.md (developer docs, ~18K tokens) and the operator's user-level
+#   CLAUDE.md (coding-agent rules; the theme owns the report's wording). The
+#   repo path resolves from the repo root, where run.sh runs every stage;
+#   elsewhere that exclude simply matches nothing.
 
 # The pipeline must not inherit the operator's interactive preferences from
 # ~/.claude/settings.json. Measured 2026-11-29: an `advisorModel` set there for
@@ -35,6 +36,20 @@ export CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1
 # (https://code.claude.com/docs/en/model-config.md).
 unset CLAUDE_CODE_EFFORT_LEVEL
 
+# Nor may it carry the operator's own context. A session under their config dir
+# adds this repo's auto-memory index and the account's email address to every
+# prompt (measured 2026-12-22 on a recorded request); those are not files the
+# model reads, so the deny-list below cannot stop them. A config dir of the
+# pipeline's own has neither. It holds no login, so it needs the setup-token.
+# The callers also pass `--setting-sources ""`: no user, project or local
+# settings file is loaded, only the JSON below.
+export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
+if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+  export CLAUDE_CONFIG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ai-daily-report/claude"
+else
+  echo "[llm-settings.sh] WARN: no CLAUDE_CODE_OAUTH_TOKEN: using the stored login, so prompts carry the account's email address" >&2
+fi
+
 llm_settings_json() {
   local deny=(
     'Read(**/.env)' 'Read(**/.env.*)'
@@ -47,8 +62,8 @@ llm_settings_json() {
   for rule in "${deny[@]}"; do
     rules+="${rules:+,}\"$rule\""
   done
-  printf '{"claudeMdExcludes":["%s/CLAUDE.md"],"permissions":{"blockReadsOutsideWorkingDirectories":true,"blockWritesOutsideWorkingDirectories":true,"deny":[%s]}}' \
-    "$PWD" "$rules"
+  printf '{"claudeMdExcludes":["%s/CLAUDE.md","%s/CLAUDE.md"],"permissions":{"blockReadsOutsideWorkingDirectories":true,"blockWritesOutsideWorkingDirectories":true,"deny":[%s]}}' \
+    "$PWD" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "$rules"
 }
 
 # Allow rule that pre-approves edits under one directory only. The path

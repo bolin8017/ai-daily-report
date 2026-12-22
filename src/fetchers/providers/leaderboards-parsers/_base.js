@@ -1,7 +1,8 @@
-import { getPrev } from '../../../lib/leaderboard-snapshots.js';
+import { getPrev, shareTiedRanks } from '../../../lib/leaderboard-snapshots.js';
 
 export async function loadPrevSnapshot(bench) {
-  return getPrev(bench);
+  const tz = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
+  return getPrev(bench, undefined, new Date().toLocaleDateString('sv-SE', { timeZone: tz }));
 }
 
 // A parser that can read the upstream's own freshness date cheaply (a dated
@@ -18,33 +19,44 @@ export function withUpstreamDate(ranking, date) {
   return ranking;
 }
 
+// model_id → { rank, worst }: the shared rank, and the last place its tie covers
+// (five models tied for 2nd cover 2 to 6). A board can list one model_id twice
+// (e.g. two tau2 submissions); the first (best-ranked) row wins, so a duplicate
+// never counts twice or flips a rank.
+function standings(ranking) {
+  const byId = new Map();
+  for (const e of shareTiedRanks(ranking)) if (!byId.has(e.model_id)) byId.set(e.model_id, e.rank);
+  const tied = new Map();
+  for (const rank of byId.values()) tied.set(rank, (tied.get(rank) ?? 0) + 1);
+  return new Map([...byId].map(([id, rank]) => [id, { rank, worst: rank + tied.get(rank) - 1 }]));
+}
+
+/**
+ * What moved between two rankings. A model has moved only when the places it
+ * covers now and then do not overlap: joining, leaving or being reshuffled
+ * inside a tie is not movement. "Top 5" is every model whose shared rank is 5
+ * or better, so a tie can make it more than five.
+ */
 export function diffSnapshots(prev, curr) {
-  // A board can list one model_id twice (e.g. two tau2 submissions); keep the
-  // first (best-ranked) row so a duplicate never counts twice or flips a rank.
-  const seenCurr = new Set();
-  curr = curr.filter((e) => !seenCurr.has(e.model_id) && seenCurr.add(e.model_id));
-  const top5 = curr.slice(0, 5).map((e) => e.model_id);
+  const now = standings(curr);
+  const top5 = [...now].filter(([, s]) => s.rank <= 5).map(([id]) => id);
 
   if (!prev || !Array.isArray(prev) || prev.length === 0) {
     return { new_top_5: top5, rank_changes: [], top_5_today: top5 };
   }
+  const before = standings(prev);
 
-  // First-wins: an old stored snapshot may still hold a duplicate id.
-  const prevById = new Map();
-  for (const e of prev) if (!prevById.has(e.model_id)) prevById.set(e.model_id, e.rank);
-
-  const new_top_5 = top5.filter((m) => {
-    const prevRank = prevById.get(m);
-    return prevRank === undefined || prevRank > 5;
+  const new_top_5 = top5.filter((id) => {
+    const was = before.get(id);
+    return !was || (was.rank > 5 && now.get(id).worst < was.rank);
   });
 
   const rank_changes = [];
-  for (const e of curr.slice(0, 10)) {
-    const prevRank = prevById.get(e.model_id);
-    if (prevRank !== undefined && prevRank !== e.rank) {
-      const dir = e.rank < prevRank ? '↑' : '↓';
-      rank_changes.push(`${e.model_id}: #${prevRank} → #${e.rank} ${dir}`);
-    }
+  for (const [id, s] of now) {
+    const was = before.get(id);
+    if (s.rank > 10 || !was) continue;
+    if (s.worst < was.rank) rank_changes.push(`${id}: #${was.rank} → #${s.rank} ↑`);
+    else if (s.rank > was.worst) rank_changes.push(`${id}: #${was.rank} → #${s.rank} ↓`);
   }
   return { new_top_5, rank_changes, top_5_today: top5 };
 }

@@ -3,7 +3,7 @@
 [![Live](https://img.shields.io/badge/live-bolin8017.github.io/ai--daily--report-e2a84b)](https://bolin8017.github.io/ai-daily-report/)
 [![Deploy](https://github.com/bolin8017/ai-daily-report/actions/workflows/deploy.yml/badge.svg)](https://github.com/bolin8017/ai-daily-report/actions/workflows/deploy.yml)
 
-An automated daily tech brief for **AI engineers who build** — RAG, VLM, fine-tuning, agents, MCP. A Claude Code agent collects signals from 15+ sources, synthesizes them into a senior-analyst-style brief, and publishes to GitHub Pages. Every day at 07:00 Asia/Taipei, zero human intervention.
+An automated daily tech brief for **AI engineers who build** — inference engines for image and video generation, SSDs in AI systems, LLMs and agents. A Claude Code agent collects signals from 15+ sources, synthesizes them into a senior-analyst-style brief, and publishes to GitHub Pages. Every day at 07:00 Asia/Taipei, zero human intervention.
 
 > **Live:** https://bolin8017.github.io/ai-daily-report/
 
@@ -13,9 +13,10 @@ An automated daily tech brief for **AI engineers who build** — RAG, VLM, fine-
 Hermes cron / operator trigger → repository pipeline
   ├── Stage 1 (collect):    Node.js fetchers → condense → snapshot (staging)
   ├── Stage 2 (curate):     4× claude -p (CURATE_MODEL) → curated/<section>.json
-  ├── Stage 2.5 (context):  Hermes Wiki → bounded report-context.md
+  ├── Stage 2.5 (context):  curated digest + due predictions → report-context.md
   ├── Stage 3 (synthesize): claude -p (CLAUDE_MODEL) → editorial.json only
-  └── Stage 4 (merge):      mechanical compose → report.json → validate → commit
+  ├── Stage 4 (merge):      mechanical compose → report.json → validate
+  └── Stage 5 (publish):    push the report and the ledgers to the data branch
 
 repository_dispatch after data push → GitHub Actions → 11ty → Pages
 ```
@@ -24,9 +25,11 @@ repository_dispatch after data push → GitHub Actions → 11ty → Pages
 
 **Stage 2 (curate)** runs four parallel `claude -p` subprocesses (one per section: discoveries / pulse / market / tech), each on `CURATE_MODEL` (default: the `haiku` alias, set in `scripts/curate.sh`). Each applies its section curator prompt and writes validated `data/staging/curated/<section>.json`.
 
-**Stage 3 (synthesize)** runs a single `claude -p` on `CLAUDE_MODEL` (default: the `sonnet` alias, set in `scripts/synthesize.sh`). It reads the curated sections plus a bounded `data/staging/report-context.md` generated from the local Hermes Wiki, applies the editorial prompt, and writes **only** the editorial layer (`data/staging/editorial.json`: lead and signals). It no longer reads or writes `data/memory.json`.
+**Stage 3 (synthesize)** runs a single `claude -p` on `CLAUDE_MODEL` (default: the `sonnet` alias, set in `scripts/synthesize.sh`). It reads the curated sections plus a bounded `data/staging/report-context.md` (a digest of the curated items and the past predictions due for resolution), applies the editorial prompt, and writes **only** the editorial layer (`data/staging/editorial.json`: lead and signals). It no longer reads or writes `data/memory.json`.
 
-**Stage 4 (merge)** is mechanical (no LLM): it composes `data/reports/<date>.json` from `editorial.json` + `curated/*.json`, drops any dangling `source_links` (degrading the citing item rather than aborting the report), validates against Zod schemas, then commits to the `data` branch.
+**Stage 4 (merge)** is mechanical (no LLM): it composes `data/reports/<date>.json` from `editorial.json` + `curated/*.json`, drops any dangling `source_links` (degrading the citing item rather than aborting the report), and validates against Zod schemas.
+
+**Stage 5 (publish)** pushes the report, the feeds snapshot and the ledgers to the `data` branch. A report whose push failed is published by the next run.
 
 See [docs/architecture.md](./docs/architecture.md) for design decisions, system diagrams, and end-to-end flow. Historical and superseded design/migration docs are in [docs/archive/](./docs/archive/).
 

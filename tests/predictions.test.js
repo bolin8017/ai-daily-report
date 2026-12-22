@@ -90,8 +90,55 @@ describe('entriesFromSignals', () => {
   });
 });
 
+// The card prints a deadline and how to check it; 9 had passed with nobody
+// looking (review 2026-12-22, rpt-28).
+describe('the contrarian call', () => {
+  const call = {
+    id: 'contrarian-nanya',
+    title: '南亞科 12 月營收仍會月增',
+    verification: '查公開資訊觀測站：高於 11 月算命中。',
+    resolution_date: '2027-01-10',
+  };
+
+  it('is a ledger entry like any prediction, with how to check it in the text', () => {
+    expect(entriesFromSignals({ contrarian: call }, '2026-12-14')).toEqual([
+      expect.objectContaining({
+        id: '2026-12-14:contrarian-nanya',
+        text: '唱反調：南亞科 12 月營收仍會月增（驗證方式：查公開資訊觀測站：高於 11 月算命中。）',
+        resolution_date: '2027-01-10',
+        status: 'pending',
+      }),
+    ]);
+  });
+
+  it('does without an id or a verification, but not without a real date', () => {
+    const { id, verification, ...bare } = call;
+    expect(entriesFromSignals({ contrarian: bare }, '2026-12-14')[0]).toMatchObject({
+      id: '2026-12-14:contrarian',
+      text: '唱反調：南亞科 12 月營收仍會月增',
+    });
+    for (const resolution_date of [undefined, 'Q1 2027']) {
+      expect(
+        entriesFromSignals({ contrarian: { ...call, resolution_date } }, '2026-12-14'),
+      ).toEqual([]);
+    }
+  });
+
+  it('comes on top of the daily cap and is judged when it falls due', () => {
+    const predictions = Array.from({ length: MAX_NEW_PREDICTIONS + 2 }, (_, i) =>
+      pred(`p${i}`, '2027-06-01'),
+    );
+    const day1 = applyDay([], { predictions, contrarian: call }, '2026-12-14').entries;
+    expect(day1).toHaveLength(MAX_NEW_PREDICTIONS + 1);
+    const verdict = { id: '2026-12-14:contrarian-nanya', status: 'hit', note: '月增 3%。' };
+    const day2 = applyDay(day1, { prediction_updates: [verdict] }, '2027-01-11');
+    expect(day2.resolved).toEqual([expect.objectContaining({ id: verdict.id, status: 'hit' })]);
+    expect(day2.scoreboard).toMatchObject({ hit: 1, pending: MAX_NEW_PREDICTIONS });
+  });
+});
+
 describe('selectDue', () => {
-  it('offers only pending predictions whose date has arrived, oldest first, capped', () => {
+  it('offers only pending predictions whose date is over, oldest first, capped', () => {
     const entries = [
       entry('2026-01-01', 'late', '2026-02-20'),
       entry('2026-01-01', 'future', '2026-09-01'),
@@ -104,17 +151,45 @@ describe('selectDue', () => {
     expect(selectDue(entries, '2026-03-01').map((e) => e.id)).toEqual([
       '2026-01-02:early',
       '2026-01-01:late',
-      '2026-01-01:today',
     ]);
-    expect(selectDue(entries, '2026-03-01', 2)).toHaveLength(2);
+    expect(selectDue(entries, '2026-03-01', 1)).toHaveLength(1);
+    // The 07:00 run of the due date itself is too early for a `miss`.
+    expect(selectDue(entries, '2026-03-02').map((e) => e.id)).toContain('2026-01-01:today');
+  });
+
+  it('offers what can be looked up before older ones that cannot, once', () => {
+    const checkable = (extra) => ({
+      ...entry('2026-01-01', 'repo', '2026-02-25', extra),
+      text: 'LMCache 會在 2026-02-25 前發布 v0.6.0 正式版。',
+    });
+    const news = entry('2026-01-01', 'news', '2026-02-20');
+    const ids = (entries) => selectDue(entries, '2026-03-01').map((e) => e.id.slice(11));
+    expect(ids([news, checkable()])).toEqual(['repo', 'news']);
+    expect(ids([news, checkable({ unclear_on: ['2026-02-27'] })])).toEqual(['news', 'repo']);
   });
 
   it('caps at MAX_DUE_PER_DAY by default', () => {
-    const entries = Array.from({ length: 12 }, (_, i) =>
+    const entries = Array.from({ length: MAX_DUE_PER_DAY + 1 }, (_, i) =>
       entry('2026-01-01', `p${i}`, '2026-02-20'),
     );
-    expect(MAX_DUE_PER_DAY).toBe(12);
-    expect(selectDue([...entries, ...entries], '2026-03-01')).toHaveLength(12);
+    expect(selectDue(entries, '2026-03-01')).toHaveLength(MAX_DUE_PER_DAY);
+  });
+
+  // 383 predictions fall due on 2026-12-31, the largest lump the ledger holds.
+  // At 12 a day 227 of them were never offered (review 2026-12-22, rpt-17).
+  it('offers every prediction of the 2026-12-31 lump inside the judging window', () => {
+    let entries = Array.from({ length: 383 }, (_, i) =>
+      entry('2026-11-01', `p${i}`, '2026-12-31', i % 3 ? {} : { text: `ollama/ollama v${i}` }),
+    );
+    const offered = new Set();
+    for (let d = 1; d <= STALE_AFTER_DAYS; d++) {
+      const date = `2027-01-${String(d).padStart(2, '0')}`;
+      const due = selectDue(entries, date);
+      for (const e of due) offered.add(e.id);
+      const prediction_updates = due.map((e) => ({ id: e.id, status: 'unclear', note: 'n' }));
+      entries = applyDay(entries, { predictions: [], prediction_updates }, date).entries;
+    }
+    expect(offered.size).toBe(383);
   });
 
   it('sends a prediction answered unclear to the back of the backlog', () => {
@@ -246,20 +321,28 @@ describe('applyDay', () => {
       '2026-03-01',
     );
     const byId = Object.fromEntries(day.entries.map((e) => [e.id.slice(11), e]));
-    for (const id of ['day-15', 'asked']) {
-      expect(byId[id]).toMatchObject({
-        status: 'unclear',
-        resolved_on: '2026-03-01',
-        closed_reason: 'expired_unjudged',
-      });
-    }
+    const closed = { status: 'unclear', resolved_on: '2026-03-01' };
+    expect(byId['day-15']).toMatchObject({ ...closed, closed_reason: 'expired_unjudged' });
+    // Answered twice, so it was judged: the answer was that nothing settles it.
+    expect(byId.asked).toMatchObject({ ...closed, closed_reason: 'judged' });
     expect(byId['day-14']).toMatchObject({ status: 'miss', closed_reason: 'judged' });
     expect(byId.undated.status).toBe('pending');
     // The verdict on an expired id is dropped; expiries are not "resolved today".
     expect(day.dropped).toEqual(['2026-01-01:day-15']);
     expect(day.resolved.map((e) => e.id)).toEqual(['2026-01-01:day-14']);
-    expect(day.expired).toBe(2);
-    expect(day.scoreboard).toEqual({ hit: 0, miss: 1, unclear: 0, expired: 2, pending: 1 });
+    expect(day.expired).toBe(1);
+    expect(day.scoreboard).toEqual({ hit: 0, miss: 1, unclear: 1, expired: 1, pending: 1 });
+  });
+
+  // Ledgers written before 2026-12-22 hold 111 of these.
+  it('scores an old expired_unjudged entry that had been answered as unclear', () => {
+    const old = { status: 'unclear', resolved_on: '2026-02-20', closed_reason: 'expired_unjudged' };
+    const entries = [
+      entry('2026-01-01', 'answered', '2026-02-01', { ...old, unclear_on: ['2026-02-10'] }),
+      entry('2026-01-01', 'never', '2026-02-01', old),
+    ];
+    const { scoreboard } = applyDay(entries, signals([]), '2026-03-01');
+    expect(scoreboard).toMatchObject({ unclear: 1, expired: 1 });
   });
 
   it('expires idempotently on a same-day re-merge', () => {

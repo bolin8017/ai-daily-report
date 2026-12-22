@@ -19,18 +19,21 @@ export async function runChain(source, ctx = {}) {
       result = { ok: false, items: [], error: err.message };
     }
     const latency_ms = Date.now() - t0;
+    const count = result.items?.length ?? 0;
+    // A tier that answers with too few items did not serve the source.
+    const served = Boolean(result.ok) && count >= threshold;
 
     telemetry.record({
       source_id: source.id,
       tier_index: i,
       provider: entry.provider,
-      ok: result.ok,
-      items: result.items?.length ?? 0,
+      ok: served,
+      items: count,
       latency_ms,
-      error: result.error,
+      error: result.ok && !served ? `${count} item(s), needs ${threshold}` : result.error,
     });
 
-    if (result.ok && (result.items?.length ?? 0) >= threshold) {
+    if (served) {
       if (i > 0) {
         console.error(`[chain] ${source.id} recovered at tier ${i} (${entry.provider})`);
       }

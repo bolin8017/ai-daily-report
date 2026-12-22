@@ -19,6 +19,6 @@ paths:
 ## When editing scripts
 
 - Keep scripts idempotent (safe to re-run)
-- The pipeline stages (collect → curate → synthesize → merge) are invoked in
+- The pipeline stages (collect → curate → synthesize → merge → publish) are invoked in
   sequence by the `src/pipeline/run.js` sequencer (invoked from `scripts/run.sh`); keep stage/mode names in sync with
   `scripts/run.sh`

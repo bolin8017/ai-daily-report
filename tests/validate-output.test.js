@@ -53,10 +53,25 @@ describe('parseWithRepair', () => {
 });
 
 describe('validateOutputFile', () => {
+  it('reads null as absent instead of paying for a repair call', async () => {
+    const file = tmpFile(
+      JSON.stringify({
+        vendor: [],
+        models: [],
+        aidaptiv: [],
+        benchmarks: [
+          { id: 'tech.benchmarks.0', title: 'GAIA: a new #1', url: null, benchmark_changes: null },
+        ],
+      }),
+    );
+    expect(await validateOutputFile('tech', file)).toMatchObject({ items: 1 });
+    expect(JSON.parse(readFileSync(file, 'utf8')).benchmarks[0]).not.toHaveProperty('url');
+  });
+
   it('validates, normalizes, and reports items for a valid file', async () => {
     const file = tmpFile(JSON.stringify(VALID_PULSE));
     const result = await validateOutputFile('pulse', file);
-    expect(result).toEqual({ items: 1, repaired: false });
+    expect(result).toEqual({ items: 1, repaired: false, blank: 0 });
     const written = JSON.parse(readFileSync(file, 'utf8'));
     expect(written.hn[0].audience).toBe('general'); // schema default applied
   });
@@ -77,6 +92,76 @@ describe('validateOutputFile', () => {
     );
   });
 
+  // The market file of 2026-12-15, verbatim: counted as one item, it skipped
+  // the empty-curation re-roll and was published as a blank card.
+  it('counts a file holding only a blank placeholder as empty', async () => {
+    const file = tmpFile(
+      JSON.stringify({
+        ma: [
+          {
+            id: 'ma.0:stratechery-placeholder',
+            audience: 'general',
+            url: '',
+            title: '',
+            takeaway: '',
+            amount: null,
+            companies: [],
+          },
+        ],
+        funding: [],
+        taiwan: [],
+      }),
+    );
+    expect(await validateOutputFile('market', file)).toMatchObject({ items: 0, blank: 1 });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ ma: [], funding: [], taiwan: [] });
+  });
+
+  it('drops only the blank items, by name in discoveries', async () => {
+    const file = tmpFile(
+      JSON.stringify({
+        rising: [
+          { id: 'rising.0:a/b', name: 'a/b' },
+          { id: 'rising.1:', name: ' ' },
+        ],
+        dev_watch: [],
+      }),
+    );
+    expect(await validateOutputFile('discoveries', file)).toMatchObject({ items: 1, blank: 1 });
+    expect(JSON.parse(readFileSync(file, 'utf8')).rising.map((r) => r.name)).toEqual(['a/b']);
+  });
+
+  // 327 of 1,233 items in the December 2026 reports had `vendor.0:…` or
+  // `ma.ma.0:…` for a prefix (review 2026-12-22, rpt-23).
+  it('writes the id prefix itself: section, group and final position', async () => {
+    const file = tmpFile(
+      JSON.stringify({
+        hn: [
+          { id: 'hn.0:hn-1', title: 'a' },
+          { id: 'hn.1:', title: ' ' },
+          { id: 'pulse.pulse.7:lwn-the x:y', title: 'b' },
+          { id: 'c-story', title: 'c' },
+        ],
+        lobsters: [{ id: 'pulse.lobsters.0:lobsters-abc', title: 'd' }],
+        chinese_community: [],
+        ai_bloggers: [],
+      }),
+    );
+    await validateOutputFile('pulse', file);
+    const ids = () => {
+      const { hn, lobsters } = JSON.parse(readFileSync(file, 'utf8'));
+      return [...hn, ...lobsters].map((it) => it.id);
+    };
+    const expected = [
+      'pulse.hn.0:hn-1',
+      'pulse.hn.1:lwn-the-x:y',
+      'pulse.hn.2:c-story',
+      'pulse.lobsters.0:lobsters-abc',
+    ];
+    expect(ids()).toEqual(expected);
+    await validateOutputFile('pulse', file); // a resumed run validates again
+    expect(ids()).toEqual(expected);
+  });
+
   it('rejects unknown sections', async () => {
     const file = tmpFile('{}');
     await expect(validateOutputFile('nope', file)).rejects.toThrow(/unknown section/);
@@ -90,6 +175,14 @@ describe('CLI', () => {
     const file = tmpFile(JSON.stringify(VALID_PULSE));
     const out = execFileSync(process.execPath, [cli, 'pulse', file], { encoding: 'utf8' });
     expect(out).toContain('validated, items=1');
+  });
+
+  it('says how many blank items it dropped (curate.sh quarantines on it)', () => {
+    const file = tmpFile(
+      JSON.stringify({ ...VALID_PULSE, lobsters: [{ id: 'lobsters.0:x', title: '' }] }),
+    );
+    const out = execFileSync(process.execPath, [cli, 'pulse', file], { encoding: 'utf8' });
+    expect(out).toContain('items=1 (dropped 1 blank item(s))');
   });
 
   it('exits 2 on unrepairable-invalid input', () => {

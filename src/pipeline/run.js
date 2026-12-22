@@ -6,7 +6,7 @@
 // and emit are injectable, so resume/skip/barrier/auto-recover logic is unit-tested
 // with mocks — no claude -p, no child processes. The bottom isMain CLI shim wires the
 // real spawner and parses --resume/--only/--from/--force/--accept-missing/--dry-run/
-// --auto-recover.
+// --auto-recover/--publish.
 
 import { spawn } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
@@ -67,15 +67,22 @@ function curateItemCount(stagingDir, stage) {
 
 // check-faithfulness.sh never aborts: when the judge `claude -p` dies it applies
 // temporal-only repairs, exits 0 and records `judge_failed` + `judge_rc` in
-// editorial.faithfulness. Returns that exit code, or null when the judge was fine
-// (or simply had no claims to judge).
-function faithfulnessJudgeRc(stagingDir, stage) {
+// editorial.faithfulness. A judge that exits 0 but leaves claims unanswered
+// records `judge_unanswered`. Returns what went wrong, or null when the judge was
+// fine (or simply had no claims to judge).
+function faithfulnessProblem(stagingDir, stage) {
   if (stage.id !== 'faithfulness') return null;
   try {
     const f = JSON.parse(
       readFileSync(path.join(stagingDir, 'editorial.json'), 'utf8'),
     ).faithfulness;
-    return f?.judge_failed === true ? (f.judge_rc ?? '?') : null;
+    if (f?.judge_failed === true) {
+      return `faithfulness judge failed (rc=${f.judge_rc ?? '?'}) — editorial published un-audited`;
+    }
+    if (f?.judge_unanswered > 0) {
+      return `faithfulness judge left ${f.judge_unanswered} of ${f.judge_claims} claims unanswered — published without them`;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -91,17 +98,21 @@ function spawnAsync(cmd, args, opts) {
   });
 }
 
-const SIDECAR_FILE = { synthesize: 'synthesize.meta.json', faithfulness: 'faithfulness.meta.json' };
-function readSidecar(stagingDir, stageId) {
-  const file = stageId.startsWith('curate.')
-    ? `${stageId.slice('curate.'.length)}.meta.json`
-    : SIDECAR_FILE[stageId];
-  if (!file) return {};
-  try {
-    return JSON.parse(readFileSync(path.join(stagingDir, 'curated', '.logs', file), 'utf8'));
-  } catch {
-    return {};
+// The usage sidecars a stage's claude calls leave: one, or two when a curator's
+// reply needed a repair call. curate.sh removes both before it starts.
+function readUsage(stagingDir, stageId) {
+  const name = stageId.replace(/^curate\./, '');
+  const usage = { cost_usd: 0, tokens: 0 };
+  for (const file of [`${name}.meta.json`, `${name}.repair.meta.json`]) {
+    try {
+      const side = JSON.parse(
+        readFileSync(path.join(stagingDir, 'curated', '.logs', file), 'utf8'),
+      );
+      if (typeof side.cost_usd === 'number') usage.cost_usd += side.cost_usd;
+      if (Number.isInteger(side.output_tokens)) usage.tokens += side.output_tokens;
+    } catch {}
   }
+  return usage;
 }
 
 // Artifact clocks are coarser than Date.now(), so date the run slightly early
@@ -112,12 +123,10 @@ export async function spawnStage(stage, { stagingDir, repoRoot }) {
   const t0 = Date.now();
   const [cmd, ...args] = stage.command;
   const exitCode = await spawnAsync(cmd, args, { cwd: repoRoot, env: process.env });
-  const side = readSidecar(stagingDir, stage.id);
   const result = {
     exitCode,
     duration_ms: Date.now() - t0,
-    cost_usd: typeof side.cost_usd === 'number' ? side.cost_usd : 0,
-    tokens: Number.isInteger(side.output_tokens) ? side.output_tokens : 0,
+    ...readUsage(stagingDir, stage.id),
   };
   if (exitCode !== 0) {
     result.error = stageFailureReason(stagingDir, stage.id, {
@@ -151,7 +160,7 @@ function classify(stage, res, { rawSatisfied, stagingDir, dryRun }) {
   if (!dryRun && stage.id.startsWith('curate.') && curateItemCount(stagingDir, stage) === 0) {
     return 'suspicious-empty';
   }
-  if (!dryRun && faithfulnessJudgeRc(stagingDir, stage) !== null) return 'degraded';
+  if (!dryRun && faithfulnessProblem(stagingDir, stage) !== null) return 'degraded';
   return 'ok';
 }
 
@@ -180,6 +189,7 @@ export async function runPipeline({
   acceptMissing = [],
   dryRun = false,
   autoRecover = false,
+  publish = false, // without it the run ends at merge and nothing leaves the host
   retryDelayMs = resolveRetryDelayMs(),
   sleep = realSleep,
   runStage = spawnStage,
@@ -211,6 +221,7 @@ export async function runPipeline({
     scope = new Set(order);
     forced = new Set();
   }
+  if (!publish) scope.delete('publish');
 
   const dryDone = new Set();
   const realSatisfied = (id) => satisfiedFn(id, { today, stagingDir, reportsDir }).satisfied;
@@ -314,21 +325,12 @@ export async function runPipeline({
           // A stage can also fail with a clean exit — it ran, but its outputs
           // never showed up. spawnStage has no cause to report there, so name
           // the check that rejected it rather than emitting a null error.
-          if (status === 'failed' && !res.error) {
-            res = {
-              ...res,
-              error:
-                (res.exitCode ?? 0) === 0
-                  ? `exit 0 but outputs unsatisfied (${stage.satisfiedCheck})`
-                  : `exit ${res.exitCode}`,
-            };
-          }
-          const judgeRc = status === 'degraded' ? faithfulnessJudgeRc(stagingDir, stage) : null;
-          if (judgeRc !== null && !res.error) {
-            res = {
-              ...res,
-              error: `faithfulness judge failed (rc=${judgeRc}) — editorial published un-audited`,
-            };
+          if ((status === 'failed' || status === 'degraded') && !res.error) {
+            const unsatisfied =
+              (res.exitCode ?? 0) === 0
+                ? `exit 0 but outputs unsatisfied (${stage.satisfiedCheck})`
+                : `exit ${res.exitCode}`;
+            res = { ...res, error: faithfulnessProblem(stagingDir, stage) ?? unsatisfied };
           }
           if (status === 'failed') {
             failedExit.set(id, res.exitCode ?? 0);
@@ -414,12 +416,14 @@ if (isMain) {
     acceptMissing: [],
     dryRun: false,
     autoRecover: false,
+    publish: false,
   };
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
     if (a === '--resume') opts.mode = 'resume';
     else if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--auto-recover') opts.autoRecover = true;
+    else if (a === '--publish') opts.publish = true;
     else if (a === '--only' || a === '--from' || a === '--force') {
       opts.mode = a.slice(2);
       while (i + 1 < args.length && !args[i + 1].startsWith('--')) {
@@ -447,6 +451,10 @@ if (isMain) {
       console.error(`[run.js] unknown stage: ${id}`);
       process.exit(2);
     }
+  }
+  if (opts.targets.includes('publish') && !opts.publish) {
+    console.error('[run.js] the publish stage needs --publish (is SKIP_PUSH=1 set?)');
+    process.exit(2);
   }
   const tz = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: tz });

@@ -397,6 +397,53 @@ describe('runPipeline — auto-recover', () => {
   });
 });
 
+describe('runPipeline — publish', () => {
+  it('leaves publish out unless asked, in every mode', async () => {
+    for (const opts of [
+      {},
+      { mode: 'from', targets: ['merge'] },
+      { mode: 'force', targets: ['publish'] },
+    ]) {
+      const h = harness();
+      const r = await h.run(opts);
+      expect(h.calls).not.toContain('publish');
+      expect(h.emitted.map((e) => e.stage)).not.toContain('publish');
+      expect(r.ok).toBe(true);
+    }
+  });
+
+  it('runs it last when asked, and not after a failed merge', async () => {
+    const h = harness();
+    await h.run({ publish: true });
+    expect(h.calls.at(-1)).toBe('publish');
+
+    const broken = harness({ results: { merge: { exitCode: 4 } } });
+    const r = await broken.run({ publish: true, autoRecover: true });
+    expect(broken.calls).not.toContain('publish');
+    expect(r.state.publish).toBe('blocked');
+  });
+
+  // 2026-11-30: one DNS error at the push lost a finished report (ops-9).
+  it('retries a failed push once, alone, after the delay', async () => {
+    const results = { publish: { exitCode: 1 } };
+    const h = harness({ results });
+    const slept = [];
+    const r = await h.run({
+      publish: true,
+      autoRecover: true,
+      retryDelayMs: 1000,
+      sleep: async (ms) => {
+        slept.push(ms);
+        results.publish = {};
+      },
+    });
+    expect(slept).toEqual([1000]);
+    expect(h.calls.filter((c) => c === 'publish')).toHaveLength(2);
+    expect(h.calls.filter((c) => c === 'merge')).toHaveLength(1);
+    expect(r.ok).toBe(true);
+  });
+});
+
 describe('runPipeline — dry run + emission', () => {
   it('dry-run spawns nothing and reports skip vs would-run', async () => {
     const h = harness({ satisfied: ['collect'] });
@@ -627,7 +674,7 @@ describe('runPipeline — suspicious-empty (disk-backed)', () => {
 
 describe('downstreamOf', () => {
   it('returns transitive dependents in the DAG', () => {
-    expect(downstreamOf('synthesize').sort()).toEqual(['faithfulness', 'merge']);
+    expect(downstreamOf('synthesize').sort()).toEqual(['faithfulness', 'merge', 'publish']);
     expect(downstreamOf('collect')).toContain('merge');
   });
 });
@@ -650,6 +697,20 @@ describe('runPipeline — failure cause reporting', () => {
 
     expect(res.exitCode).toBe(1);
     expect(res.error).toBe('OAuth session expired');
+  });
+
+  // $0.103 was missing from the run state on 2026-12-22 (ops-15).
+  it('adds what a curator repair call cost to its stage', async () => {
+    const logs = path.join(staging, 'curated', '.logs');
+    mkdirSync(logs, { recursive: true });
+    const sidecar = (name, usage) => writeFileSync(path.join(logs, name), JSON.stringify(usage));
+    sidecar('market.meta.json', { cost_usd: 0.25, output_tokens: 1000 });
+    sidecar('market.repair.meta.json', { cost_usd: 0.5, output_tokens: 200 });
+    const stage = { id: 'curate.market', command: ['bash', '-c', 'exit 0'] };
+
+    const res = await spawnStage(stage, { stagingDir: staging, repoRoot: process.cwd() });
+
+    expect(res).toMatchObject({ cost_usd: 0.75, tokens: 1200 });
   });
 
   it('records no error for a stage that exited cleanly', async () => {
@@ -682,7 +743,7 @@ describe('runPipeline — faithfulness judge failure (disk-backed)', () => {
       if (stage.id === 'faithfulness') {
         writeFileSync(path.join(staging, 'editorial.json'), JSON.stringify({ faithfulness }));
       }
-      sat.add(stage.id);
+      if (stage.id !== 'faithfulness' || faithfulness) sat.add(stage.id);
       return { exitCode: 0, duration_ms: 1, cost_usd: 0, tokens: 0 };
     };
     const { ok } = await runPipeline({
@@ -706,6 +767,24 @@ describe('runPipeline — faithfulness judge failure (disk-backed)', () => {
     expect(ok).toBe(true);
     expect(f.status).toBe('degraded');
     expect(f.error).toBe('faithfulness judge failed (rc=7) — editorial published un-audited');
+  });
+
+  it('classifies unanswered claims as degraded, with the count', async () => {
+    const { f } = await run({
+      checked: true,
+      ran_judge: true,
+      judge_claims: 3,
+      judge_unanswered: 2,
+    });
+    expect(f.status).toBe('degraded');
+    expect(f.error).toMatch(/left 2 of 3 claims unanswered/);
+  });
+
+  // ops-19: detection threw, the script exited 0 and wrote no audit.
+  it('says why when the stage left no audit at all', async () => {
+    const { f } = await run(undefined);
+    expect(f.status).toBe('degraded');
+    expect(f.error).toBe('exit 0 but outputs unsatisfied (editorial-audited)');
   });
 
   it('stays ok when the judge simply had no claims to judge', async () => {
