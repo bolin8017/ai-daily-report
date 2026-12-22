@@ -125,8 +125,11 @@ try {
   console.error("[merge-report] WARN: prediction ledger update failed (report still written): " + e.message);
 }
 
+if (editorial.date !== DATE) {
+  console.error("[merge-report] WARN: editorial is dated " + editorial.date + ", report is for " + DATE + " — using " + DATE + "; if the staging is from another day, pass that date");
+}
 try {
-  const report = await composeReport({editorial, curated, themeName: THEME, meta, discoveriesStaging, predictionDay});
+  const report = await composeReport({editorial, date: DATE, curated, themeName: THEME, meta, discoveriesStaging, predictionDay});
   writeFileSync(REPORT_FILE, JSON.stringify(report, null, 2) + "\n");
   console.log("[merge-report] wrote " + REPORT_FILE + " schema_version=" + report.schema_version + (meta ? " meta=yes stages=" + Object.keys(meta.stages || {}).length : " meta=no"));
   try {

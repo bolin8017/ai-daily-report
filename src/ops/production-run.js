@@ -325,10 +325,15 @@ function isAuthFailure(stages) {
   );
 }
 
-// The command is printed with this run's own state dir so it can be pasted as-is
-// (--env-file: the runner itself does not load .env, and needs the Pages dispatch
-// token and the claude token from it); the placeholder remains only for a state
-// file written before the run recorded it.
+// The command every notice prints, with the run's own state dir so it can be
+// pasted as-is (--env-file: the runner itself does not load .env, and needs the
+// Pages dispatch token and the claude token from it); the placeholder remains
+// only for a state file written before the run recorded it.
+function recoveryCommand(latest, fromStage = null) {
+  const run = `  node --env-file=.env src/ops/production-run.js run --state-dir ${latest.state_dir ?? '<state-dir>'}`;
+  return fromStage ? `${run} \\\n    --recover-from ${fromStage}` : run;
+}
+
 function authFailureRemedy(latest) {
   if (!isAuthFailure(latest.stages)) return null;
   const { name, renew } = credential(latest.auth);
@@ -336,8 +341,7 @@ function authFailureRemedy(latest) {
     `this is an expired ${name}, not a pipeline bug — only a person can renew it:`,
     `${renew}, then recover the SAME day`,
     '(staging inputs are gone tomorrow):',
-    `  node --env-file=.env src/ops/production-run.js run --state-dir ${latest.state_dir ?? '<state-dir>'} \\`,
-    '    --recover-from curate.discoveries',
+    recoveryCommand(latest, 'curate.discoveries'),
   ].join('\n');
 }
 
@@ -480,9 +484,9 @@ export function renderStale(latest, elapsedHours) {
     `last run: ${latest.started_at ?? '?'} (${latest.status ?? '?'})`,
     'The starter aborts before writing any state when it cannot reach GitHub,',
     'so check the wrapper log first — it is the only trace such a failure leaves:',
-    '  tail -30 <state-dir>/launch.log',
+    `  tail -30 ${latest.state_dir ?? '<state-dir>'}/launch.log`,
     'Recover the same day (staging inputs are gone by tomorrow):',
-    '  node src/ops/production-run.js run --state-dir <state-dir>',
+    recoveryCommand(latest),
   ].join('\n');
 }
 
@@ -775,7 +779,7 @@ function cmdRun({ stateDir, skipPush, recoverFrom }) {
     pid: process.pid,
     log_file: logFile,
     skip_push: Boolean(skipPush),
-    // What a recovery command needs to be pasteable (see authFailureRemedy).
+    // What a recovery command needs to be pasteable (see recoveryCommand).
     state_dir: path.resolve(stateDir),
     stages: {},
     recovery: { attempted: [], retried: [], rerolled: [] },

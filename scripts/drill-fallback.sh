@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # scripts/drill-fallback.sh — verify fallback chains actually work end-to-end
-# by disabling a primary provider and checking telemetry confirms fallback
+# by disabling the named providers and checking telemetry confirms fallback
 # to a later tier.
 #
 # Usage:
-#   bash scripts/drill-fallback.sh rsshub      # disable rsshub via unreachable URL
-#   bash scripts/drill-fallback.sh firecrawl   # disable firecrawl env flag
+#   bash scripts/drill-fallback.sh rsshub        # does Jina answer?
+#   bash scripts/drill-fallback.sh rsshub jina   # does Firecrawl? (last tier)
+#
+# A tier is only reached when every tier before it is down, so testing the last
+# one takes both. A cloud provider that is not named is switched on, whatever
+# .env says. Firecrawl needs FIRECRAWL_API_KEY in the environment and spends
+# one credit per source.
 #
 # Output: prints which sources fell back from tier 0 to which downstream tier,
 # plus which sources failed entirely. Useful as a periodic (quarterly) drill
@@ -13,29 +18,25 @@
 
 set -euo pipefail
 
-MODE="${1:-rsshub}"
-export SKIP_PUSH=1
+[ $# -gt 0 ] || set -- rsshub
+export SKIP_PUSH=1 JINA_DISABLED=0 FIRECRAWL_DISABLED=0
 
-case "$MODE" in
-  rsshub)
-    # Force rsshub provider to fail by pointing at an unreachable host
-    export RSSHUB_URL="https://drill-rsshub-not-real.invalid"
-    echo "[drill] rsshub forced to unreachable URL"
-    ;;
-  firecrawl)
-    export FIRECRAWL_DISABLED=1
-    echo "[drill] firecrawl disabled"
-    ;;
-  jina)
-    export JINA_DISABLED=1
-    echo "[drill] jina disabled"
-    ;;
-  *)
-    echo "unknown drill mode: $MODE" >&2
-    echo "usage: $0 [rsshub|firecrawl|jina]" >&2
-    exit 1
-    ;;
-esac
+for provider in "$@"; do
+  case "$provider" in
+    rsshub)
+      # Force rsshub provider to fail by pointing at an unreachable host
+      export RSSHUB_URL="https://drill-rsshub-not-real.invalid"
+      ;;
+    firecrawl) export FIRECRAWL_DISABLED=1 ;;
+    jina) export JINA_DISABLED=1 ;;
+    *)
+      echo "unknown provider: $provider" >&2
+      echo "usage: $0 [rsshub|jina|firecrawl]..." >&2
+      exit 1
+      ;;
+  esac
+done
+echo "[drill] disabled: $*"
 
 node src/collect.js --skip-push 2>&1 | tail -5
 echo

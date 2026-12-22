@@ -105,6 +105,97 @@ describe('collectProseFields', () => {
   });
 });
 
+// The shape Stage 2 writes: `source` is a feed id, and a commit is named in
+// prose by its repo or number, never by its full title. The fixtures above carry
+// display names, which let the lookup pass while it found nothing in 11 of 23
+// real leads (review 2026-12-22, rpt-12 / rpt-13).
+describe('the lead, sentence by sentence', () => {
+  const items = [
+    [
+      'blogs.0',
+      'simon-willison',
+      'A note on tools',
+      'https://simonwillison.net/2026/Dec/10/tools/',
+    ],
+    [
+      'vendor.0',
+      'sdcpp-commits',
+      'perf: fuse kernels (#2676)',
+      'https://github.com/leejet/stable-diffusion.cpp/commit/aa',
+    ],
+    [
+      'vendor.1',
+      'sdcpp-commits',
+      'fix: LoRA sync (#2643)',
+      'https://github.com/leejet/stable-diffusion.cpp/commit/bb',
+    ],
+    [
+      'models.0',
+      'hackernews',
+      'Introducing Claude Opus 5.6 and Claude Sonnet 5.6',
+      'https://www.anthropic.com/x',
+    ],
+  ].map(([id, source, title, url]) => ({ id: `tech.${id}:x`, source, title, url }));
+  const idx = buildCuratedIndex({ tech: { vendor: items } });
+  const sidecar = {
+    [items[1].url]: '2026-12-22',
+    [items[2].url]: '2026-12-15',
+    [items[3].url]: '2026-12-21',
+  };
+  const flagsOf = (html, reportDate = '2026-12-22') =>
+    detectTemporalFlags(
+      { lead: { html: `<h3>2026-12-22 — 今日重點</h3><h4>標題</h4>${html}` }, signals: {} },
+      idx,
+      { reportDate, sidecar },
+    );
+  const ids = (html) => flagsOf(html).flatMap((f) => f.offDate.map((o) => o.id));
+
+  it('never touches the fixed heading', () => {
+    expect(flagsOf('<p>Simon Willison 的 A note on tools 寫得很清楚。</p>')).toEqual([]);
+  });
+
+  it('finds a source by feed name, number, repo and product version', () => {
+    expect(ids('<p>Simon Willison 同天發文。</p>')).toEqual(['tech.blogs.0:x']);
+    expect(ids('<p>#2643 同一天合併。</p>')).toEqual(['tech.vendor.1:x']);
+    expect(ids('<p>#2676 同一天合併。</p>')).toEqual([]);
+    expect(resolveFieldItems({ sourceLinks: null, text: '<p>Opus 5.6 上線。</p>' }, idx)).toEqual([
+      items[3],
+    ]);
+  });
+
+  it('gives a repo the benefit of the doubt when one of its items is fresh', () => {
+    expect(flagsOf('<p>stable-diffusion.cpp 同日合進兩筆。</p>')).toEqual([]);
+  });
+
+  it('allows a week for a week', () => {
+    expect(flagsOf('<p>#2643 這週合併。</p>')).toEqual([]);
+    expect(flagsOf('<p>#2643 這週合併。</p>', '2026-12-24')).toHaveLength(1);
+  });
+
+  it('leaves 今天 alone unless it says something was published', () => {
+    expect(flagsOf('<p>#2643 的設定今天就該檢查。</p>')).toEqual([]);
+    expect(flagsOf('<p>#2643 今天才發布。</p>')).toHaveLength(1);
+  });
+
+  it('repairs the sentence that cites the older item and no other', () => {
+    const editorial = {
+      lead: {
+        html: '<h3>2026-12-22 — 今日重點</h3><p>#2676 同天合併。#2643 也在同天合併，兩筆同日出現。</p>',
+      },
+      signals: {},
+    };
+    const temporalFlags = detectTemporalFlags(editorial, idx, {
+      reportDate: '2026-12-22',
+      sidecar,
+    });
+    applyRepairs(editorial, { temporalFlags });
+    expect(editorial.lead.html).toBe(
+      '<h3>2026-12-22 — 今日重點</h3><p>#2676 同天合併。#2643 也在近期合併，兩筆近期出現。</p>',
+    );
+    expect(editorial.faithfulness.repaired).toBe(1);
+  });
+});
+
 describe('resolveFieldItems', () => {
   it('resolves signal fields by source_link prefix', () => {
     const idx = buildCuratedIndex(CURATED);
@@ -275,6 +366,7 @@ describe('applyRepairs', () => {
             path: 'lead.html',
             type: 'temporal',
             marker: '同天',
+            span: 'X 是同天出現的訊號',
             offDate: [{ id: 'a', date: '2026-05-27' }],
           },
         ],

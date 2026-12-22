@@ -37,6 +37,47 @@ describe('leaderboard-snapshots', () => {
     expect(getPrev('bfcl', ledgerPath)).toEqual(A);
   });
 
+  // After a publish the ledger holds today's ranking, so a second run of the day
+  // compared today with itself and lost the section (review 2026-12-22, col-20).
+  describe('a second run on the day of a publish', () => {
+    const DAY = '2026-12-22';
+    const promote = (staged, date) => {
+      writeFileSync(stagedPath, json(staged));
+      return promoteSnapshots({ ...paths, date });
+    };
+
+    it('still compares with the ranking of the report before', () => {
+      writeFileSync(ledgerPath, json({ bfcl: A, gaia: X }));
+      promote({ bfcl: B, gaia: X }, DAY);
+      expect(getPrev('bfcl', ledgerPath, DAY)).toEqual(A);
+      expect(getPrev('gaia', ledgerPath, DAY)).toEqual(X);
+      expect(getPrev('bfcl', ledgerPath, '2026-12-23')).toEqual(B);
+    });
+
+    it('keeps that ranking when the second run publishes too', () => {
+      writeFileSync(ledgerPath, json({ bfcl: A, gaia: X }));
+      promote({ bfcl: B, gaia: X }, DAY);
+      promote({ bfcl: X, gaia: B }, DAY);
+      expect(getPrev('bfcl', ledgerPath, DAY)).toEqual(A);
+      expect(getPrev('gaia', ledgerPath, DAY)).toEqual(X);
+      expect(getPrev('bfcl', ledgerPath, '2026-12-23')).toEqual(X);
+    });
+
+    it('treats a board first published that day as new again', () => {
+      promote({ bfcl: B }, DAY);
+      expect(getPrev('bfcl', ledgerPath, DAY)).toBeNull();
+      expect(getPrev('bfcl', ledgerPath, '2026-12-23')).toEqual(B);
+    });
+
+    it("forgets the earlier ranking at the next day's publish", () => {
+      writeFileSync(ledgerPath, json({ bfcl: A }));
+      promote({ bfcl: B }, DAY);
+      promote({ bfcl: X }, '2026-12-23');
+      expect(getPrev('bfcl', ledgerPath, '2026-12-23')).toEqual(B);
+      expect(readFileSync(ledgerPath, 'utf8')).not.toContain(DAY);
+    });
+  });
+
   it('returns {} for a corrupt file (and does not throw)', () => {
     writeFileSync(ledgerPath, '{ not valid json');
     expect(loadSnapshots(ledgerPath)).toEqual({});
@@ -161,7 +202,7 @@ describe('leaderboard-snapshots', () => {
   // paths, so run the real thing in a throwaway cwd.
   describe('CLI', () => {
     const MODULE = resolve(import.meta.dirname, '..', 'src', 'lib', 'leaderboard-snapshots.js');
-    const cli = (cmd) => spawnSync('node', [MODULE, cmd], { cwd: dir, encoding: 'utf8' });
+    const cli = (...args) => spawnSync('node', [MODULE, ...args], { cwd: dir, encoding: 'utf8' });
 
     it('promote then rollback round-trips the default paths', () => {
       mkdirSync(join(dir, 'data', 'staging'), { recursive: true });
@@ -172,17 +213,22 @@ describe('leaderboard-snapshots', () => {
         join(dir, 'data', 'staging', 'leaderboard-snapshots.next.json'),
         json({ bfcl: B }),
       );
-      const p = cli('promote');
+      const p = cli('promote', '2026-12-22');
       expect(p.status).toBe(0);
       expect(p.stderr).toMatch(/promoted 1 board\(s\): bfcl/);
-      expect(JSON.parse(readFileSync(ledger, 'utf8'))).toEqual({ bfcl: B, lmarena: X });
+      expect(JSON.parse(readFileSync(ledger, 'utf8'))).toEqual({
+        bfcl: B,
+        lmarena: X,
+        _previous: { date: '2026-12-22', rankings: { bfcl: A } },
+      });
       expect(cli('rollback').status).toBe(0);
       expect(readFileSync(ledger, 'utf8')).toBe(before);
     });
 
-    it('exits 0 with nothing staged, and non-zero on an unknown command', () => {
-      expect(cli('promote').status).toBe(0);
+    it('exits 0 with nothing staged, and non-zero on an unknown command or no date', () => {
+      expect(cli('promote', '2026-12-22').status).toBe(0);
       expect(cli('nope').status).not.toBe(0);
+      expect(cli('promote').status).not.toBe(0);
     });
   });
 });

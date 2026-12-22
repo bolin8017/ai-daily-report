@@ -138,9 +138,13 @@ export function lintReport(report, opts = {}) {
   for (const [i, s] of (sig.focus ?? []).entries()) walkSignal(s, `signals.focus[${i}]`);
   walkSignal(sig.sleeper, 'signals.sleeper');
   walkSignal(sig.contrarian, 'signals.contrarian');
+  lintOwnProse(sig.contrarian?.verification, 'signals.contrarian.verification');
   for (const [i, p] of (sig.predictions ?? []).entries()) {
     lintOwnProse(p?.text, `signals.predictions[${i}].text`);
     lintOwnProse(p?.rationale, `signals.predictions[${i}].rationale`);
+  }
+  for (const [i, u] of (sig.prediction_updates ?? []).entries()) {
+    lintOwnProse(u?.note, `signals.prediction_updates[${i}].note`);
   }
 
   for (const [key, section] of Object.entries(report)) {

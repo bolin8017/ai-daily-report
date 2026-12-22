@@ -162,8 +162,38 @@ describe('collectEvidence', () => {
     expect(lines[1]).toContain('unsloth/Qwen4-35B-A3B-GGUF (1800 downloads in total');
   });
 
+  // A line was cut at 2,500 characters after its header had been written, so it
+  // could say "complete list" above half of one (review 2026-12-22, rpt-26).
+  it('says how many entries it shows when they do not all fit in a line', async () => {
+    const many = Array.from({ length: 40 }, (_, i) =>
+      release(
+        `release-with-a-rather-long-tag-name-for-this-test-${i}`,
+        '2026-12-02T00:00:00Z',
+        true,
+      ),
+    );
+    const line = (
+      await evidence(entry('LMCache 發布 v0.5.9。'), { github: github({ releases: many }) })
+    ).find((l) => l.includes('releases published'));
+    expect(line.length).toBeLessThanOrEqual(2_500);
+    const shown = line.match(/release-with[^,(]* \(2026-12-02, pre-release\)/g).length;
+    expect(shown).toBeLessThan(40);
+    expect(line).toContain(`newest ${shown} of 40 shown`);
+    expect(line).not.toContain('complete list');
+
+    const commits = Array.from({ length: 25 }, (_, i) =>
+      commit(`rocm ${'x'.repeat(120)} ${i}`, '2026-12-02T00:00:00Z'),
+    );
+    const found = (
+      await evidence(entry('LMCache 會合併 ROCm commit。'), { github: github({ commits }) })
+    ).find((l) => l.includes('default-branch commits'));
+    expect(found.length).toBeLessThanOrEqual(2_500);
+    expect(found).toContain(`newest ${found.match(/"rocm/g).length} shown`);
+    expect(found.endsWith(')')).toBe(true);
+  });
+
   it('shows a leaderboard as last published and as of today', async () => {
-    const row = (model_id, rank) => ({ model_id, rank, score: 1 });
+    const row = (model_id, rank) => ({ model_id, rank, score: 90 - rank });
     const text = 'GPT-5.2 會登上 tau2-bench 第 1 名。';
     const boards = { tau2: [row('RAFT', 1), row('GPT-5.2', 2)] };
     expect(await evidence(entry(text), { boards, stagedBoards: boards })).toEqual([

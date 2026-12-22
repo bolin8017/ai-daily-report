@@ -47,7 +47,7 @@ commit_outputs() {
   # SKIP_PUSH rehearsal) leaves the ledger at the last published state and the
   # next run still reports the rank changes. Best-effort — a ledger that cannot
   # be promoted must not strand a finished report.
-  node src/lib/leaderboard-snapshots.js promote ||
+  node src/lib/leaderboard-snapshots.js promote "$date" ||
     echo "[run] WARN: leaderboard snapshot promotion failed — baseline not advanced" >&2
   [ -f "$report_file" ] && commit_paths+=("$report_file")
   [ -f "data/feeds-snapshot.json" ] && commit_paths+=("data/feeds-snapshot.json")

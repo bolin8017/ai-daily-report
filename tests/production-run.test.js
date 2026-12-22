@@ -148,6 +148,16 @@ describe('decideNotice — missed day', () => {
   it('renders the same-day recovery command, which tomorrow cannot run', () => {
     expect(renderStale(lastRun, 25)).toMatch(/production-run\.js run --state-dir/);
   });
+
+  // Without --env-file the report is pushed and the Pages build never starts:
+  // the runner loads no .env (review 2026-12-22, ops-13).
+  it('renders it ready to paste, with the paths the last run recorded', () => {
+    const text = renderStale({ ...lastRun, state_dir: '/s/cron' }, 25);
+    expect(text).toContain('tail -30 /s/cron/launch.log');
+    expect(text.split('\n').at(-1)).toBe(
+      '  node --env-file=.env src/ops/production-run.js run --state-dir /s/cron',
+    );
+  });
 });
 
 describe('decideNotice', () => {
