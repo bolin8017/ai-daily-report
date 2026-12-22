@@ -1,3 +1,4 @@
+import { shareTiedRanks } from '../../lib/leaderboard-snapshots.js';
 import { BENCH_LEADERBOARD_URL } from '../../lib/leaderboard-urls.js';
 import { defineProvider } from './_registry.js';
 import { diffSnapshots, loadPrevSnapshot } from './leaderboards-parsers/_base.js';
@@ -41,15 +42,16 @@ export async function leaderboardHtmlProvider(cfg, _ctx) {
   // baseline, not news — the board has been seen before — so it emits nothing.
   const snapshotKey = cfg.snapshot ?? benchKey;
   try {
-    const ranking = await fetcher(cfg);
+    const fetched = await fetcher(cfg);
     // A board that was never attempted (optional API key absent) is not a
     // failure: ok keeps it out of metadata.degraded, and no snapshot is touched.
-    if (ranking?.skipped) {
-      return { ok: true, items: [], meta: { skipped: ranking.skipped } };
+    if (fetched?.skipped) {
+      return { ok: true, items: [], meta: { skipped: fetched.skipped } };
     }
-    if (!ranking || ranking.length === 0) {
+    if (!fetched || fetched.length === 0) {
       return { ok: false, items: [], error: 'no rankings parsed' };
     }
+    const ranking = shareTiedRanks(fetched);
     // The ledger is the ranking as of the last PUBLISHED report, and this
     // provider never writes it: the fresh ranking travels back in meta.snapshot,
     // collect stages it, and the publish step promotes it. Advancing it here
@@ -59,7 +61,7 @@ export async function leaderboardHtmlProvider(cfg, _ctx) {
     // The upstream's own freshness date, where the parser could read one (see
     // withUpstreamDate): collect flags a board whose upstream stopped updating,
     // which "ok, no rank change" alone cannot tell from a quiet day.
-    if (ranking.upstream_date) meta.upstream_date = ranking.upstream_date;
+    if (fetched.upstream_date) meta.upstream_date = fetched.upstream_date;
     if (cfg.snapshot && !prev?.length) {
       return { ok: true, items: [], meta };
     }

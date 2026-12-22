@@ -8,7 +8,11 @@
 
 import { readFileSync } from 'node:fs';
 import { makeOctokit } from './github.js';
-import { DEFAULT_SNAPSHOTS_PATH, DEFAULT_STAGED_PATH } from './leaderboard-snapshots.js';
+import {
+  DEFAULT_SNAPSHOTS_PATH,
+  DEFAULT_STAGED_PATH,
+  shareTiedRanks,
+} from './leaderboard-snapshots.js';
 import { evidenceTargets } from './prediction-targets.js';
 import { DEFAULT_HISTORY_PATH } from './star-history.js';
 import { stripControlChars } from './text-utils.js';
@@ -223,7 +227,7 @@ async function huggingFaceLines(hf, slug) {
 
 function boardLines(key, ledger, staged) {
   const top = (rows) =>
-    rows
+    shareTiedRanks(rows)
       .slice(0, BOARD_ROWS)
       .map((r) => `#${r.rank} ${clean(r.model_id, 80)}`)
       .join(', ');

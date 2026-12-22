@@ -169,7 +169,7 @@ describe('run.sh publish decision', () => {
     for (const args of [['--full'], ['--recover-from', 'merge']]) {
       fs.rmSync(sb.log, { force: true });
       const { log } = runRun(args);
-      const promote = log.findIndex((l) => l.includes('leaderboard-snapshots.js promote'));
+      const promote = log.findIndex((l) => l.includes(`leaderboard-snapshots.js promote ${DATE}`));
       expect(promote).toBeGreaterThan(-1);
       expect(log[promote - 1]).toMatch(new RegExp(`predictions\\.js promote ${DATE}`));
       expect(log[promote + 1]).toMatch(/src\/lib\/commit\.js/);

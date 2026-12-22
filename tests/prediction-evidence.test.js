@@ -193,7 +193,7 @@ describe('collectEvidence', () => {
   });
 
   it('shows a leaderboard as last published and as of today', async () => {
-    const row = (model_id, rank) => ({ model_id, rank, score: 1 });
+    const row = (model_id, rank) => ({ model_id, rank, score: 90 - rank });
     const text = 'GPT-5.2 會登上 tau2-bench 第 1 名。';
     const boards = { tau2: [row('RAFT', 1), row('GPT-5.2', 2)] };
     expect(await evidence(entry(text), { boards, stagedBoards: boards })).toEqual([
