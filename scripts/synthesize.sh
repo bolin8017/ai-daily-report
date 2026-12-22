@@ -158,6 +158,9 @@ if ! SYNTH_EDITORIAL_FILE="$EDITORIAL_FILE" node -e '
     console.log("[synthesize.sh] editorial validates against EditorialSchema 2.1-editorial");
   }).catch(e => { console.error("[synthesize.sh] EDITORIAL VALIDATION FAILED:", e.message); process.exit(2); });
 ' 2> >(tee "$LOG_DIR/synthesizer.err.txt.validate" >&2); then
+  # Parseable and fresh, a rejected editorial would count as finished on a later
+  # resume. The reply itself stays in synthesizer.raw.txt.
+  rm -f "$EDITORIAL_FILE"
   exit 2
 fi
 
