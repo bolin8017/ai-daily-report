@@ -1,6 +1,6 @@
 // Unit tests for src/lib/predictions.js — the prediction ledger: seeding,
 // due selection, applying a day's verdicts, the provenance guard, and the
-// stage → promote → rollback publish cycle. Paths and the branch reader are
+// stage → promote publish cycle. Paths and the branch reader are
 // injected, so nothing here touches data/ or invokes git.
 
 import fs from 'node:fs';
@@ -16,7 +16,6 @@ import {
   PredictionLedgerSchema,
   promotePredictions,
   rewindDay,
-  rollbackPredictions,
   STALE_AFTER_DAYS,
   selectDue,
   stagePredictionDay,
@@ -479,7 +478,7 @@ describe('loadPredictions', () => {
   });
 });
 
-describe('stage → promote → rollback', () => {
+describe('stage → promote', () => {
   const signals = {
     predictions: [pred('new', '2026-06-01')],
     prediction_updates: [{ id: '2026-01-10:a', status: 'miss', note: 'did not happen' }],
@@ -536,23 +535,6 @@ describe('stage → promote → rollback', () => {
     stagePredictionDay(signals, '2026-03-01', opts); // a rehearsal, never published
     expect(promotePredictions('2026-03-02', opts).promoted).toBe(false);
     expect(fs.existsSync(opts.ledgerPath)).toBe(false);
-  });
-
-  it('rolls a promotion back to the previous content (or to no file)', () => {
-    writeReport('2026-01-10', [pred('a', '2026-02-27')]);
-    stagePredictionDay(signals, '2026-03-01', opts);
-    promotePredictions('2026-03-01', opts);
-    expect(rollbackPredictions(opts)).toEqual({ restored: true });
-    expect(fs.existsSync(opts.ledgerPath)).toBe(false);
-    expect(rollbackPredictions(opts)).toEqual({ restored: false });
-
-    promotePredictions('2026-03-01', opts);
-    const day1 = fs.readFileSync(opts.ledgerPath, 'utf8');
-    stagePredictionDay({ predictions: [pred('later', '2026-07-01')] }, '2026-03-02', opts);
-    promotePredictions('2026-03-02', opts);
-    expect(fs.readFileSync(opts.ledgerPath, 'utf8')).not.toBe(day1);
-    rollbackPredictions(opts);
-    expect(fs.readFileSync(opts.ledgerPath, 'utf8')).toBe(day1);
   });
 
   it('stages nothing — and clears a stale staged file — when the ledger is unreadable', () => {

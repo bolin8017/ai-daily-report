@@ -2,11 +2,11 @@
 // repos have already been shown so each day surfaces only unseen ones.
 //
 // This is mechanical state (a flat list), not the LLM-memory blob that
-// data/memory.json was — it lives on the `data` branch (committed by Stage 4 /
-// run.sh) and is read at Stage 1 to exclude seen repos.
+// data/memory.json was — it lives on the `data` branch (written and
+// committed by Stage 5) and is read at Stage 1 to exclude seen repos.
 //
 // Read order: local file (warm single-host cron) → the data branch via
-// `git show` (cold CI / fresh host) → empty. Because Stage 4 commits this file
+// `git show` (cold CI / fresh host) → empty. Because Stage 5 commits this file
 // every run, "empty" must never be inferred from a *failed* read: appendSeen
 // distinguishes a genuine cold start (no ledger anywhere) from unknowable prior
 // state and refuses to write in the latter case, exactly as star-history.js
@@ -17,6 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { atomicWriteFileSync } from './fs-atomic.js';
+import { canonicalRepoKey } from './repo-key.js';
 
 export const DEFAULT_LEDGER_PATH = 'data/seen-repos.json';
 const DATA_BRANCH_REF = 'refs/remotes/origin/data';
@@ -94,7 +95,7 @@ export function loadSeenLedger(ledgerPath = DEFAULT_LEDGER_PATH, { branchRead } 
  * @param {{shownBefore?: string, branchRead?: function}} [opts] - shownBefore:
  *   when set, entries first shown on or after this YYYY-MM-DD date are
  *   excluded. A completed day's full re-run passes today here so the ledger
- *   entries Stage 4 appended for today don't filter today's own picks out of
+ *   entries Stage 5 appended for today don't filter today's own picks out of
  *   the candidate pool — that silently emptied the regenerated report's
  *   discoveries sections.
  * @returns {Set<string>} set of "owner/name"
@@ -105,12 +106,19 @@ export function loadSeenSet(ledgerPath = DEFAULT_LEDGER_PATH, { shownBefore, bra
   return new Set(kept.map((e) => e.repo));
 }
 
+/** The repos a report shows in 新發現, as appendSeen takes them. */
+export function shownRepos(report) {
+  return [...(report.discoveries?.rising ?? []), ...(report.discoveries?.dev_watch ?? [])]
+    .map((p) => ({ repo: canonicalRepoKey(p), stars: p.stars ?? 0 }))
+    .filter((p) => p.repo);
+}
+
 /**
  * Append newly-shown repos to the ledger, idempotent on `repo`. Writes the file
  * only when something was added. Committing it is the caller's job.
  *
  * Refuses to write when the prior ledger could not be read (`skipped: true`):
- * Stage 4 commits this file every run, so rebuilding from an assumed-empty
+ * Stage 5 commits this file every run, so rebuilding from an assumed-empty
  * ledger would replace the accrued dedup history with a today-only list and the
  * 新發現 tab would start re-surfacing repos it already published. Losing one
  * day's dedup entries is the far cheaper side of that asymmetry.

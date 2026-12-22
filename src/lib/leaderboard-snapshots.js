@@ -17,14 +17,12 @@
 //
 // Paths are parameterised so tests never touch the real files.
 
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { atomicWriteFileSync } from './fs-atomic.js';
 
 export const DEFAULT_SNAPSHOTS_PATH = 'data/leaderboard-snapshots.json';
 export const DEFAULT_STAGED_PATH = 'data/staging/leaderboard-snapshots.next.json';
-// The ledger as it was before the last promotion, for rollbackSnapshots.
-export const DEFAULT_BACKUP_PATH = 'data/staging/leaderboard-snapshots.prev.json';
 
 export function loadSnapshots(path = DEFAULT_SNAPSHOTS_PATH) {
   if (!existsSync(path)) return {};
@@ -73,13 +71,8 @@ export function shareTiedRanks(ranking) {
 export function promoteSnapshots({
   ledgerPath = DEFAULT_SNAPSHOTS_PATH,
   stagedPath = DEFAULT_STAGED_PATH,
-  backupPath = DEFAULT_BACKUP_PATH,
   date,
 } = {}) {
-  // A backup describes one promotion. Drop the previous one first, so a
-  // rollback after a skipped promotion can never restore an older ledger.
-  rmSync(backupPath, { force: true });
-
   if (!existsSync(stagedPath)) return { promoted: [], skipped: 'no staged snapshots' };
   let staged;
   try {
@@ -119,28 +112,8 @@ export function promoteSnapshots({
 
   const after = `${JSON.stringify(ledger, null, 2)}\n`;
   if (promoted.length > 0 && after !== before) {
-    mkdirSync(dirname(backupPath), { recursive: true });
-    atomicWriteFileSync(backupPath, JSON.stringify({ ledger: before }));
     mkdirSync(dirname(ledgerPath), { recursive: true });
     atomicWriteFileSync(ledgerPath, after);
   }
   return { promoted };
-}
-
-/**
- * Undo the last promotion that changed the ledger (the publish it was part of
- * failed). A no-op when there is nothing to undo; safe to call twice.
- *
- * @returns {{restored: boolean}}
- */
-export function rollbackSnapshots({
-  ledgerPath = DEFAULT_SNAPSHOTS_PATH,
-  backupPath = DEFAULT_BACKUP_PATH,
-} = {}) {
-  if (!existsSync(backupPath)) return { restored: false };
-  const { ledger } = JSON.parse(readFileSync(backupPath, 'utf8'));
-  if (ledger === null) rmSync(ledgerPath, { force: true });
-  else atomicWriteFileSync(ledgerPath, ledger);
-  rmSync(backupPath, { force: true });
-  return { restored: true };
 }

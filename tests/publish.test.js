@@ -23,11 +23,24 @@ const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 // What collect and merge leave for a day: staging, its report, staged ledgers.
 function mergedDay(date) {
   write('data/staging/metadata.json', { date });
-  write(`data/reports/${date}.json`, { date });
+  write(`data/reports/${date}.json`, {
+    date,
+    discoveries: { rising: [{ name: `foo/${date}`, stars: 5 }] },
+    pulse: { hn: [{ title: 't', url: `https://a.dev/${date}` }] },
+  });
   write('data/feeds-snapshot.json', { date });
   write('data/staging/predictions.next.json', { updated: date, predictions: [] });
   write('data/staging/leaderboard-snapshots.next.json', { board: [{ model_id: date, rank: 1 }] });
 }
+
+const LEDGERS = [
+  'data/predictions.json',
+  'data/leaderboard-snapshots.json',
+  'data/seen-repos.json',
+  'data/seen-items.json',
+];
+const ledgerBytes = () =>
+  LEDGERS.map((f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null));
 
 // Records each push, with the prediction ledger as the push would carry it.
 function remote({ down = () => false } = {}) {
@@ -45,6 +58,8 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'publish-'));
   prevCwd = process.cwd();
   process.chdir(root);
+  write('data/seen-repos.json', []);
+  write('data/seen-items.json', {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
@@ -62,15 +77,14 @@ describe('publish', () => {
       {
         date: MON,
         message: `report: ${MON} daily creative brief`,
-        paths: [
-          `data/reports/${MON}.json`,
-          'data/feeds-snapshot.json',
-          'data/leaderboard-snapshots.json',
-          'data/predictions.json',
-        ],
+        paths: [`data/reports/${MON}.json`, ...LEDGERS, 'data/feeds-snapshot.json'],
         ledger: MON,
       },
     ]);
+    expect(read('data/seen-repos.json')).toEqual([
+      { repo: `foo/${MON}`, first_shown: MON, stars_at_show: 5 },
+    ]);
+    expect(read('data/seen-items.json')).toEqual({ [`https://a.dev/${MON}`]: MON });
     expect(unpublishedDays()).toEqual([]);
     expect(read('data/staging/published.json').date).toBe(MON);
   });
@@ -78,12 +92,34 @@ describe('publish', () => {
   // 2026-11-30: one DNS error lost a finished report (ops-9).
   it('keeps the day on record when the push fails, with the ledgers as they were', async () => {
     mergedDay(MON);
+    write('data/leaderboard-snapshots.json', { board: [{ model_id: 'old', rank: 1 }] });
+    const before = ledgerBytes();
     const { commit } = remote({ down: () => true });
     await expect(publish({ commit, problemWith: valid })).rejects.toThrow(/Could not resolve host/);
     expect(unpublishedDays()).toEqual([MON]);
-    expect(fs.existsSync('data/predictions.json')).toBe(false);
-    expect(fs.existsSync('data/leaderboard-snapshots.json')).toBe(false);
+    // Also seen-repos and seen-items: 45 urls and 10 repos of 2026-11-30 were
+    // held back from later reports although no reader had seen them (ops-10).
+    expect(ledgerBytes()).toEqual(before);
     expect(fs.existsSync('data/staging/published.json')).toBe(false);
+  });
+
+  // A kill between advancing the ledgers and the push (ops-20).
+  it('puts the ledgers back when the run before was killed during the push', async () => {
+    mergedDay(MON);
+    const before = ledgerBytes();
+    await new Promise((resolve) => {
+      const commit = () => {
+        resolve();
+        return new Promise(() => {}); // never returns: the process is gone
+      };
+      publish({ commit, problemWith: valid });
+    });
+    expect(ledgerBytes()).not.toEqual(before);
+
+    const { commit } = remote({ down: () => true });
+    await publish({ catchUp: true, commit, problemWith: valid });
+    expect(ledgerBytes()).toEqual(before);
+    expect(unpublishedDays()).toEqual([MON]);
   });
 
   it('still publishes when a ledger cannot be advanced', async () => {
@@ -123,13 +159,18 @@ describe('catching up on a day whose push failed', () => {
     expect(unpublishedDays()).toEqual([]);
   });
 
-  // The ledgers staged by then belong to Tuesday.
-  it('publishes only the report once the next day has replaced the staging', async () => {
+  // The ledgers staged by then belong to Tuesday; what was shown is in the report.
+  it('publishes the report and what it showed once the next day has replaced the staging', async () => {
     await failMonday();
     mergedDay(TUE);
     const { pushed, commit } = remote();
     expect(await publish({ commit, problemWith: valid })).toEqual([MON, TUE]);
-    expect(pushed[0].paths).toEqual([`data/reports/${MON}.json`]);
+    expect(pushed[0].paths).toEqual([
+      `data/reports/${MON}.json`,
+      'data/seen-repos.json',
+      'data/seen-items.json',
+    ]);
+    expect(Object.keys(read('data/seen-items.json'))).toHaveLength(2);
     expect(pushed[1]).toMatchObject({ date: TUE, ledger: TUE });
   });
 
