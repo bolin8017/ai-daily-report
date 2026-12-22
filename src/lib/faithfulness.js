@@ -126,10 +126,72 @@ export function collectProseFields(editorial) {
   return fields;
 }
 
+// Sentences of a prose field, each an exact substring of it so a repair can find
+// it again. The lead's fixed `<h3>YYYY-MM-DD — 今日重點</h3>` is template, not a
+// claim: its 「今日」 used to be the marker found, and the one rewritten.
+function sentencesOf(text) {
+  return text
+    .split(/(?<=[。！？!?\n]|<\/(?:p|h3|h4)>)/)
+    .filter((s) => s.trim() !== '' && !s.includes('<h3>'));
+}
+
+const plain = (html) => html.replace(/<[^>]+>/g, '');
+
+// A name as a whole word next to Latin text; Chinese may follow it directly.
+function names(text, name) {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![A-Za-z\\d])${escaped}(?![A-Za-z\\d])`, 'i').test(text);
+}
+
+const VERSIONED_NAME_RE = /[A-Z][A-Za-z-]*(?: [A-Z][A-Za-z-]*)?[ -]\d+(?:\.\d+)*/g;
+
+// What prose calls an item: its feed (`simon-willison`, `lmcache-releases`), its
+// repo or model, a product with its version, or the title itself.
+function namesOf(item) {
+  const out = [];
+  if (typeof item.source === 'string') {
+    out.push(item.source.replace(/-(?:commits|releases|news|blog)$/, '').replaceAll('-', ' '));
+  }
+  const repo = String(item.url ?? '').match(
+    /^https?:\/\/(?:github\.com|huggingface\.co)\/[^/]+\/([^/?#]+)/,
+  );
+  if (repo) out.push(repo[1]);
+  const title = typeof item.title === 'string' ? item.title : '';
+  if (title.length >= 6) out.push(title);
+  for (const name of title.match(VERSIONED_NAME_RE) ?? []) {
+    out.push(name, name.split(' ').slice(-2).join(' '));
+  }
+  return new Set(out.filter((n) => n.length >= 4).map((n) => n.toLowerCase()));
+}
+
+/**
+ * The items one sentence names, grouped by the name it uses. A `#1234` settles
+ * it; without one, a repo's name stands for all of its items, so the group is
+ * what the sentence may mean, not what it does mean.
+ * @param {string} sentence plain text
+ * @param {object[]} items
+ * @returns {object[][]}
+ */
+function mentionedGroups(sentence, items) {
+  const numbered = [...sentence.matchAll(/#(\d{3,})/g)]
+    .map(([, n]) => {
+      const re = new RegExp(`[#/]${n}(?!\\d)`);
+      return items.filter((it) => re.test(`${it.title ?? ''} ${it.url ?? ''}`));
+    })
+    .filter((group) => group.length > 0);
+  if (numbered.length > 0) return numbered;
+  const groups = new Map();
+  for (const it of items) {
+    for (const name of namesOf(it)) {
+      if (names(sentence, name)) groups.set(name, [...(groups.get(name) ?? []), it]);
+    }
+  }
+  return [...groups.values()];
+}
+
 /**
  * Resolve a prose field to its curated source items. Fields with source_links
- * resolve by id-prefix; lead (sourceLinks=null) resolves by entity match — the
- * source name or a distinctive title appearing in the (lowercased) text.
+ * resolve by id-prefix; lead (sourceLinks=null) by what its sentences name.
  * @param {{sourceLinks:(string[]|null), text:string}} field
  * @param {{byPrefix:Map, items:object[]}} index
  * @returns {object[]}
@@ -143,19 +205,20 @@ export function resolveFieldItems(field, { byPrefix, items }) {
     }
     return out;
   }
-  const text = (field.text ?? '').toLowerCase();
-  return items.filter((it) => {
-    const src = typeof it.source === 'string' ? it.source.toLowerCase() : '';
-    const title = typeof it.title === 'string' ? it.title.toLowerCase() : '';
-    return (src.length >= 4 && text.includes(src)) || (title.length >= 6 && text.includes(title));
-  });
+  const named = sentencesOf(field.text ?? '').flatMap((s) => mentionedGroups(plain(s), items));
+  return [...new Set(named.flat())];
 }
 
-// Same-day AND week-scale convergence markers. 同時 only counts before a
-// publish verb (發/推/宣/揭) so "同時發布" matches but "同時支援" (concurrent
-// capability, not temporal convergence) does not.
-const SAME_DAY_RE =
-  /同天|同日|今日|今天|本日|同一?週|本週|這週|同時(?=發|推|宣|揭)|same[-\s]?day|same[-\s]?week|today|this week/i;
+// Same-day and same-week convergence markers. 同時 only counts before a publish
+// verb (發/推/宣/揭) so "同時發布" matches but "同時支援" (concurrent capability,
+// not temporal convergence) does not; likewise 今天, which mostly speaks of the
+// report's own day (「今天就該查」, 「今天 0 星」).
+const DAY_MARKER =
+  '同一?天|同日|同時(?=發|推|宣|揭)|(?:今日|今天|本日)(?=[^，。；]{0,6}(?:發布|發佈|發表|推出|宣布|宣佈|公開|公布|公佈|開源|釋出|上線|合併|併入))|same[-\\s]?day|today';
+const WEEK_MARKER = '同一?週|本週|這週|same[-\\s]?week|this week';
+const DAY_RE = new RegExp(DAY_MARKER, 'i');
+const MARKER_RE = new RegExp(`${DAY_MARKER}|${WEEK_MARKER}`, 'i');
+const WEEK_TOLERANCE_DAYS = 7;
 
 function dayDiff(a, b) {
   const ms = Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`);
@@ -164,10 +227,13 @@ function dayDiff(a, b) {
 }
 
 /**
- * Flag prose that uses a same-day marker while citing a source whose recovered
- * date is > toleranceDays from the report date. Conservative: the repair only
- * softens 同天→近期 (never wrong), so over-flagging is the safe direction.
- * @returns {{path:string, type:'temporal', marker:string, offDate:{id:string,date:string}[]}[]}
+ * Flag each sentence that uses a same-day (same-week) marker about a source
+ * whose recovered date is more than toleranceDays (a week) from the report date.
+ * A sentence is about the items it names: a name shared by several is off only
+ * when all of them are. One in a signal card that names none is about every item
+ * the card cites. A lead sentence that names none is left alone.
+ * @returns {{path:string, type:'temporal', marker:string, span:string,
+ *   offDate:{id:string,date:string}[]}[]}
  */
 export function detectTemporalFlags(
   editorial,
@@ -176,13 +242,33 @@ export function detectTemporalFlags(
 ) {
   const flags = [];
   for (const field of collectProseFields(editorial)) {
-    const marker = field.text.match(SAME_DAY_RE);
-    if (!marker) continue;
-    const offDate = resolveFieldItems(field, index)
-      .map((it) => ({ id: it.id, date: resolveSourceDate(it.url, sidecar) }))
-      .filter((x) => x.date && dayDiff(x.date, reportDate) > toleranceDays);
-    if (offDate.length > 0) {
-      flags.push({ path: field.path, type: 'temporal', marker: marker[0], offDate });
+    const cited = field.sourceLinks ? resolveFieldItems(field, index) : null;
+    for (const span of sentencesOf(field.text)) {
+      const sentence = plain(span);
+      const marker = sentence.match(MARKER_RE);
+      if (!marker) continue;
+      const tolerance = DAY_RE.test(sentence) ? toleranceDays : WEEK_TOLERANCE_DAYS;
+      const offItems = (group) =>
+        group
+          .map((it) => ({ id: it.id, date: resolveSourceDate(it.url, sidecar) }))
+          .filter((x) => x.date && dayDiff(x.date, reportDate) > tolerance);
+      const dated = (group) => group.filter((it) => resolveSourceDate(it.url, sidecar)).length;
+      const groups = mentionedGroups(sentence, cited ?? index.items);
+      const offDate =
+        groups.length > 0
+          ? groups
+              .map((g) => [g, offItems(g)])
+              .flatMap(([g, off]) => (off.length === dated(g) ? off : []))
+          : offItems(cited ?? []);
+      if (offDate.length === 0) continue;
+      const byId = new Map(offDate.map((x) => [x.id, x]));
+      flags.push({
+        path: field.path,
+        type: 'temporal',
+        marker: marker[0],
+        span,
+        offDate: [...byId.values()],
+      });
     }
   }
   return flags;
@@ -219,7 +305,7 @@ function extractSentence(text, needle) {
 function mentionsAuthor(item, author) {
   const a = author.toLowerCase();
   const aNoSpace = a.replace(/\s+/g, '');
-  const src = (item.source ?? '').toLowerCase();
+  const src = (item.source ?? '').toLowerCase().replaceAll('-', ' ');
   const title = (item.title ?? '').toLowerCase();
   const id = (item.id ?? '').toLowerCase().replace(/[^a-z]/g, '');
   return src.includes(a) || title.includes(a) || id.includes(aNoSpace);
@@ -292,8 +378,11 @@ Output ONLY a JSON array, no prose.
 ${blocks}`;
 }
 
+const VERDICTS = new Set(['SUPPORTED', 'CONTRADICTED', 'NOT_ENOUGH_INFO']);
+
 /**
- * Parse the judge's JSON array back into verdicts joined to claims by index.
+ * Parse the judge's JSON array back into verdicts joined to claims by index, one
+ * per claim. A claim without a usable answer has none; the audit counts those.
  * Never throws — returns [] on any parse failure (never-abort).
  * @returns {{path:string, author:string, span:string, verdict:string, supporting_quote:string, grounded_rewrite:string}[]}
  */
@@ -310,9 +399,11 @@ export function parseJudgeVerdicts(rawText, claims) {
   }
   if (!Array.isArray(arr)) return [];
   const out = [];
+  const answered = new Set();
   for (const v of arr) {
     const c = claims[v?.index];
-    if (!c || typeof v.verdict !== 'string') continue;
+    if (!c || !VERDICTS.has(v.verdict) || answered.has(c)) continue;
+    answered.add(c);
     out.push({
       path: c.path,
       author: c.author,
@@ -327,7 +418,7 @@ export function parseJudgeVerdicts(rawText, claims) {
 }
 
 function softenMarker(m) {
-  return /today|same/i.test(m) ? 'recently' : '近期';
+  return /today|same|this week/i.test(m) ? 'recently' : '近期';
 }
 
 // Cheap guard against an obviously broken grounded rewrite (judge returned a
@@ -384,7 +475,8 @@ function locateField(editorial, path) {
  * attach editorial.faithfulness audit. Never throws.
  * @param {object} editorial  mutated in place
  * @param {{temporalFlags?:object[], attributionVerdicts?:object[]}} repairs
- * @param {{reportDate?:string, model?:string, ranJudge?:boolean, judgeFailedRc?:number|null}} meta
+ * @param {{reportDate?:string, model?:string, ranJudge?:boolean, judgeFailedRc?:number|null,
+ *   judgeClaims?:number}} meta judgeClaims: how many claims the judge was asked about
  * @returns {{editorial:object, audit:object}}
  */
 export function applyRepairs(
@@ -406,11 +498,19 @@ export function applyRepairs(
     audit.judge_rc = meta.judgeFailedRc;
   }
 
+  // It answered, but not every claim: prose, truncated JSON or a partial list.
+  if (meta.ranJudge && Number.isInteger(meta.judgeClaims)) {
+    audit.judge_claims = meta.judgeClaims;
+    const unanswered = meta.judgeClaims - attributionVerdicts.length;
+    if (unanswered > 0) audit.judge_unanswered = unanswered;
+  }
+
   for (const flag of temporalFlags) {
     const field = locateField(editorial, flag.path);
     const cur = field?.get();
     if (field && typeof cur === 'string') {
-      const next = cur.replace(SAME_DAY_RE, (m) => softenMarker(m));
+      const softened = flag.span.replace(new RegExp(MARKER_RE, 'gi'), (m) => softenMarker(m));
+      const next = cur.replace(flag.span, () => softened);
       if (next !== cur) {
         field.set(next);
         audit.repaired++;

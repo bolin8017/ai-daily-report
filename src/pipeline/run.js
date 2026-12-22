@@ -67,15 +67,22 @@ function curateItemCount(stagingDir, stage) {
 
 // check-faithfulness.sh never aborts: when the judge `claude -p` dies it applies
 // temporal-only repairs, exits 0 and records `judge_failed` + `judge_rc` in
-// editorial.faithfulness. Returns that exit code, or null when the judge was fine
-// (or simply had no claims to judge).
-function faithfulnessJudgeRc(stagingDir, stage) {
+// editorial.faithfulness. A judge that exits 0 but leaves claims unanswered
+// records `judge_unanswered`. Returns what went wrong, or null when the judge was
+// fine (or simply had no claims to judge).
+function faithfulnessProblem(stagingDir, stage) {
   if (stage.id !== 'faithfulness') return null;
   try {
     const f = JSON.parse(
       readFileSync(path.join(stagingDir, 'editorial.json'), 'utf8'),
     ).faithfulness;
-    return f?.judge_failed === true ? (f.judge_rc ?? '?') : null;
+    if (f?.judge_failed === true) {
+      return `faithfulness judge failed (rc=${f.judge_rc ?? '?'}) — editorial published un-audited`;
+    }
+    if (f?.judge_unanswered > 0) {
+      return `faithfulness judge left ${f.judge_unanswered} of ${f.judge_claims} claims unanswered — published without them`;
+    }
+    return null;
   } catch {
     return null;
   }
@@ -153,7 +160,7 @@ function classify(stage, res, { rawSatisfied, stagingDir, dryRun }) {
   if (!dryRun && stage.id.startsWith('curate.') && curateItemCount(stagingDir, stage) === 0) {
     return 'suspicious-empty';
   }
-  if (!dryRun && faithfulnessJudgeRc(stagingDir, stage) !== null) return 'degraded';
+  if (!dryRun && faithfulnessProblem(stagingDir, stage) !== null) return 'degraded';
   return 'ok';
 }
 
@@ -316,21 +323,12 @@ export async function runPipeline({
           // A stage can also fail with a clean exit — it ran, but its outputs
           // never showed up. spawnStage has no cause to report there, so name
           // the check that rejected it rather than emitting a null error.
-          if (status === 'failed' && !res.error) {
-            res = {
-              ...res,
-              error:
-                (res.exitCode ?? 0) === 0
-                  ? `exit 0 but outputs unsatisfied (${stage.satisfiedCheck})`
-                  : `exit ${res.exitCode}`,
-            };
-          }
-          const judgeRc = status === 'degraded' ? faithfulnessJudgeRc(stagingDir, stage) : null;
-          if (judgeRc !== null && !res.error) {
-            res = {
-              ...res,
-              error: `faithfulness judge failed (rc=${judgeRc}) — editorial published un-audited`,
-            };
+          if ((status === 'failed' || status === 'degraded') && !res.error) {
+            const unsatisfied =
+              (res.exitCode ?? 0) === 0
+                ? `exit 0 but outputs unsatisfied (${stage.satisfiedCheck})`
+                : `exit ${res.exitCode}`;
+            res = { ...res, error: faithfulnessProblem(stagingDir, stage) ?? unsatisfied };
           }
           if (status === 'failed') {
             failedExit.set(id, res.exitCode ?? 0);
