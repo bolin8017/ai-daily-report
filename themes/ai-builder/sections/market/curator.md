@@ -43,17 +43,21 @@ Same source pool as ma (`techcrunch-venture`, `stratechery`), including AWS / Op
 
 Same fields as ma.
 
-### taiwan (cap 8) — 台灣動態
+### taiwan (cap 4) — 台灣動態
 
 Source: mops.json (TWSE + TPEx 重大訊息 for tracked tickers) + feeds items where `source` ∈ {`ithome` (iThome), `technews-tw` (TechNews), `inside`, `techorange` (TechOrange), `eettaiwan` (EE Times Taiwan), `cnyes-tech` (鉅亨網科技), `money-udn-tech` (經濟日報產業), `techbang` (T客邦)}. `ithome` and `technews-tw` are also routed to the pulse feed; if the same URL is picked in both sections the merge step keeps this copy and drops the pulse one. `technews-tw`, `money-udn-tech` and `techbang` arrive pre-filtered to headlines that name an AI, semiconductor, memory / storage or server topic or company, so their off-topic stories are already gone; a keyword match is not a pick, and the include / exclude rules below still decide.
 
+- **Priority, highest first.** Fill the four places in this order, and leave places empty rather than reach for routine news:
+  1. Phison and the memory / SSD / controller makers: products, prices, supply, capacity, results.
+  2. Hardware a builder could buy or run on: AI PCs, GPUs, workstations, small AI servers.
+  3. Other supply-chain news only when it is a major event (a large acquisition, a new process node, a capacity or export decision). Monthly revenue and routine investor-conference notices of companies outside group 1 do not qualify.
 - **Include:** Taiwan AI vendor product news (MediaTek / TSMC / Phison / ASE etc.), MOPS 重大訊息 from the tracked Phison-ecosystem watchlist — 記憶體/控制 IC: 8299 群聯 / 2337 旺宏 / 2344 華邦電 / 2408 南亞科 / 3260 威剛 / 4967 十銓 / 8271 宇瞻 / 2451 創見; aiDAPTIV+ 夥伴與 AI server/PC: 2376 技嘉 / 3515 華擎 / 2395 研華 / 6166 凌華 / 2377 微星 / 2357 華碩 / 2353 宏碁 / 6669 緯穎 / 2382 廣達 / 3231 緯創 / 2356 英業達; 晶圓/封測/server 晶片: 2330 台積電 / 3711 日月光 / 2454 聯發科 / 5274 信驊 — Taiwan AI startup developments, 公部門 AI 政策.
 - **Exclude:** consumer tech reviews, generic gadget news, recruitment ads.
 - **Audience auto-upgrade:** items mentioning Phison / SK Hynix / Micron / Samsung / memory / SSD / KV-cache / on-device / aiDAPTIV / HBM auto-upgrade from `general` to `both`.
 
 For each item: `id`, `title`, `url`, `audience`, `companies`, `amount` (if applicable), `takeaway`.
 
-For MOPS items: prefer the headline (`主旨`) as title; `companies` = [`公司名稱`]; `url` can be a synthetic mops disclosure page link.
+For MOPS items: prefer the headline (`主旨`) as title; `companies` = [`公司名稱`]; copy `url` verbatim, `#` part included. Filings state amounts in 仟元 or 元; `detail` already carries the converted figure right after each one, as `（即 106.84 億元）`. Copy that figure into `takeaway` and `amount`; never convert the unit yourself.
 
 ### Numeric magnitude discipline
 

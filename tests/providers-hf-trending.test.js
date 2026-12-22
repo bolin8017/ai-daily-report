@@ -4,6 +4,7 @@ import {
   HF_GLOBAL_CAP,
   HF_TASK_CAP,
   hfTrendingJsonProvider,
+  stageHfTrending,
 } from '../src/fetchers/providers/hf-trending-json.js';
 
 const model = (id) => ({ id, downloads: 1, likes: 2, tags: [], pipeline_tag: 'x' });
@@ -64,6 +65,29 @@ describe('hf-trending-json provider', () => {
     expect(res.ok).toBe(false);
     expect(res.items).toEqual([]);
     expect(res.error).toMatch(/HTTP 500/);
+  });
+});
+
+describe('stageHfTrending', () => {
+  // Shown models used to hold their slots and were dropped only afterwards, in
+  // Stage 2: 15 of 25 on 2026-12-22 (review 2026-12-22, col-19).
+  it('gives the slots of models already shown to the next ones', () => {
+    const items = Array.from({ length: 20 }, (_, i) => ({
+      id: `m${i}`,
+      url: `https://huggingface.co/o/m${i}`,
+      lists: ['global'],
+    }));
+    const ledger = Object.fromEntries(items.slice(0, 4).map((m) => [m.url, '2026-12-20']));
+    const out = stageHfTrending({ ok: true, items }, ledger, '2026-12-22');
+    expect(out.ok).toBe(true);
+    expect(out.items.map((m) => m.id)).toEqual(items.slice(4, 19).map((m) => m.id));
+    // A same-day re-run still sees what the first run recorded for today.
+    const today = Object.fromEntries(items.slice(0, 4).map((m) => [m.url, '2026-12-22']));
+    expect(stageHfTrending({ ok: true, items }, today, '2026-12-22').items[0].id).toBe('m0');
+  });
+
+  it('passes a failed bucket through', () => {
+    expect(stageHfTrending(undefined, {}, '2026-12-22')).toEqual({ ok: false, items: [] });
   });
 });
 

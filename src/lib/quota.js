@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { atomicWriteFileSync } from './fs-atomic.js';
 
-const FIRECRAWL_USAGE_URL = 'https://api.firecrawl.dev/v1/team/credit-usage';
+const FIRECRAWL_USAGE_URL = 'https://api.firecrawl.dev/v2/team/credit-usage';
 
 function currentMonth() {
   return new Date().toISOString().slice(0, 7);
@@ -36,7 +36,7 @@ export function createFirecrawlQuota({ file = 'data/quota.json', monthlyCap = 50
         });
         if (res.ok) {
           const json = await res.json();
-          const remaining = json.remaining_credits ?? 0;
+          const remaining = json.data?.remainingCredits ?? 0;
           if (initial == null) initial = remaining;
           return { allowed: remaining > 0, source: 'api', remaining };
         }

@@ -9,7 +9,7 @@
 // here we only run, observe, and report.
 //
 // Commands:
-//   node src/ops/production-run.js run     --state-dir D [--wiki-root W] [--skip-push] [--recover-from STAGE]
+//   node src/ops/production-run.js run     --state-dir D [--skip-push] [--recover-from STAGE]
 //   node src/ops/production-run.js status  --state-dir D [--json]
 //   node src/ops/production-run.js monitor --state-dir D
 //
@@ -38,7 +38,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allStageIds, isAuthExpiredError } from '../pipeline/stages.js';
-import { DEFAULT_LOOKBACK_DAYS, scanReportGaps } from './report-gaps.js';
+import { UNPUBLISHED_PATH, unpublishedDays } from '../pipeline/unpublished.js';
+import { DEFAULT_LOOKBACK_DAYS, parseReportDates, scanReportGaps } from './report-gaps.js';
 import { parseStageResults, summarizeStages } from './stage-results.js';
 
 const STATE_SCHEMA_VERSION = 1;
@@ -242,39 +243,78 @@ export function collectHealth(stagingDir, date) {
 // deadline is sitting in the credential file the whole time — so read it and
 // say it out loud. Cross-day state (star-history, seen-repos) makes a missed
 // day unrecoverable after 24h, which is why a week of warning matters.
+//
+// Since 2026-12-20 the host can run on a one-year token from `claude
+// setup-token` instead (CLAUDE_CODE_OAUTH_TOKEN in .env, which wins over the
+// stored login). The token is opaque and the command saves nothing, so its
+// deadline is the date the operator wrote next to it.
 const AUTH_WARN_DAYS = 7;
 
 /**
- * Read the claude credential's refresh-token deadline.
+ * Deadline of the credential `claude -p` will use: the setup-token when one is
+ * set, else the stored login's refresh token.
  *
- * Returns null when the file is missing or carries no deadline — an unknown
- * deadline must not be reported as a healthy one, and the pipeline runs fine
- * with no credential file at all when only Stage 1 is exercised.
+ * Returns null when there is no token and the credential file is missing or
+ * carries no deadline — an unknown deadline must not be reported as a healthy
+ * one, and the pipeline runs fine with no credential file at all when only
+ * Stage 1 is exercised. A token without a readable date comes back with null
+ * fields, which authWarning reports: nothing else would ever announce it.
  *
  * @param {string} [credentialsFile]
  * @param {number} [nowMs]
- * @returns {{refresh_expires_at: string, days_left: number}|null}
+ * @param {Record<string, string|undefined>} [env]
+ * @returns {{source: 'token'|'login', refresh_expires_at: string|null, days_left: number|null}|null}
  */
 export function authHealth(
   credentialsFile = path.join(os.homedir(), '.claude', '.credentials.json'),
   nowMs = Date.now(),
+  env = process.env,
 ) {
+  // An empty value counts as unset, as it does for the claude CLI.
+  if (env.CLAUDE_CODE_OAUTH_TOKEN) {
+    const date = env.CLAUDE_CODE_OAUTH_TOKEN_EXPIRES ?? '';
+    const expiresAt = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date) : Number.NaN;
+    if (!Number.isFinite(expiresAt)) {
+      return { source: 'token', refresh_expires_at: null, days_left: null };
+    }
+    return deadline('token', expiresAt, nowMs);
+  }
   const expiresAt = readJson(credentialsFile)?.claudeAiOauth?.refreshTokenExpiresAt;
-  if (!Number.isFinite(expiresAt)) return null;
+  return Number.isFinite(expiresAt) ? deadline('login', expiresAt, nowMs) : null;
+}
+
+function deadline(source, expiresAt, nowMs) {
   return {
+    source,
     refresh_expires_at: new Date(expiresAt).toISOString(),
     days_left: Math.floor((expiresAt - nowMs) / 86_400_000),
   };
 }
 
+// What the notices call the credential and how to renew it. A state file
+// written before `source` was recorded came from a login.
+function credential(auth) {
+  return auth?.source === 'token'
+    ? {
+        name: 'claude token',
+        renew:
+          'run `claude setup-token` and update CLAUDE_CODE_OAUTH_TOKEN and CLAUDE_CODE_OAUTH_TOKEN_EXPIRES in .env on the host',
+      }
+    : { name: 'claude login', renew: 'run /login on the host' };
+}
+
 function authWarning(auth) {
+  if (auth?.source === 'token' && auth.days_left == null) {
+    return 'CLAUDE_CODE_OAUTH_TOKEN_EXPIRES in .env is missing or not YYYY-MM-DD — set it to the date the claude token expires, or no warning will precede that day';
+  }
   if (!auth || !Number.isFinite(auth.days_left) || auth.days_left > AUTH_WARN_DAYS) return null;
   const date = auth.refresh_expires_at.slice(0, 10);
   const left =
     auth.days_left < 0
       ? `expired ${-auth.days_left} days ago (${date})`
       : `expires in ${auth.days_left} days (${date})`;
-  return `claude login ${left} — run /login on the host, or tomorrow's run fails at the first curator`;
+  const { name, renew } = credential(auth);
+  return `${name} ${left} — ${renew}, or tomorrow's run fails at the first curator`;
 }
 
 // Did this run die on expired auth? The four curators fan out in parallel, so
@@ -286,18 +326,34 @@ function isAuthFailure(stages) {
   );
 }
 
-// The command is printed with this run's own state dir and wiki root so it can
-// be pasted as-is; the placeholders remain only for a state file written
-// before the run recorded them. A run given no --wiki-root gets none back.
+// The command every notice prints, with the run's own state dir so it can be
+// pasted as-is (--env-file: the runner itself does not load .env, and needs the
+// Pages dispatch token and the claude token from it); the placeholder remains
+// only for a state file written before the run recorded it.
+function recoveryCommand(latest, fromStage = null) {
+  const run = `  node --env-file=.env src/ops/production-run.js run --state-dir ${latest.state_dir ?? '<state-dir>'}`;
+  return fromStage ? `${run} \\\n    --recover-from ${fromStage}` : run;
+}
+
 function authFailureRemedy(latest) {
   if (!isAuthFailure(latest.stages)) return null;
-  const wikiRoot = latest.wiki_root === undefined ? '<wiki>' : latest.wiki_root;
+  const { name, renew } = credential(latest.auth);
   return [
-    'this is an expired claude login, not a pipeline bug — only an interactive',
-    'login fixes it: run /login on the host, then recover the SAME day',
+    `this is an expired ${name}, not a pipeline bug — only a person can renew it:`,
+    `${renew}, then recover the SAME day`,
     '(staging inputs are gone tomorrow):',
-    `  node src/ops/production-run.js run --state-dir ${latest.state_dir ?? '<state-dir>'} \\`,
-    `    ${wikiRoot ? `--wiki-root ${wikiRoot} ` : ''}--recover-from curate.discoveries`,
+    recoveryCommand(latest, 'curate.discoveries'),
+  ].join('\n');
+}
+
+// The report is finished and only the push failed: say so, and that waiting is
+// fine. On 2026-11-30 the notice listed nine stages marked ok and no way out.
+function publishFailureRemedy(latest) {
+  if (latest.stages?.publish?.status !== 'failed') return null;
+  return [
+    'the report is finished, only the push to the data branch failed;',
+    'the next run publishes it before it starts. To publish it now:',
+    recoveryCommand(latest, 'publish'),
   ].join('\n');
 }
 
@@ -320,8 +376,9 @@ function lostStreak(latest) {
 function failureHeadline(latest) {
   if (!isAuthFailure(latest.stages)) return '[ai-daily-report production] FAILED';
   const lost = lostStreak(latest);
+  const { name, renew } = credential(latest.auth);
   return (
-    '[ai-daily-report production] ACTION REQUIRED: claude login expired — run /login on the host' +
+    `[ai-daily-report production] ACTION REQUIRED: ${name} expired — ${renew}` +
     (lost > 0 ? ` (day ${lost + 1}, ${lost} reports lost)` : '')
   );
 }
@@ -356,6 +413,7 @@ export function renderFailure(latest) {
       ? `missing reports (last ${DEFAULT_LOOKBACK_DAYS} days): ${latest.publish.missing_days.join(', ')}`
       : null,
     authFailureRemedy(latest),
+    publishFailureRemedy(latest),
     `log: ${latest.log_file ?? '?'}`,
     '--- stage summary ---',
     renderStages(latest.stages),
@@ -384,6 +442,9 @@ export function renderSuccess(latest) {
       const notable = notableStages(latest.stages);
       return notable.length ? `degraded: ${notable.join('; ')}` : null;
     })(),
+    latest.publish?.caught_up?.length
+      ? `also published, after an earlier failed push: ${latest.publish.caught_up.join(', ')}`
+      : null,
     latest.publish?.missing_days?.length
       ? `missing reports (last ${DEFAULT_LOOKBACK_DAYS} days): ${latest.publish.missing_days.join(', ')}`
       : null,
@@ -398,8 +459,8 @@ export function renderAuthWarning(latest) {
   return [
     `[ai-daily-report production] ACTION REQUIRED: ${authWarning(latest.auth)}`,
     `report_date: ${latest.report_date ?? '?'} (this run succeeded)`,
-    'only an interactive login renews it; every run after the deadline fails',
-    'until someone does, and a missed day cannot be regenerated later.',
+    'only a person can renew it; every run after the deadline fails until',
+    'someone does, and a missed day cannot be regenerated later.',
   ].join('\n');
 }
 
@@ -439,9 +500,9 @@ export function renderStale(latest, elapsedHours) {
     `last run: ${latest.started_at ?? '?'} (${latest.status ?? '?'})`,
     'The starter aborts before writing any state when it cannot reach GitHub,',
     'so check the wrapper log first — it is the only trace such a failure leaves:',
-    '  tail -30 <state-dir>/launch.log',
+    `  tail -30 ${latest.state_dir ?? '<state-dir>'}/launch.log`,
     'Recover the same day (staging inputs are gone by tomorrow):',
-    '  node src/ops/production-run.js run --state-dir <state-dir> --wiki-root <wiki>',
+    recoveryCommand(latest),
   ].join('\n');
 }
 
@@ -697,7 +758,7 @@ function writeToFd(fd, text) {
 
 // ---- commands -------------------------------------------------------------
 
-function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
+function cmdRun({ stateDir, skipPush, recoverFrom }) {
   const active = activeRun(readJson(path.join(stateDir, 'latest.json')));
   if (active) {
     process.stderr.write(
@@ -719,7 +780,6 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
   const startMs = Date.now();
   const { args: runArgs, env: runEnv } = buildRunArgs({ recoverFrom, skipPush });
   const extraEnv = { REPORT_TIMEZONE: tz, ...runEnv };
-  if (wikiRoot) extraEnv.AI_DAILY_REPORT_WIKI_ROOT = wikiRoot;
   const mode = recoverFrom ? `recover-from:${recoverFrom}` : skipPush ? 'skip-push' : 'full';
 
   // Mark running before the long step so monitor can report a stuck run.
@@ -735,9 +795,8 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
     pid: process.pid,
     log_file: logFile,
     skip_push: Boolean(skipPush),
-    // What a recovery command needs to be pasteable (see authFailureRemedy).
+    // What a recovery command needs to be pasteable (see recoveryCommand).
     state_dir: path.resolve(stateDir),
-    wiki_root: wikiRoot ? path.resolve(wikiRoot) : null,
     stages: {},
     recovery: { attempted: [], retried: [], rerolled: [] },
     publish: {
@@ -745,6 +804,7 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
       report_present_remote: null,
       dispatch_rc: null,
       missing_days: null,
+      caught_up: [],
     },
     rc: { run: null, validate: null, remote: null, dispatch: null, final: null },
     auth: authHealth(),
@@ -755,6 +815,8 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
     logFd,
     `[production:${runId}] start ${startedAt} (mode=${mode} skip_push=${Boolean(skipPush)})\n`,
   );
+  const unpublishedFile = path.join(REPO_ROOT, UNPUBLISHED_PATH);
+  const owed = unpublishedDays(unpublishedFile);
   const runRc = runToLog('bash', runArgs, logFd, extraEnv);
   writeToFd(logFd, `[production:${runId}] run.sh rc=${runRc}\n`);
 
@@ -778,11 +840,12 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
   base.repo_run_id = summary.runId;
   base.rc.run = runRc;
 
+  base.publish.attempted = !skipPush && (runRc === 0 || base.stages.publish?.status === 'failed');
+
   let validateRc = null;
   let remoteRc = null;
   let dispatchRc = null;
   if (runRc === 0 && !skipPush) {
-    base.publish.attempted = true;
     validateRc = runToLog('npm', ['run', 'validate:report'], logFd);
     base.rc.validate = validateRc;
 
@@ -814,6 +877,13 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
         `[production:${runId}] WARNING: missing reports (last ${DEFAULT_LOOKBACK_DAYS} days): ${gaps.missingDays.join(', ')}\n`,
       );
     }
+
+    // Days an earlier run could not push and this one did.
+    const remoteDates = parseReportDates(listing);
+    const stillOwed = unpublishedDays(unpublishedFile);
+    base.publish.caught_up = owed.filter(
+      (d) => d !== date && remoteDates.includes(d) && !stillOwed.includes(d),
+    );
 
     dispatchRc = dispatchPages(process.env.GITHUB_TOKEN, logFd);
     base.publish.dispatch_rc = dispatchRc;
@@ -947,7 +1017,8 @@ export function parseArgs(argv) {
   for (let i = 0; i < rest.length; i += 1) {
     const a = rest[i];
     if (a === '--state-dir') opts.stateDir = rest[++i];
-    else if (a === '--wiki-root') opts.wikiRoot = rest[++i];
+    // No longer used. The cron wrapper, outside this repo, still passes it.
+    else if (a === '--wiki-root') i += 1;
     else if (a === '--recover-from') opts.recoverFrom = rest[++i];
     else if (a === '--skip-push') opts.skipPush = true;
     else if (a === '--json') opts.json = true;

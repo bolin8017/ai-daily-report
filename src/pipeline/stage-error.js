@@ -47,6 +47,10 @@ function artifactsFor(stageId) {
       { kind: 'stderr', file: 'faithfulness.err.txt' },
     ];
   }
+  // These two write the cause alone, without the warnings around it.
+  if (stageId === 'merge' || stageId === 'publish') {
+    return [{ kind: 'stderr', file: `${stageId}.err.txt` }];
+  }
   return [];
 }
 

@@ -149,7 +149,7 @@ export async function commitAndPush({ date, message, paths, removePaths }) {
     }
 
     // Stage paths. -f bypasses main's .gitignore which excludes data/.
-    // If the caller passed explicit paths (run.sh for a specific
+    // If the caller passed explicit paths (the publish stage, for a specific
     // report file) a missing file is a real bug, not a benign skip.
     // Only stage additions if removeList is empty OR addPaths was explicitly
     // provided — Phase 3 archive jobs pass remove-only and shouldn't add.
@@ -223,7 +223,7 @@ export async function commitAndPush({ date, message, paths, removePaths }) {
 //
 // Without --remove: paths are staged as additions (default behavior).
 // With --remove: paths are removed from the data branch via `git rm --cached`.
-// The --remove flag may appear before or after the path list.
+// The --remove flag must come before the paths.
 const isMain =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {

@@ -17,8 +17,8 @@ TOL="${FAITHFULNESS_TEMPORAL_TOLERANCE_DAYS:-1}"
 FALLBACK_MODEL="${FAITHFULNESS_FALLBACK_MODEL:-sonnet}"
 # Lean-context flags: see curate.sh (--bare drops auth in our env). The judge
 # needs no tools, so --strict-mcp-config is purely belt-and-braces here.
-# claudeMdExcludes drops this repo's CLAUDE.md (developer docs, ~18K tokens)
-# from the model's context; the user-level instructions still load. See curate.sh.
+# claudeMdExcludes drops this repo's CLAUDE.md and the operator's user-level one
+# from the model's context. See llm-settings.sh.
 # The settings JSON (claudeMdExcludes + the secrets deny-list) is shared by all
 # three LLM stage scripts: see llm-settings.sh.
 # shellcheck source=/dev/null
@@ -27,12 +27,15 @@ source "$(dirname "${BASH_SOURCE[0]}")/llm-settings.sh"
 # interactive effortLevel / modelSettings. `medium` is what the judge ran at
 # (inherited) through 2026-11.
 LEAN_FLAGS=(--strict-mcp-config --mcp-config '{"mcpServers":{}}'
-  --settings "$(llm_settings_json)" --effort medium)
+  --setting-sources "" --settings "$(llm_settings_json)" --effort medium)
 STAGING_DIR="${STAGING_DIR:-data/staging}"
 CURATED_DIR="${CURATED_DIR:-${STAGING_DIR}/curated}"
 EDITORIAL_FILE="${STAGING_DIR}/editorial.json"
 LOG_DIR="$CURATED_DIR/.logs"
 mkdir -p "$LOG_DIR"
+# data/staging survives from run to run, and this stage often makes no judge
+# call: without this, the last call's usage is reported again as today's.
+rm -f "$LOG_DIR/faithfulness.meta.json"
 # Same timezone source as the rest of the pipeline (run.sh / merge-report.sh),
 # so the temporal reference date matches the report being checked.
 TODAY="$(TZ="${REPORT_TIMEZONE:-Asia/Taipei}" date +%F)"
@@ -131,7 +134,7 @@ node --input-type=module -e '
     attributionVerdicts = parseJudgeVerdicts(verdictText, claims);
   }
   const judgeFailedRc = process.env.FAITH_JUDGE_RC ? Number(process.env.FAITH_JUDGE_RC) : null;
-  const { audit } = applyRepairs(editorial, { temporalFlags, attributionVerdicts }, { reportDate: FAITH_TODAY, model: FAITH_MODEL, ranJudge: RAN_JUDGE, judgeFailedRc });
+  const { audit } = applyRepairs(editorial, { temporalFlags, attributionVerdicts }, { reportDate: FAITH_TODAY, model: FAITH_MODEL, ranJudge: RAN_JUDGE, judgeFailedRc, judgeClaims: claims.length });
   await writeFile(FAITH_EDITORIAL_FILE, JSON.stringify(editorial, null, 2));
   console.error("[check-faithfulness.sh] flagged=" + audit.flagged.length + " repaired=" + audit.repaired + " ran_judge=" + audit.ran_judge);
 ' || { echo '[check-faithfulness.sh] apply failed — leaving editorial unchanged (never-abort)' >&2; exit 0; }

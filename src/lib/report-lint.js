@@ -9,7 +9,7 @@
 import { ACTIVE_THEME } from './config.js';
 import { emDashRe, findBannedTerms, halfwidthPunctRe, loadBannedTerms } from './wording.js';
 
-// Leaked Hermes-Wiki id slugs (arc/topic/thread/pred). Require >=2 kebab
+// Leaked internal id slugs (arc/topic/thread/pred). Require >=2 kebab
 // segments after the prefix so legit single-segment words ("thread-safe",
 // "topic-based") don't false-positive; real leaked slugs are multi-segment.
 const SLUG_LEAK_RE = /\b(?:arc|topic|thread|pred)-[a-z0-9]+(?:-[a-z0-9]+)+\b/g;
@@ -138,9 +138,13 @@ export function lintReport(report, opts = {}) {
   for (const [i, s] of (sig.focus ?? []).entries()) walkSignal(s, `signals.focus[${i}]`);
   walkSignal(sig.sleeper, 'signals.sleeper');
   walkSignal(sig.contrarian, 'signals.contrarian');
+  lintOwnProse(sig.contrarian?.verification, 'signals.contrarian.verification');
   for (const [i, p] of (sig.predictions ?? []).entries()) {
     lintOwnProse(p?.text, `signals.predictions[${i}].text`);
     lintOwnProse(p?.rationale, `signals.predictions[${i}].rationale`);
+  }
+  for (const [i, u] of (sig.prediction_updates ?? []).entries()) {
+    lintOwnProse(u?.note, `signals.prediction_updates[${i}].note`);
   }
 
   for (const [key, section] of Object.entries(report)) {

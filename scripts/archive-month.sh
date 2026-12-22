@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Phase 3 archive job — packages reports older than HOT_DAYS into monthly
-# tarballs and uploads to GitHub Releases as archive-YYYY-MM tags. After
+# Phase 3 archive job — packages the data branch's reports older than HOT_DAYS
+# into monthly tarballs and uploads to GitHub Releases as archive-YYYY-MM tags.
+# The local data/reports/ is never read: it also holds reports that were not
+# published. After
 # successful upload, removes the archived reports from the data branch via
 # src/lib/commit.js --remove (which uses git plumbing, never touching main's
 # working tree).
@@ -61,15 +63,15 @@ fi
 CUTOFF=$(date -d "$REF_DATE - $HOT_DAYS days" +%F)
 echo "[archive-month] ref=$REF_DATE cutoff=$CUTOFF (HOT_DAYS=$HOT_DAYS)"
 
-REPORTS_DIR="data/reports"
-if [ ! -d "$REPORTS_DIR" ]; then
-  echo "[archive-month] no data/reports/ directory — nothing to archive"
-  exit 0
+DATA_REF="refs/remotes/origin/data"
+if ! git fetch -q origin "+data:$DATA_REF"; then
+  echo "[archive-month] FATAL: cannot fetch the data branch" >&2
+  exit 1
 fi
 
 ARCHIVABLE=$(
-  find "$REPORTS_DIR" -maxdepth 1 -name '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9].json' -type f \
-    | sed "s|$REPORTS_DIR/||" \
+  git ls-tree --name-only "$DATA_REF:data/reports" \
+    | grep -E '^20[0-9]{2}-[0-9]{2}-[0-9]{2}\.json$' \
     | sort \
     | awk -v c="$CUTOFF.json" '$1 < c'
 )
@@ -287,7 +289,10 @@ for ym in $MONTHS; do
   MONTH_FILES=$(echo "$ARCHIVABLE" | grep "^${ym}-")
   if [ -z "$MONTH_FILES" ]; then continue; fi
 
-  if ! (cd "$REPORTS_DIR" && tar -czf "$TARBALL" $MONTH_FILES); then
+  MONTH_DIR="$WORK_DIR/$ym"
+  mkdir -p "$MONTH_DIR"
+  if ! git archive "$DATA_REF:data/reports" $MONTH_FILES | tar -xf - -C "$MONTH_DIR" \
+    || ! (cd "$MONTH_DIR" && tar -czf "$TARBALL" $MONTH_FILES); then
     echo "[archive-month] tar failed for $ym — skipping month (nothing uploaded or removed)" >&2
     PARTIAL_FAILURES=$((PARTIAL_FAILURES + 1))
     continue

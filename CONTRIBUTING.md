@@ -48,7 +48,7 @@ npm run validate:report
 
 - **Conventional commits**: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `ci:`, `chore:`
 - **Schema-first**: change the section's `themes/<theme>/sections/<id>/schema.js` → its
-  `curator.md` prompt → its `partial.njk` (in that order)
+  `curator.md` prompt → its template `site/_includes/v2/section-<id>.njk` (in that order)
 - **Lint before push**: `npm test && npm run lint`
 
 ## Adding a data source

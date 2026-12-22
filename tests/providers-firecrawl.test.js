@@ -66,5 +66,9 @@ describe('firecrawl provider', () => {
     );
     expect(result.ok).toBe(true);
     expect(quota.record).toHaveBeenCalledWith(1);
+    // v1 was removed on 2026-12-10 (HTTP 410); v2 serves 2-day-old pages by default.
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe('https://api.firecrawl.dev/v2/scrape');
+    expect(JSON.parse(init.body).maxAge).toBe(0);
   });
 });

@@ -107,6 +107,9 @@ function readReport() {
   return JSON.parse(fs.readFileSync(path.join(sb.root, 'data', 'reports', `${DATE}.json`), 'utf8'));
 }
 
+const cause = () =>
+  fs.readFileSync(path.join(sb.staging, 'curated', '.logs', 'merge.err.txt'), 'utf8');
+
 beforeEach(() => {
   sb = makeSandbox();
 });
@@ -130,6 +133,15 @@ describe('merge-report.sh', () => {
     expect(JSON.parse(fs.readFileSync(sb.ledger, 'utf8'))).toEqual([
       { repo: 'foo/bar', first_shown: DATE, stars_at_show: 0 },
     ]);
+  });
+
+  it('says so when the editorial carries another date, and uses the run date', () => {
+    const file = path.join(sb.root, 'data', 'staging', 'editorial.json');
+    fs.writeFileSync(file, JSON.stringify({ ...EDITORIAL, date: '2026-01-14' }));
+    const r = runMerge();
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/editorial is dated 2026-01-14, report is for 2026-01-15/);
+    expect(readReport().date).toBe(DATE);
   });
 
   // The branch that carried the apostrophe. #169 made appendSeen refuse to write
@@ -270,6 +282,19 @@ describe('merge-report.sh', () => {
     const r = runMerge();
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/editorial input missing/);
+    expect(cause()).toMatch(/editorial input missing/);
+  });
+
+  // The notice said only `exit 4` (ops-17).
+  it('leaves the reason for a rejected report where the notice reads it', () => {
+    const { html, ...lead } = EDITORIAL.lead;
+    fs.writeFileSync(
+      path.join(sb.staging, 'editorial.json'),
+      JSON.stringify({ ...EDITORIAL, lead }),
+    );
+    const r = runMerge();
+    expect(r.status).not.toBe(0);
+    expect(cause()).toMatch(/lead\.html/);
   });
 
   // The script's own contract (see its header): shell-derived values cross into
