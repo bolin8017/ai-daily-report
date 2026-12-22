@@ -128,7 +128,7 @@ pass. Start from these — they are usually all you need. The raw per-section fe
 \`data/staging/source-ages.json\` are not inlined; when curated isn't enough, look up the
 specific items you need with Grep / a ranged Read rather than reading whole files. Do not read
 anything else.
-- \`${reportContextFile}\` — local-only Hermes Wiki context selected for today's evidence. This is your ONLY cross-day context; there is no full Wiki and no legacy memory file.
+- \`${reportContextFile}\` — local-only Hermes Wiki context selected for today's evidence. This is your only cross-day context.
 
 <output_contract>
 Produce exactly ONE artifact: the editorial layer. Your reply is saved verbatim as
@@ -156,8 +156,7 @@ is omitted when that list is empty. See the per-section specs above.
 
 <exclude>
 Do NOT put \`discoveries\`, \`pulse\`, \`market\`, or \`tech\` in this file — a later mechanical step
-merges those from \`data/staging/curated/*.json\`. Re-emitting them is what blew the 32K
-output-token cap on 2026-05-24.
+merges those from \`data/staging/curated/*.json\`.
 </exclude>
 
 <source_links>
@@ -172,10 +171,6 @@ Every id in a \`source_links\` array must be COPIED VERBATIM from a curated file
   it just costs the reader that link, with no warning. The discipline is on you.
 </source_links>
 
-<no_memory>
-Do not write or update any legacy memory file. Cross-day state lives in Hermes Wiki, already
-distilled into the report context above.
-</no_memory>
 </output_contract>
 
 Begin now: reply with the editorial JSON object only — it is written to \`${editorialFile}\`. No
