@@ -180,6 +180,7 @@ run_curator() {
     echo "$validate_log"
     case "$validate_log" in
       *'items=0'*) quarantine_artifacts "$section" "validated but empty" ;;
+      *' blank item(s)'*) quarantine_artifacts "$section" "blank items dropped" ;;
     esac
     return 0
   fi
@@ -243,6 +244,7 @@ run_curator() {
   echo "[curate.sh] $section recovered via LLM repair"
   case "$validate_log" in
     *'items=0'*) quarantine_artifacts "$section" "validated but empty" ;;
+    *' blank item(s)'*) quarantine_artifacts "$section" "blank items dropped" ;;
   esac
   return 0
 }

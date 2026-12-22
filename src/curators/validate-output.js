@@ -37,21 +37,40 @@ export function parseWithRepair(text) {
 }
 
 /**
- * Parse (repairing if needed), validate against the section's schema, and
- * write the normalized JSON back in place.
+ * Drop items with no title (discoveries: name). A model with nothing to say
+ * sometimes fills a group with an all-empty placeholder; it satisfies the
+ * schema and, counted as an item, hides an empty curation from the re-roll in
+ * src/pipeline/run.js (2026-12-15: the market tab published one blank card).
+ *
+ * @param {Record<string, object[]>} curated
+ * @returns {{curated: Record<string, object[]>, blank: number}}
+ */
+export function dropBlankItems(curated) {
+  let blank = 0;
+  const kept = {};
+  for (const [group, items] of Object.entries(curated)) {
+    kept[group] = items.filter((item) => (item.title ?? item.name ?? '').trim() !== '');
+    blank += items.length - kept[group].length;
+  }
+  return { curated: kept, blank };
+}
+
+/**
+ * Parse (repairing if needed), validate against the section's schema, drop
+ * blank items, and write the normalized JSON back in place.
  *
  * @param {string} section 'discoveries' | 'pulse' | 'market' | 'tech'
  * @param {string} filePath
- * @returns {Promise<{items: number, repaired: boolean}>}
+ * @returns {Promise<{items: number, repaired: boolean, blank: number}>}
  */
 export async function validateOutputFile(section, filePath) {
   const mod = SECTIONS[section];
   if (!mod) throw new Error(`unknown section: ${section}`);
   const raw = await readFile(filePath, 'utf8');
   const { data, repaired } = parseWithRepair(raw);
-  const parsed = mod.validate(data);
-  await writeFile(filePath, JSON.stringify(parsed, null, 2));
-  return { items: Object.values(parsed).flat().length, repaired };
+  const { curated, blank } = dropBlankItems(mod.validate(data));
+  await writeFile(filePath, JSON.stringify(curated, null, 2));
+  return { items: Object.values(curated).flat().length, repaired, blank };
 }
 
 async function runStandalone() {
@@ -61,8 +80,9 @@ async function runStandalone() {
     process.exit(2);
   }
   try {
-    const { items, repaired } = await validateOutputFile(section, filePath);
-    const note = repaired ? ' (repaired malformed JSON)' : '';
+    const { items, repaired, blank } = await validateOutputFile(section, filePath);
+    let note = repaired ? ' (repaired malformed JSON)' : '';
+    if (blank > 0) note += ` (dropped ${blank} blank item(s))`;
     console.log(`[curate.sh] ${section} validated, items=${items}${note}`);
   } catch (err) {
     console.error(err.message);
