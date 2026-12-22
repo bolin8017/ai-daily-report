@@ -9,8 +9,8 @@
 //
 // The ledger advances at publish, not at merge (the leaderboard-snapshots
 // model, not the seen-items one): merge only stages the next ledger under
-// data/staging/, and run.sh promotes it right before the commit and rolls it
-// back if the commit fails. A resolution is a published fact, so a
+// data/staging/, and the publish stage promotes it right before the commit and
+// rolls it back if the commit fails. A resolution is a published fact, so a
 // `--skip-push` rehearsal must not be able to leave one behind for the next
 // real run to commit. Applying a day is also a pure function of (the ledger
 // without that day's effects, that day's editorial) — see rewindDay — so a
@@ -20,9 +20,8 @@
 // branch → cold start seeded from data/reports/; a failed read is never taken
 // for "empty". Nothing is ever pruned: ~6 small entries a day.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { atomicWriteFileSync } from './fs-atomic.js';
 import { isCheckable } from './prediction-targets.js';
@@ -323,8 +322,8 @@ const nextPath = (stagingDir) => join(stagingDir, 'predictions.next.json');
 const backupPath = (stagingDir) => join(stagingDir, 'predictions.prev.json');
 
 /**
- * Stage 4: apply the day's editorial and stage the resulting ledger for
- * run.sh to promote. Returns null — and stages nothing — when the ledger must
+ * Stage 4: apply the day's editorial and stage the resulting ledger for the
+ * publish stage to promote. Returns null — and stages nothing — when the ledger must
  * be left alone: prior state unreadable, or `date` is older than the ledger
  * (re-merging a past day cannot be replayed onto later resolutions).
  * @returns {{resolved: object[], scoreboard: object, dropped: string[], added: number,
@@ -392,29 +391,3 @@ export function rollbackPredictions({
   rmSync(backupPath(stagingDir), { force: true });
   return { restored: true };
 }
-
-// --- Standalone: `node src/lib/predictions.js promote <date> | rollback` (run.sh).
-function runStandalone() {
-  const [cmd, date] = process.argv.slice(2);
-  if (cmd === 'promote' && DATE_RE.test(date ?? '')) {
-    const { promoted, reason } = promotePredictions(date);
-    console.error(
-      `[predictions] ${promoted ? `promoted ledger for ${date}` : `not promoted: ${reason}`}`,
-    );
-  } else if (cmd === 'rollback') {
-    const { restored } = rollbackPredictions();
-    console.error(`[predictions] rollback: ${restored ? 'ledger restored' : 'nothing to restore'}`);
-  } else {
-    console.error('usage: node src/lib/predictions.js promote <YYYY-MM-DD> | rollback');
-    process.exit(1);
-  }
-}
-
-const isMain = (() => {
-  try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
-  } catch {
-    return false;
-  }
-})();
-if (isMain) runStandalone();

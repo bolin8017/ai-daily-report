@@ -397,6 +397,53 @@ describe('runPipeline — auto-recover', () => {
   });
 });
 
+describe('runPipeline — publish', () => {
+  it('leaves publish out unless asked, in every mode', async () => {
+    for (const opts of [
+      {},
+      { mode: 'from', targets: ['merge'] },
+      { mode: 'force', targets: ['publish'] },
+    ]) {
+      const h = harness();
+      const r = await h.run(opts);
+      expect(h.calls).not.toContain('publish');
+      expect(h.emitted.map((e) => e.stage)).not.toContain('publish');
+      expect(r.ok).toBe(true);
+    }
+  });
+
+  it('runs it last when asked, and not after a failed merge', async () => {
+    const h = harness();
+    await h.run({ publish: true });
+    expect(h.calls.at(-1)).toBe('publish');
+
+    const broken = harness({ results: { merge: { exitCode: 4 } } });
+    const r = await broken.run({ publish: true, autoRecover: true });
+    expect(broken.calls).not.toContain('publish');
+    expect(r.state.publish).toBe('blocked');
+  });
+
+  // 2026-11-30: one DNS error at the push lost a finished report (ops-9).
+  it('retries a failed push once, alone, after the delay', async () => {
+    const results = { publish: { exitCode: 1 } };
+    const h = harness({ results });
+    const slept = [];
+    const r = await h.run({
+      publish: true,
+      autoRecover: true,
+      retryDelayMs: 1000,
+      sleep: async (ms) => {
+        slept.push(ms);
+        results.publish = {};
+      },
+    });
+    expect(slept).toEqual([1000]);
+    expect(h.calls.filter((c) => c === 'publish')).toHaveLength(2);
+    expect(h.calls.filter((c) => c === 'merge')).toHaveLength(1);
+    expect(r.ok).toBe(true);
+  });
+});
+
 describe('runPipeline — dry run + emission', () => {
   it('dry-run spawns nothing and reports skip vs would-run', async () => {
     const h = harness({ satisfied: ['collect'] });
@@ -627,7 +674,7 @@ describe('runPipeline — suspicious-empty (disk-backed)', () => {
 
 describe('downstreamOf', () => {
   it('returns transitive dependents in the DAG', () => {
-    expect(downstreamOf('synthesize').sort()).toEqual(['faithfulness', 'merge']);
+    expect(downstreamOf('synthesize').sort()).toEqual(['faithfulness', 'merge', 'publish']);
     expect(downstreamOf('collect')).toContain('merge');
   });
 });

@@ -15,7 +15,8 @@ Hermes cron / operator trigger → repository pipeline
   ├── Stage 2 (curate):     4× claude -p (CURATE_MODEL) → curated/<section>.json
   ├── Stage 2.5 (context):  curated digest + due predictions → report-context.md
   ├── Stage 3 (synthesize): claude -p (CLAUDE_MODEL) → editorial.json only
-  └── Stage 4 (merge):      mechanical compose → report.json → validate → commit
+  ├── Stage 4 (merge):      mechanical compose → report.json → validate
+  └── Stage 5 (publish):    push the report and the ledgers to the data branch
 
 repository_dispatch after data push → GitHub Actions → 11ty → Pages
 ```
@@ -26,7 +27,9 @@ repository_dispatch after data push → GitHub Actions → 11ty → Pages
 
 **Stage 3 (synthesize)** runs a single `claude -p` on `CLAUDE_MODEL` (default: the `sonnet` alias, set in `scripts/synthesize.sh`). It reads the curated sections plus a bounded `data/staging/report-context.md` (a digest of the curated items and the past predictions due for resolution), applies the editorial prompt, and writes **only** the editorial layer (`data/staging/editorial.json`: lead and signals). It no longer reads or writes `data/memory.json`.
 
-**Stage 4 (merge)** is mechanical (no LLM): it composes `data/reports/<date>.json` from `editorial.json` + `curated/*.json`, drops any dangling `source_links` (degrading the citing item rather than aborting the report), validates against Zod schemas, then commits to the `data` branch.
+**Stage 4 (merge)** is mechanical (no LLM): it composes `data/reports/<date>.json` from `editorial.json` + `curated/*.json`, drops any dangling `source_links` (degrading the citing item rather than aborting the report), and validates against Zod schemas.
+
+**Stage 5 (publish)** pushes the report, the feeds snapshot and the ledgers to the `data` branch. A report whose push failed is published by the next run.
 
 See [docs/architecture.md](./docs/architecture.md) for design decisions, system diagrams, and end-to-end flow. Historical and superseded design/migration docs are in [docs/archive/](./docs/archive/).
 

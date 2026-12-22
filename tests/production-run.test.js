@@ -283,6 +283,24 @@ describe('renderFailure', () => {
     expect(text).not.toMatch(/auto-recovered:/);
   });
 
+  // 2026-11-30: nine stages marked ok, no failed step and no command (ops-9).
+  it('says that only the push failed, and how to finish it', () => {
+    const text = renderFailure({
+      run_id: 'r1',
+      report_date: '2026-11-30',
+      rc: { final: 1, run: 1 },
+      state_dir: '/s/cron',
+      log_file: '/var/log/x.log',
+      stages: {
+        merge: { status: 'ok' },
+        publish: { status: 'failed', error: 'Could not resolve host: github.com' },
+      },
+    });
+    expect(text).toMatch(/✗ publish: failed — Could not resolve host/);
+    expect(text).toMatch(/only the push to the data branch failed/);
+    expect(text).toMatch(/--state-dir \/s\/cron \\\n {4}--recover-from publish/);
+  });
+
   it('flags a dispatch-only failure as published-but-undeployed (07-20 shape)', () => {
     const text = renderFailure({
       run_id: 'r1',
@@ -407,6 +425,12 @@ describe('dispatchPages retry', () => {
 });
 
 describe('renderSuccess', () => {
+  it('names a report of an earlier day that went out with this run', () => {
+    const latest = { report_date: '2026-12-01', publish: { caught_up: ['2026-11-30'] } };
+    expect(renderSuccess(latest)).toMatch(/also published.*2026-11-30/);
+    expect(renderSuccess({ report_date: '2026-12-01' })).not.toMatch(/also published/);
+  });
+
   it('includes date, run ids, duration, recovery note, and report URL', () => {
     const text = renderSuccess({
       run_id: 'r1',

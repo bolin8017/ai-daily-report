@@ -35,6 +35,7 @@ describe('stage registry', () => {
     expect(isRetryable('context')).toBe(false);
     expect(isRetryable('faithfulness')).toBe(false);
     expect(isRetryable('merge')).toBe(false);
+    expect(isRetryable('publish')).toBe(true);
   });
 
   it('skips the retry delay only for synthesize exit 2 (invalid editorial)', () => {

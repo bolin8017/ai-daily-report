@@ -23,6 +23,12 @@ if [ -n "\${STUB_PUBLISH:-}" ]; then
   mkdir -p data/reports && echo '{}' > "data/reports/$STUB_PUBLISH.json"
   node src/lib/commit.js "$STUB_PUBLISH" "report: $STUB_PUBLISH" "data/reports/$STUB_PUBLISH.json" || exit 9
 fi
+if [ -n "\${STUB_ALSO:-}" ]; then
+  echo '{}' > "data/reports/$STUB_ALSO.json"
+  node src/lib/commit.js "$STUB_ALSO" "report: $STUB_ALSO" "data/reports/$STUB_ALSO.json" || exit 9
+  rm data/unpublished.json
+fi
+echo "\${STUB_LINE:-}"
 exit "\${STUB_RUN_RC:-0}"
 `;
 const NPM = `#!/usr/bin/env bash
@@ -103,6 +109,27 @@ describe('production-run.js run — the recorded verdict', () => {
     // The history entry and the latest state are the same record.
     const history = path.join(stateDir, 'runs', `${latest.run_id}.json`);
     expect(JSON.parse(fs.readFileSync(history, 'utf8'))).toEqual(latest);
+  });
+
+  it('records a day an earlier run could not push', () => {
+    fs.mkdirSync(path.join(work, 'data'), { recursive: true });
+    const owed = path.join(work, 'data', 'unpublished.json');
+    fs.writeFileSync(owed, JSON.stringify({ dates: ['2026-01-01'] }));
+    const kept = runProduction({ STUB_PUBLISH: DATE });
+    expect(kept.latest.publish.caught_up).toEqual([]);
+
+    const done = runProduction({ STUB_PUBLISH: DATE, STUB_ALSO: '2026-01-01' });
+    expect(done.latest.publish.caught_up).toEqual(['2026-01-01']);
+  });
+
+  it('counts a failed push as attempted', () => {
+    const line = JSON.stringify({ stage: 'publish', status: 'failed', error: 'no route' });
+    const { latest } = runProduction({ STUB_RUN_RC: '1', STUB_LINE: line });
+    expect(latest).toMatchObject({
+      status: 'failed',
+      publish: { attempted: true, report_present_remote: null },
+      stages: { publish: { status: 'failed', error: 'no route' } },
+    });
   });
 
   it('fails with the exit code of the pipeline, and publishes nothing', () => {

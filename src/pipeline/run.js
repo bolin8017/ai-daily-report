@@ -6,7 +6,7 @@
 // and emit are injectable, so resume/skip/barrier/auto-recover logic is unit-tested
 // with mocks — no claude -p, no child processes. The bottom isMain CLI shim wires the
 // real spawner and parses --resume/--only/--from/--force/--accept-missing/--dry-run/
-// --auto-recover.
+// --auto-recover/--publish.
 
 import { spawn } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
@@ -189,6 +189,7 @@ export async function runPipeline({
   acceptMissing = [],
   dryRun = false,
   autoRecover = false,
+  publish = false, // without it the run ends at merge and nothing leaves the host
   retryDelayMs = resolveRetryDelayMs(),
   sleep = realSleep,
   runStage = spawnStage,
@@ -220,6 +221,7 @@ export async function runPipeline({
     scope = new Set(order);
     forced = new Set();
   }
+  if (!publish) scope.delete('publish');
 
   const dryDone = new Set();
   const realSatisfied = (id) => satisfiedFn(id, { today, stagingDir, reportsDir }).satisfied;
@@ -414,12 +416,14 @@ if (isMain) {
     acceptMissing: [],
     dryRun: false,
     autoRecover: false,
+    publish: false,
   };
   for (let i = 0; i < args.length; i += 1) {
     const a = args[i];
     if (a === '--resume') opts.mode = 'resume';
     else if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--auto-recover') opts.autoRecover = true;
+    else if (a === '--publish') opts.publish = true;
     else if (a === '--only' || a === '--from' || a === '--force') {
       opts.mode = a.slice(2);
       while (i + 1 < args.length && !args[i + 1].startsWith('--')) {
@@ -447,6 +451,10 @@ if (isMain) {
       console.error(`[run.js] unknown stage: ${id}`);
       process.exit(2);
     }
+  }
+  if (opts.targets.includes('publish') && !opts.publish) {
+    console.error('[run.js] the publish stage needs --publish (is SKIP_PUSH=1 set?)');
+    process.exit(2);
   }
   const tz = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
   const today = new Date().toLocaleDateString('sv-SE', { timeZone: tz });
