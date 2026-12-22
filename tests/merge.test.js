@@ -400,6 +400,43 @@ describe('dedupeAcrossSections', () => {
     expect(curated.pulse.chinese_community).toHaveLength(2);
   });
 
+  // 34 same-day copies in the 75 reports up to 2026-12-22; the check knew
+  // only the market.taiwan pair (review 2026-12-22, rpt-16).
+  it.each(['ma', 'funding', 'taiwan'])('drops a pulse copy of an article in market.%s', (group) => {
+    const url = 'https://technews.tw/2026/12/16/conventional-dram-prices-surpass-hbm/';
+    const { curated: out, dropped } = dedupeAcrossSections({
+      pulse: { chinese_community: [pulseItem(0, url)] },
+      market: { [group]: [marketItem(0, url)] },
+    });
+    expect(out.pulse.chinese_community).toEqual([]);
+    expect(out.market[group]).toHaveLength(1);
+    expect(dropped).toHaveLength(1);
+  });
+
+  it('keeps one copy of an article the market curator filed twice', () => {
+    const url = 'https://techorange.com/2026/11/09/softbank-abb/';
+    const { curated: out } = dedupeAcrossSections({
+      market: { ma: [marketItem(0, url), marketItem(1, url)], funding: [marketItem(2, url)] },
+    });
+    expect(out.market).toEqual({ ma: [marketItem(0, url)], funding: [] });
+  });
+
+  it('keeps two filings of one company, which share its page on MOPS', () => {
+    const url = 'https://mops.twse.com.tw/mops/?companyId=3711#/web/t146sb05';
+    const curated = { market: { taiwan: [marketItem(0, url), marketItem(1, url)] } };
+    expect(dedupeAcrossSections(curated).curated.market.taiwan).toHaveLength(2);
+  });
+
+  // An HN card is about the discussion, not only the article.
+  it('leaves an HN story alone when its article is also in another section', () => {
+    const url = 'https://openai.com/index/x';
+    const curated = {
+      pulse: { hn: [pulseItem(0, url)] },
+      market: { funding: [marketItem(0, url)] },
+    };
+    expect(dedupeAcrossSections(curated).dropped).toEqual([]);
+  });
+
   it('is a no-op when sections are absent or urls differ', () => {
     expect(dedupeAcrossSections({}).dropped).toEqual([]);
     const curated = {
