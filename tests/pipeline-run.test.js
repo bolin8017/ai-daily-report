@@ -269,6 +269,39 @@ describe('runPipeline — auto-recover', () => {
     expect(recovery.attempted).toBe(false);
   });
 
+  it('retries a failed collect, then runs the day with the run id it wrote', async () => {
+    const writeMeta = (run_id) =>
+      writeFileSync(path.join(staging, 'metadata.json'), JSON.stringify({ run_id }));
+    writeMeta('yesterday');
+    const h = harness({ satisfied: ALL });
+    let attempts = 0;
+    const done = new Set();
+    const { ok, recovery } = await h.run({
+      mode: 'from',
+      targets: ['collect'],
+      autoRecover: true,
+      retryDelayMs: 0,
+      satisfiedFn: (id) => ({ satisfied: done.has(id) }),
+      runStage: async (stage) => {
+        if (stage.id === 'collect') {
+          attempts += 1;
+          if (attempts === 1) return { exitCode: 1, error: 'boom' };
+          writeMeta('today');
+        }
+        done.add(stage.id);
+        return { exitCode: 0 };
+      },
+    });
+    expect(ok).toBe(true);
+    expect(recovery.targets).toEqual(['collect']);
+    expect(attempts).toBe(2);
+    expect([...done].sort()).toEqual([...ALL].sort());
+    // Until collect has run, the metadata on disk is another run's.
+    expect(h.emitted[0]).toMatchObject({ stage: 'collect', status: 'failed', run_id: null });
+    expect(h.emitted.filter((e) => e.run_id === 'yesterday')).toEqual([]);
+    expect(h.emitted.at(-1)).toMatchObject({ stage: 'merge', status: 'ok', run_id: 'today' });
+  });
+
   it('does not retry when --auto-recover is off (default)', async () => {
     const h = recoverHarness({ failTimes: { 'curate.market': 1 } });
     const { ok, recovery } = await h.run();

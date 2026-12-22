@@ -184,15 +184,13 @@ function notableStages(stages) {
 /**
  * Describe what Stage 1 actually collected, from the staging metadata it wrote.
  *
- * The sequencer always reports `collect` as `skipped`: run.sh runs Stage 1
- * itself, so by the time the sequencer looks, metadata.json already carries
- * today's date and the stage is satisfied. That made the run state's collect
- * entry constant across every recorded run and hid a degraded collect
- * completely.
+ * The sequencer knows only that Stage 1 ran, not which sources came back empty,
+ * so on its own it reports a degraded collect as `ok`.
  *
- * Metadata that is missing, or dated another day, means collect died before
- * writing it (staging persists across days, so the file on disk is yesterday's):
- * reported as `failed` rather than echoing yesterday's health as today's.
+ * Whether collect failed in this run is the sequencer's to say (see cmdRun): the
+ * metadata of an earlier run the same day looks just as fresh. Metadata that is
+ * missing, or dated another day (staging persists across days), is `failed` here
+ * rather than yesterday's health echoed as today's.
  *
  * @param {string} stagingDir
  * @param {string} date  the run's report date (YYYY-MM-DD)
@@ -823,17 +821,19 @@ function cmdRun({ stateDir, skipPush, recoverFrom }) {
   // Parse what the sequencer emitted for observability.
   const summary = summarizeStages(parseStageResults(readFileSync(logFile, 'utf8')));
   base.stages = summary.byStage;
-  // Replace the sequencer's structurally-constant `collect: skipped` with what
-  // Stage 1 actually produced (see collectHealth). This only labels the stage
+  // Say what Stage 1 brought back, once it is known to have finished in this run
+  // or to have been reused by it (see collectHealth). This only labels the stage
   // entry: the run verdict comes from the rc chain below, not from stage status.
-  const health = collectHealth(path.join(REPO_ROOT, 'data', 'staging'), date);
-  base.stages.collect = {
+  const collect = summary.byStage.collect ?? {
     cost_usd: 0,
     tokens: 0,
-    ...(base.stages.collect ?? {}),
-    status: health.status,
-    error: health.error,
+    status: 'failed',
+    error: 'the run ended before collect finished',
   };
+  base.stages.collect =
+    collect.status === 'failed'
+      ? collect
+      : { ...collect, ...collectHealth(path.join(REPO_ROOT, 'data', 'staging'), date) };
   base.recovery.attempted = summary.attempted;
   base.recovery.retried = summary.retried;
   base.recovery.rerolled = summary.rerolled;
@@ -1019,8 +1019,14 @@ export function parseArgs(argv) {
     if (a === '--state-dir') opts.stateDir = rest[++i];
     // No longer used. The cron wrapper, outside this repo, still passes it.
     else if (a === '--wiki-root') i += 1;
-    else if (a === '--recover-from') opts.recoverFrom = rest[++i];
-    else if (a === '--skip-push') opts.skipPush = true;
+    else if (a === '--recover-from') {
+      opts.recoverFrom = rest[++i];
+      // Left undefined it would mean a plain run: a full, paid one.
+      if (opts.recoverFrom === undefined) {
+        process.stderr.write('[production] --recover-from needs a stage\n');
+        process.exit(2);
+      }
+    } else if (a === '--skip-push') opts.skipPush = true;
     else if (a === '--json') opts.json = true;
     else {
       process.stderr.write(`[production] unknown argument: ${a}\n`);

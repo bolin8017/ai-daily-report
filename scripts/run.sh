@@ -96,9 +96,9 @@ case "$MODE" in
       node src/pipeline/publish.js --catch-up ||
         echo "[run] WARN: catching up on unpublished reports failed" >&2
     fi
-    echo "[run] Stage 1 (collect) + sequencer (curate → context → synthesize → faithfulness → merge → publish)"
-    node src/collect.js
-    node src/pipeline/run.js --resume --auto-recover ${PUBLISH[@]+"${PUBLISH[@]}"}
+    echo "[run] sequencer (collect → curate → context → synthesize → faithfulness → merge → publish)"
+    # From collect, always: a second run on the same day collects again.
+    node src/pipeline/run.js --from collect --auto-recover ${PUBLISH[@]+"${PUBLISH[@]}"}
     ;;
   recover-from)
     echo "[run] recover: sequencer --from $RECOVER_STAGE (+ downstream)"
