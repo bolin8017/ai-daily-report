@@ -56,6 +56,8 @@ describe('build-synthesizer-prompt', () => {
       reportContextFile: 'data/staging/report-context.md',
       synthPromptPath: 'themes/ai-builder/synthesizer.md',
       qualityPath: 'themes/ai-builder/quality.md',
+      // Not the staging of this checkout: its text is whatever the last run left.
+      stagingDir: 'data/no-such-staging',
     });
 
     expect(prompt).not.toContain('Hermes Wiki');
