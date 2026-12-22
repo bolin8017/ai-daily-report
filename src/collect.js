@@ -258,6 +258,57 @@ export function hfListNote(results) {
     .join(', ')})`;
 }
 
+const NOTE_NAMES_MAX = 5;
+const boundedNames = (names) =>
+  [
+    ...names.slice(0, NOTE_NAMES_MAX),
+    ...(names.length > NOTE_NAMES_MAX ? [`+${names.length - NOTE_NAMES_MAX} more`] : []),
+  ].join(', ');
+
+/**
+ * One note naming the MOPS listing venue that could not be read while the other
+ * was. Without it a day without TPEx looks like a day without TPEx filings.
+ *
+ * @param {Record<string, object>} results - runAll results by source id
+ * @returns {string|null}
+ */
+export function mopsVenueNote(results) {
+  const r = results['mops-disclosure'];
+  const failed = r?.ok ? (r.meta?.failed_venues ?? []) : [];
+  if (failed.length === 0) return null;
+  return `mops-disclosure (${failed.length}/2 venues failed: ${boundedNames(failed)})`;
+}
+
+/**
+ * One note naming the GitHub topics whose search failed; the provider stays ok
+ * as long as half of them answered.
+ *
+ * @param {Record<string, object>} results - runAll results by source id
+ * @returns {string|null}
+ */
+export function searchTopicNote(results) {
+  const r = results['github-search-topics'];
+  const failed = r?.ok ? (r.meta?.failed_topics ?? []) : [];
+  if (failed.length === 0) return null;
+  return `github-search-topics (${failed.length}/${r.meta.topics_total} topic searches failed: ${boundedNames(failed)})`;
+}
+
+/**
+ * One note naming the sources that a later provider of their chain served. They
+ * are ok, but one step closer to being lost: anthropic-news ran on its second
+ * provider for weeks before that one failed too on 2026-12-22.
+ *
+ * @param {Record<string, object>} results - runAll results by source id
+ * @param {object[]} sources - resolved effective sources
+ * @returns {string|null}
+ */
+export function fallbackNote(results, sources) {
+  const names = sources
+    .filter((s) => results[s.id]?.ok && results[s.id].tier_used > 0)
+    .map((s) => `${s.id} via ${s.chain[results[s.id].tier_used].provider}`);
+  return names.length > 0 ? `backup-provider (${boundedNames(names)})` : null;
+}
+
 /**
  * Today's rankings, keyed like the ledger (`data/leaderboard-snapshots.json`),
  * for the publish step to promote. Only boards whose chain returned a ranking
@@ -373,6 +424,16 @@ async function main() {
     banner(`arxiv: ${arxivNote}`);
     raw._degraded ??= [];
     raw._degraded.push(arxivNote);
+  }
+  for (const note of [
+    mopsVenueNote(results),
+    searchTopicNote(results),
+    fallbackNote(results, sources),
+  ]) {
+    if (!note) continue;
+    banner(note);
+    raw._degraded ??= [];
+    raw._degraded.push(note);
   }
 
   // Pull the native-RSS feed half from Miniflux and merge into the feeds bucket.

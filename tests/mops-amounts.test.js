@@ -55,6 +55,18 @@ describe('annotateAmounts', () => {
 describe('mopsTwseOpenapiProvider', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  // `meta` is what run-chain passes on to collect.
+  it('reports a venue that could not be read in meta', async () => {
+    vi.stubGlobal('fetch', async (url) => ({
+      ok: url.includes('twse'),
+      status: 503,
+      json: async () => [{ 公司代號: '3231', 公司名稱: '緯創', 說明: '' }],
+    }));
+    const r = await mopsTwseOpenapiProvider({}, {});
+    expect(r).toMatchObject({ ok: true, meta: { failed_venues: ['TPEx'] } });
+    expect(r.items).toHaveLength(1);
+  });
+
   it('delivers filings with their amounts converted', async () => {
     vi.stubGlobal('fetch', async (url) => ({
       ok: true,

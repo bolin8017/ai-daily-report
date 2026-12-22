@@ -8,9 +8,12 @@ import { describe, expect, it } from 'vitest';
 import {
   arxivDomainNote,
   bucketSourceIds,
+  fallbackNote,
   HF_PAPERS_CAP,
   hfListNote,
   mapResultsToLegacyShape,
+  mopsVenueNote,
+  searchTopicNote,
   stagedLeaderboardSnapshots,
 } from '../src/collect.js';
 
@@ -257,6 +260,51 @@ describe('arxiv domain queries in the legacy shape', () => {
     expect(arxivDomainNote({ 'arxiv-cs-ai': { ok: true, items: [], meta: meta([]) } })).toBeNull();
     expect(arxivDomainNote({ 'arxiv-cs-ai': { ok: false, items: [], tier_used: -1 } })).toBeNull();
     expect(arxivDomainNote({})).toBeNull();
+  });
+});
+
+// Each of these ran as a plain `ok` before (review 2026-12-22, col-15 / col-16).
+describe('notes for a fetch that succeeded only in part', () => {
+  it('names the MOPS venue that is down', () => {
+    const results = (failed_venues) => ({
+      'mops-disclosure': { ok: true, items: [], meta: { failed_venues } },
+    });
+    expect(mopsVenueNote(results(['TPEx']))).toBe('mops-disclosure (1/2 venues failed: TPEx)');
+    expect(mopsVenueNote(results([]))).toBeNull();
+    expect(mopsVenueNote({ 'mops-disclosure': { ok: false, items: [] } })).toBeNull();
+  });
+
+  it('names the GitHub topics whose search failed, bounded', () => {
+    const failed = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    const results = (failed_topics) => ({
+      'github-search-topics': { ok: true, items: [], meta: { topics_total: 31, failed_topics } },
+    });
+    expect(searchTopicNote(results(['cuda']))).toBe(
+      'github-search-topics (1/31 topic searches failed: cuda)',
+    );
+    expect(searchTopicNote(results(failed))).toBe(
+      'github-search-topics (7/31 topic searches failed: a, b, c, d, e, +2 more)',
+    );
+    expect(searchTopicNote(results([]))).toBeNull();
+  });
+
+  it('names the sources that ran on a backup provider', () => {
+    const chain = (...providers) => providers.map((provider) => ({ provider }));
+    const all = [
+      { id: 'anthropic-news', chain: chain('rsshub', 'jina-reader') },
+      { id: 'hackernews', chain: chain('rsshub', 'hn-firebase') },
+      { id: 'lobsters', chain: chain('lobsters-json', 'jina-reader') },
+    ];
+    const on = (a, h, l) => ({
+      'anthropic-news': { ok: true, tier_used: a },
+      hackernews: { ok: true, tier_used: h },
+      lobsters: { ok: l >= 0, tier_used: l },
+    });
+    expect(fallbackNote(on(1, 0, 0), all)).toBe('backup-provider (anthropic-news via jina-reader)');
+    expect(fallbackNote(on(1, 1, -1), all)).toBe(
+      'backup-provider (anthropic-news via jina-reader, hackernews via hn-firebase)',
+    );
+    expect(fallbackNote(on(0, 0, 0), all)).toBeNull();
   });
 });
 
