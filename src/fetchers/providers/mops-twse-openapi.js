@@ -8,8 +8,10 @@ import { defineProvider } from './_registry.js';
 //
 // (Provider id stays 'mops-twse-openapi' for the registry chain reference; it
 // now covers both venues.)
-const TWSE_ENDPOINT = 'https://openapi.twse.com.tw/v1/opendata/t187ap04_L';
-const TPEX_ENDPOINT = 'https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap04_O';
+const ENDPOINTS = {
+  TWSE: 'https://openapi.twse.com.tw/v1/opendata/t187ap04_L',
+  TPEx: 'https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap04_O',
+};
 
 // Phison (群聯 8299) ecosystem watchlist. Grouped by relationship; listing
 // venue (上市/上櫃) is handled transparently by fetching both endpoints.
@@ -118,25 +120,30 @@ async function fetchEndpoint(url) {
 
 export async function mopsTwseOpenapiProvider(cfg, _ctx) {
   const tickers = new Set(cfg.tickers ?? TRACKED_TICKERS);
-  const settled = await Promise.allSettled([
-    fetchEndpoint(TWSE_ENDPOINT),
-    fetchEndpoint(TPEX_ENDPOINT),
-  ]);
+  const venues = Object.keys(ENDPOINTS);
+  const settled = await Promise.allSettled(venues.map((v) => fetchEndpoint(ENDPOINTS[v])));
 
   const rows = [];
   const errors = [];
-  for (const r of settled) {
-    if (r.status === 'fulfilled') rows.push(...r.value);
-    else errors.push(r.reason?.message ?? String(r.reason));
-  }
+  const failedVenues = [];
+  settled.forEach((r, i) => {
+    if (r.status === 'fulfilled') {
+      rows.push(...r.value);
+      return;
+    }
+    failedVenues.push(venues[i]);
+    errors.push(`${venues[i]}: ${r.reason?.message ?? String(r.reason)}`);
+  });
 
-  // Only hard-fail if *both* venues failed; one venue down still yields data.
+  // Only hard-fail when nothing came back; one venue down still yields data,
+  // and collect names it from `meta` (run-chain passes on nothing else).
   if (rows.length === 0 && errors.length > 0) {
     return { ok: false, items: [], error: errors.join('; ') };
   }
+  if (errors.length > 0) console.error(`[mops] venue failed: ${errors.join('; ')}`);
 
   const items = rows.filter((row) => tickers.has(tickerOf(row))).map(normalizeDisclosure);
-  return errors.length > 0 ? { ok: true, items, warnings: errors } : { ok: true, items };
+  return { ok: true, items, meta: { failed_venues: failedVenues } };
 }
 
 defineProvider('mops-twse-openapi', mopsTwseOpenapiProvider);
