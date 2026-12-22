@@ -36,8 +36,8 @@ flowchart TD
       end
 
       subgraph Stage25["Stage 2.5: Context (scripts/hermes/build-report-context.mjs)"]
-        Wiki["Hermes Wiki<br/>(local directory, --wiki-root)"]
-        Wiki --> Context["Write bounded data/staging/report-context.md"]
+        Ledger["data/predictions.json<br/>(predictions due)"]
+        Ledger --> Context["Write bounded data/staging/report-context.md"]
       end
 
       subgraph Stage3["Stage 3: Synthesize (scripts/synthesize.sh)"]
@@ -87,9 +87,9 @@ flowchart TD
 
 | Concern | Where | Why |
 |---|---|---|
-| **Scheduling** | Hermes cron | Runs where Hermes already has Telegram delivery, session logs, tools, and local Wiki access. Daily target remains 07:00 Asia/Taipei. |
+| **Scheduling** | Hermes cron | Runs where Hermes already has Telegram delivery, session logs and tools. Daily target remains 07:00 Asia/Taipei. |
 | **LLM call** | `claude -p` from the repository pipeline | Uses Max subscription (no API billing). It remains the primary LLM subprocess for Stage 2/3; Hermes orchestrates, observes, and reports rather than replacing the curator/synthesizer roles. |
-| **Cross-day intelligence** | Hermes Wiki + bounded `report-context.md` | Keeps long-term tracking local-only and prevents public `data/memory.json` schema drift from constraining report quality. |
+| **Cross-day input** | `data/predictions.json` + bounded `report-context.md` | The synthesizer sees only the past predictions due for resolution, each with looked-up evidence. |
 | **Build (11ty)** | CI | Deterministic, no secrets needed, free hosted runner. |
 | **Deploy (Pages)** | CI | Official `actions/deploy-pages@v4` is the cleanest path. |
 
@@ -143,7 +143,7 @@ sequenceDiagram
   Curate->>Curate: claude -p (Haiku), staging slice inlined after themes/.../sections/<id>/curator.md
   Curate->>Curate: Write data/staging/curated/<section>.json
   Seq->>Context: bash scripts/context.sh
-  Context->>Context: build report-context.md from Hermes Wiki + run metadata
+  Context->>Context: build report-context.md from curated items + due predictions
   Seq->>Synth: bash scripts/synthesize.sh
   Synth->>Synth: claude -p (Sonnet), read curated/* + report-context.md + themes/.../synthesizer.md + quality.md
   Synth->>Synth: Write data/staging/editorial.json only
@@ -323,15 +323,9 @@ flowchart TD
 
 ## Memory model
 
-The active cross-day memory is the local Hermes Wiki (a directory on the production host, passed to the pipeline as `--wiki-root` / `AI_DAILY_REPORT_WIKI_ROOT`), not a repo-committed JSON file. The pipeline projects that long-term intelligence into a bounded `data/staging/report-context.md` before Stage 3.
+Cross-day state is a set of small, code-owned ledgers on the `data` branch (see "Staging files and cross-day ledgers"). No LLM writes them. The one that reaches the synthesizer is `data/predictions.json`: Stage 2.5 puts the predictions due for resolution, with looked-up evidence, into the bounded `data/staging/report-context.md`.
 
-This split keeps three boundaries clean:
-
-- **Public report artifacts** stay on the `data` branch (`data/reports/*.json` + `data/feeds-snapshot.json`).
-- **Private intelligence** stays local-only in Hermes Wiki, where Hermes can track arcs and themes without publishing internal notes.
-- **LLM prompt context** stays bounded and auditable through `report-context.md`, avoiding unbounded memory growth and schema coupling.
-
-`data/memory.json` and its `MemorySchema` have been removed from the codebase entirely; cross-day state lives only in the local Hermes Wiki.
+Two earlier designs are gone. `data/memory.json` and its `MemorySchema` were an LLM-written blob, removed from the codebase entirely. From 2026-06 to 2026-12 the context also read a tracking file in a local Hermes Wiki directory; nobody maintained it, so the synthesizer was handed the file's own instructions as a "selected tracking item" in 180 of 181 archived contexts (review 2026-12-22, `rpt-18`), and the input was removed.
 
 ## Quality tooling
 
@@ -356,7 +350,7 @@ The legacy `gh-pages` branch is no longer used. Build runs in CI via `actions/de
 
 ## Scheduled deployment via Hermes cron
 
-Production runs under **Hermes cron** at 07:00 Asia/Taipei, with Telegram delivery for failures or notable completion. The pipeline runs directly against a working copy of the repository on the Hermes host, which already has Claude Code auth, repo access, and the local Hermes Wiki — no container and no separate scheduler.
+Production runs under **Hermes cron** at 07:00 Asia/Taipei, with Telegram delivery for failures or notable completion. The pipeline runs directly against a working copy of the repository on the Hermes host, which already has Claude Code auth, and repo access — no container and no separate scheduler.
 
 **Pipeline lifecycle:**
 
@@ -372,14 +366,14 @@ Production runs under **Hermes cron** at 07:00 Asia/Taipei, with Telegram delive
 **Stages 2-4 — Analyze** (`scripts/run.sh` drives the `src/pipeline/run.js` sequencer over three sub-stages):
 
 1. **Curate** (`scripts/curate.sh`) — 4 parallel single-turn `claude -p` subprocesses (`CURATE_MODEL`, default the `haiku` alias), one per section (discoveries / pulse / market / tech). Each gets its staging slice inlined after `themes/<theme>/sections/<id>/curator.md`; the reply's JSON is written to `data/staging/curated/<section>.json` and validated. The sequencer treats all four as required (see CLAUDE.md for the batch-mode exception).
-2. **Context** (`scripts/hermes/build-report-context.mjs`) — projects local Hermes Wiki intelligence into bounded `data/staging/report-context.md`.
+2. **Context** (`scripts/hermes/build-report-context.mjs`) — writes a digest of the curated items and the predictions due for resolution into the bounded `data/staging/report-context.md`.
 3. **Synthesize** (`scripts/synthesize.sh`) — one `claude -p` call (`CLAUDE_MODEL`, default the `sonnet` alias). Reads `curated/*` + raw staging + `report-context.md` + `themes/<theme>/synthesizer.md` + `quality.md`, writes **only** the editorial layer to `data/staging/editorial.json`.
 4. **Merge** (`scripts/merge-report.sh` → `src/lib/merge.js`) — mechanical, no LLM, idempotent. Composes `data/reports/YYYY-MM-DD.json` from `editorial.json` + `curated/*.json`; a `source_links` id that resolves to no curated item is dropped and logged (the citing item still renders), not aborted.
 5. Validate outputs: composed `ReportSchema.parse(report)`.
 6. Commit via `src/lib/commit.js` — stages the report + feeds snapshot files, commits as `report: <date> daily creative brief`, and pushes to the `data` orphan branch (git plumbing + `x-access-token:$GITHUB_TOKEN` URL rewrite; never touches `main`'s working tree).
 7. The pipeline POSTs a `repository_dispatch` (type `data-committed`) as soon as the push above lands, firing `deploy.yml`, which hydrates `data/` from the `data` branch and deploys to Pages within seconds. The dispatch is needed because the `data` orphan has no `.github/workflows/` tree, so pushes there cannot themselves fire the workflow — and it replaced a `schedule: 0 0 * * *` poll that GitHub drifted by hours, lagging the published site.
 
-**Why Hermes cron instead of GitHub Actions `schedule:`:** GHA schedules run on hosted runners without Claude Code subscription auth, forcing `ANTHROPIC_API_KEY` billing or OAuth secret juggling. Hermes cron runs on the host that already has Claude Code auth, repo access, Telegram delivery, and the local Hermes Wiki.
+**Why Hermes cron instead of GitHub Actions `schedule:`:** GHA schedules run on hosted runners without Claude Code subscription auth, forcing `ANTHROPIC_API_KEY` billing or OAuth secret juggling. Hermes cron runs on the host that already has Claude Code auth, repo access and Telegram delivery.
 
 **Resource budget**: keep pipeline subprocesses bounded with explicit timeouts and failure reporting rather than silent runaway jobs, so a stuck `claude -p` never starves colocated services on the host.
 
@@ -430,7 +424,7 @@ An AI-powered daily creative tech brief for **AI engineers who build** (RAG / VL
 
 The tone is **senior analyst briefing a busy CTO** — FT / Bloomberg / The Information / Stratechery voice — not corporate marketing. Mechanism over metaphor, specific over generic, builder-oriented action advice over decision-maker strategy talk. The audience is deliberately locked to builders (not PMs, not founders, not decision-makers); if a section drifts into "talk to your CTO about vendor strategy" territory, the prompt's Step 7 self-check catches it.
 
-- **`data`** (orphan branch, no shared history with `main`): bot-produced public artifacts — `data/reports/` (rolling 60-day hot window), `data/feeds-snapshot.json` (small, overwritten each run — the 11ty footer reads it at build time), `data/seen-repos.json` (small, append-only cross-day dedup ledger for the 新發現 discoveries section — committed each run; mechanical dedup state, distinct from the retired `data/memory.json` LLM blob), `data/seen-items.json` (small cross-day URL dedup ledger for the 脈動 / 市場 / 技術 tabs, 30-day rolling retention — committed each run; see "State Management"), `data/star-history.json` (append-only per-repo daily star/fork snapshot ledger, 30-day rolling retention — the velocity backbone for the 新發現 tab, committed each run alongside the report), `data/predictions.json` (the prediction ledger — every issued prediction and how it was resolved; see "State Management"), and `data/leaderboard-snapshots.json` (per-board ranking snapshot ledger — each board's ranking as of the last published report, the diff baseline for the event-driven 評測 tab; advanced and committed by `run.sh`'s publish tail, hydrated in CI). `data/memory.json` is retired from the active pipeline; cross-day intelligence lives in the local Hermes Wiki and is projected into `data/staging/report-context.md` per run. Only the merge + commit step (Stage 4 / `run.sh`'s commit tail) lands public artifacts here. Staging is not committed; older reports archive to GitHub Releases (see "Storage").
+- **`data`** (orphan branch, no shared history with `main`): bot-produced public artifacts — `data/reports/` (rolling 60-day hot window), `data/feeds-snapshot.json` (small, overwritten each run — the 11ty footer reads it at build time), `data/seen-repos.json` (small, append-only cross-day dedup ledger for the 新發現 discoveries section — committed each run; mechanical dedup state, distinct from the retired `data/memory.json` LLM blob), `data/seen-items.json` (small cross-day URL dedup ledger for the 脈動 / 市場 / 技術 tabs, 30-day rolling retention — committed each run; see "State Management"), `data/star-history.json` (append-only per-repo daily star/fork snapshot ledger, 30-day rolling retention — the velocity backbone for the 新發現 tab, committed each run alongside the report), `data/predictions.json` (the prediction ledger — every issued prediction and how it was resolved; see "State Management"), and `data/leaderboard-snapshots.json` (per-board ranking snapshot ledger — each board's ranking as of the last published report, the diff baseline for the event-driven 評測 tab; advanced and committed by `run.sh`'s publish tail, hydrated in CI). `data/memory.json` is retired from the active pipeline. Only the merge + commit step (Stage 4 / `run.sh`'s commit tail) lands public artifacts here. Staging is not committed; older reports archive to GitHub Releases (see "Storage").
 
 `src/lib/commit.js` builds commits using git plumbing (`read-tree` into an isolated `GIT_INDEX_FILE`, `write-tree`, `commit-tree`, then `push commit:refs/heads/data`) — never checks out the data branch, never touches main's working tree or index. It also has a `--remove` mode (used by the monthly archive job to delete archived reports from the data branch). In CI the build job checks out `main` for code, then `git fetch` + `git checkout refs/remotes/origin/data -- data/` to pull in the recent reports, then hydrates older months from Releases before running 11ty.
 
@@ -440,7 +434,7 @@ The tone is **senior analyst briefing a busy CTO** — FT / Bloomberg / The Info
 
 - **Stage 2 — curate** (`scripts/curate.sh`): 4 parallel `claude -p --model haiku` subprocesses (one per section: discoveries / pulse / market / tech). Each is a single turn with no tools: `src/curators/_base.js` `buildCuratorPrompt()` inlines the section's staging slice (the manifest's `inputs`, JSON compacted; discoveries drops the diagnostic `rejected[]`) after its prompt at `themes/<ACTIVE_THEME>/sections/<section>/curator.md`, and `curate.sh` writes the reply's JSON object (`claude-envelope.js json`) to `data/staging/curated/<section>.json`, then validates it. (Until 2026-09-29 the curator Read the files and Wrote the output through tools; each extra turn re-sent the whole accumulated context, ~1M cache-read tokens a day.) Criticality is owned by `src/pipeline/stages.js`, which declares **all four curators `required`** — the sequencer invokes `curate.sh <section>` once per section and a non-zero exit fails that stage, blocking merge. `curate.sh`'s own `CRITICAL=(discoveries pulse)` list applies only to the batch invocation (`curate.sh` with no arguments, i.e. local `--curate-only` reruns), where a market/tech failure logs degraded instead of aborting. The `discoveries` curator (新發現) is a critical core curator: it applies the novelty bar to Stage 1's excellence-funnel output (`data/staging/feeds-discoveries.json`), emitting `{rising, dev_watch}` picks (merge re-attaches the deterministic funnel signals by repo key and ranks). The earlier optional `curate.catalog` stage + the 精選/上線 tabs were retired on the 2026-06-15 cutover; archived reports still carry `catalog`/`shipped` and render via the templates' legacy conditional.
 
-- **Stage 2.5 — context** (`scripts/hermes/build-report-context.mjs`): builds a bounded `data/staging/report-context.md` from the local Hermes Wiki (a directory on the host, passed as `--wiki-root` / `AI_DAILY_REPORT_WIKI_ROOT`; there is no built-in default) plus current run metadata, plus the brief's own past predictions that are due for resolution (from the repo-owned `data/predictions.json` ledger, at most 12 a day; the Wiki's `predictions/open.md` is no longer read — nothing ever wrote it). This is the only cross-day intelligence input for Stage 3.
+- **Stage 2.5 — context** (`scripts/hermes/build-report-context.mjs`): builds a bounded `data/staging/report-context.md` from a digest of the curated items (with each source's age) plus the brief's own past predictions that are due for resolution (from the repo-owned `data/predictions.json` ledger, at most 12 a day). This is the only cross-day input for Stage 3.
 
 - **Stage 3 — synthesize** (`scripts/synthesize.sh`): single `claude -p --model sonnet` invocation. `scripts/hermes/build-synthesizer-prompt.mjs` inlines curated/*, `data/staging/report-context.md`, the small raw inputs (metadata / leaderboards / mops / hf_trending / arxiv), the source ages of the curated urls and the EditorialSchema source ahead of `themes/<ACTIVE_THEME>/synthesizer.md` + `quality.md`; the large raw feeds (`feeds-*.json`) and the full `source-ages.json` stay on disk for targeted Read / Grep lookups (the only tools it has). The reply is **only the editorial layer**, which `synthesize.sh` extracts (`claude-envelope.js json`) to `data/staging/editorial.json` (lead / signals, `EditorialSchema 2.1-editorial`). It does **not** emit curated sub-groups and no longer reads or writes `data/memory.json` — the editorial/merge split is what fixed the 32K output-token cap on 2026-05-24.
 
@@ -486,11 +480,9 @@ Note: `ReportSchema` uses `.passthrough()` at the top level and makes most sub-f
 
 ### Staging files and cross-day ledgers
 
-Public artifacts are hydrated into the working tree by `.github/workflows/deploy.yml` on each CI build. Cross-day intelligence is intentionally local-only in Hermes Wiki.
+Public artifacts are hydrated into the working tree by `.github/workflows/deploy.yml` on each CI build.
 
-- The local Hermes Wiki directory (`--wiki-root` / `AI_DAILY_REPORT_WIKI_ROOT`) — local Hermes Wiki intelligence store. It is not committed to GitHub and is the durable home for themes, arcs, and monitoring notes.
-
-- `data/staging/report-context.md` — bounded per-run context generated from Hermes Wiki for Stage 3. It is staging-only and not committed.
+- `data/staging/report-context.md` — bounded per-run context generated for Stage 3. It is staging-only and not committed.
 
 - `data/reports/YYYY-MM-DD.json` (on `data` branch, 60-day hot window) — daily reports composed by Stage 4. 11ty reads this directory to generate archive pages.
 
@@ -511,7 +503,7 @@ Public artifacts are hydrated into the working tree by `.github/workflows/deploy
 
 - **Cold archive** — reports older than `HOT_DAYS` (60) live in GitHub Releases as `archive-YYYY-MM` tags (`reports-YYYY-MM.tar.gz` + sha256), produced by a monthly Hermes cron job (1st of month, 05:00 Asia/Taipei) that runs `scripts/archive-month.sh`.
 
-`data/memory.json` and its `MemorySchema` have been removed from the codebase; cross-day intelligence now lives only in the local Hermes Wiki, projected per run into `data/staging/report-context.md`. The file is already absent from the `data` branch.
+`data/memory.json` and its `MemorySchema` have been removed from the codebase. The file is already absent from the `data` branch.
 
 ### Environment detail
 
@@ -581,7 +573,7 @@ GitHub Pages source: **GitHub Actions** (`build_type: workflow`). No legacy `gh-
 
 - **Missed-day detection**: each production run — in its publish tail, or right after the pipeline when the run failed (fail-soft: an unavailable listing records `null`) — diffs the last 14 calendar days against `origin/data:data/reports/` (`src/ops/report-gaps.js`) and surfaces any missing days in the run state (`publish.missing_days`) and the Telegram success/failure notice. A hole means that day's cron never fired (host down) or failed unrecovered. Recover the **same day** with `node src/ops/production-run.js run --state-dir D` (full re-run) or `--recover-from <stage>`; a day discovered missing later cannot be regenerated faithfully — its staging inputs are gone — so the notice's job is to catch the hole while recovery is still possible.
 
-- **Expired-login notices**: a failed run whose stage error is an expired claude login is headed `ACTION REQUIRED: claude login expired — run /login on the host` (plus `(day N, M reports lost)` when the gap scan shows a run of missing days ending yesterday), prints the recovery command with the run's own `state_dir` / `wiki_root`, and is re-sent every 4 hours for the rest of its report day (marker `failed-auth-<date>-<HH>`); other failures keep one notice. A successful run with `auth.days_left <= 7` gets, on the monitor tick after its success notice, a standalone `ACTION REQUIRED: claude login expires in N days` notice once per report day (marker `auth-<date>`). With `CLAUDE_CODE_OAUTH_TOKEN` set, the state records `auth.source: token`, the deadline comes from `CLAUDE_CODE_OAUTH_TOKEN_EXPIRES`, and the notices say `claude token` / `claude setup-token` instead; a missing or malformed date is itself announced daily.
+- **Expired-login notices**: a failed run whose stage error is an expired claude login is headed `ACTION REQUIRED: claude login expired — run /login on the host` (plus `(day N, M reports lost)` when the gap scan shows a run of missing days ending yesterday), prints the recovery command with the run's own `state_dir`, and is re-sent every 4 hours for the rest of its report day (marker `failed-auth-<date>-<HH>`); other failures keep one notice. A successful run with `auth.days_left <= 7` gets, on the monitor tick after its success notice, a standalone `ACTION REQUIRED: claude login expires in N days` notice once per report day (marker `auth-<date>`). With `CLAUDE_CODE_OAUTH_TOKEN` set, the state records `auth.source: token`, the deadline comes from `CLAUDE_CODE_OAUTH_TOKEN_EXPIRES`, and the notices say `claude token` / `claude setup-token` instead; a missing or malformed date is itself announced daily.
 
 - **Re-provisioning a production host**: before the first production run on a fresh working tree, run `git fetch origin data` so `refs/remotes/origin/data` exists. The cross-day ledger guards (star-history / leaderboard-snapshots / seen-repos / seen-items) refuse to start from scratch when the branch state is unknowable — without the fetched ref, `recordSnapshot` (star-history) and `appendSeen` (seen-repos) both skip (loudly) on every run and the ledgers never accrue.
 

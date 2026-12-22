@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Stage 2.5: Context — build the bounded report-context.md from the local Hermes
-# Wiki + today's curated evidence. No LLM. Extracted from synthesize.sh so the
-# pipeline runs/observes it as its own stage. Inherits AI_DAILY_REPORT_WIKI_ROOT
-# from the caller (run.sh / prod-start); build-report-context.mjs has no default
-# and fails (exit 3 here) when it is unset.
+# Stage 2.5: Context — build the bounded report-context.md from today's curated
+# evidence + the past predictions due for resolution. No LLM. Extracted from
+# synthesize.sh so the pipeline runs/observes it as its own stage.
 #
 # Exit: 0 ok | 3 context generation failed
 set -uo pipefail
