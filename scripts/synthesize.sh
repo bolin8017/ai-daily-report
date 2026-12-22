@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage 3: Synthesize — single claude -p Sonnet call.
+# Stage 3: Synthesize — single claude -p call.
 # Reads curated/* + raw staging + bounded Hermes report-context, writes ONLY
 # the editorial layer (lead/signals) to data/staging/editorial.json.
 # Stage 4 (merge-report.sh) composes the final report from editorial +
@@ -44,7 +44,7 @@ REPORT_CONTEXT_FILE="${STAGING_DIR}/report-context.md"
 # CLI default output cap is 32K. The editorial-only output rarely exceeds
 # ~6K tokens (curated bundles are no longer in the synth output — that's
 # what blew the 32K cap on 2026-05-24), but keep 64K headroom in case the
-# editorial layer grows. 64K is Sonnet 4.6's native max output.
+# editorial layer grows. Thinking counts toward this cap.
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS="${CLAUDE_CODE_MAX_OUTPUT_TOKENS:-64000}"
 
 # Resolve prompt paths from the active theme bundle.
@@ -89,10 +89,10 @@ echo "[synthesize.sh] starting (model=$MODEL date=$TODAY)"
 # ~23 turns, each re-sending the whole accumulated context.
 # Thinking is ON here: nothing in this call disables it, and the CLI's
 # adaptive thinking spent ~15-18K thinking tokens per run in 2026-09 (the
-# envelope's modelUsage.thinkingTokens). A comment here used to claim it was
-# off. Turning it off (MAX_THINKING_TOKENS=0) was measured on 2026-09-28
-# staging: 1.33 -> 0.90 USD, but source_links fell 27 -> 15 and em dashes rose
-# 1 -> 9, so it stays on until a quality comparison says otherwise.
+# envelope's modelUsage.thinkingTokens). Opus 5.6 and Sonnet 5.6 cannot turn it
+# off; --effort is the control. On an earlier model, with thinking off
+# (2026-09-28 staging), cost fell 1.33 -> 0.90 USD but source_links fell
+# 27 -> 15 and em dashes rose 1 -> 9.
 (
   claude -p \
     --model "$MODEL" \

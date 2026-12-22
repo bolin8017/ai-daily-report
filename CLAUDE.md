@@ -6,7 +6,7 @@ This file provides guidance to Claude Code when working with this repository. Hi
 
 An AI-powered daily creative tech brief for **AI engineers who build**, focused since 2026-12-20 on the engine layer under image and video generation (GPU backends, attention, quantization, VAE, offload) and on SSDs in AI systems; LLM / agent / MCP news is general awareness. Every day a Claude Code agent collects signals from GitHub (Trending, topic search, developer activity), Hacker News, Lobsters, Dev.to, Anthropic News, HuggingFace Daily Papers, leaderboards and ~10+ RSS sources, then synthesizes a deep analyst-style brief published to GitHub Pages.
 
-Tone: **senior analyst briefing a busy CTO** (FT / Bloomberg / The Information / Stratechery voice), not corporate marketing. Mechanism over metaphor, specific over generic, builder-oriented action advice over decision-maker strategy talk. The audience is locked to builders (not PMs, founders or decision-makers); the synthesizer prompt's Step 7 self-check catches drift.
+Tone: **senior analyst briefing a busy CTO** (FT / Bloomberg / The Information / Stratechery voice), not corporate marketing. Mechanism over metaphor, specific over generic, builder-oriented action advice over decision-maker strategy talk. The audience is locked to builders (not PMs, founders or decision-makers); the synthesizer prompt's closing self-check catches drift.
 
 ## Pipeline
 
