@@ -5,6 +5,7 @@
 // only trim once it exceeds the hard ceiling — there is intentionally NO
 // soft-target truncation inside the engine.
 import { estimateTokens } from './condense.js';
+import { normalizeItemUrl } from './seen-items.js';
 
 export const FEED_SECTIONS = ['pulse', 'market', 'tech'];
 
@@ -70,10 +71,7 @@ function windowKeep(item, dateString) {
 export function dedupeByUrl(items) {
   const best = new Map();
   for (const it of items) {
-    const key = (it.url || '')
-      .replace(/[#?].*$/, '')
-      .replace(/\/$/, '')
-      .toLowerCase();
+    const key = normalizeItemUrl(it.url);
     if (!key) {
       best.set(Symbol('urlless'), it);
       continue;
