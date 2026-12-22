@@ -90,8 +90,9 @@ function runProduction(stubs = {}, args = []) {
       },
     },
   );
-  const latest = JSON.parse(fs.readFileSync(path.join(stateDir, 'latest.json'), 'utf8'));
-  const calls = fs.readFileSync(path.join(root, 'calls.log'), 'utf8').trim().split('\n');
+  const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null);
+  const latest = JSON.parse(read(path.join(stateDir, 'latest.json')));
+  const calls = read(path.join(root, 'calls.log'))?.trim().split('\n') ?? [];
   return { exit: res.status, latest, calls };
 }
 
@@ -130,6 +131,43 @@ describe('production-run.js run — the recorded verdict', () => {
       publish: { attempted: true, report_present_remote: null },
       stages: { publish: { status: 'failed', error: 'no route' } },
     });
+  });
+
+  // The staging metadata of an earlier run of the day must not stand in for a
+  // collect that failed or never finished in this one (ops-18).
+  it('reports the collect of this run, not of an earlier one the same day', () => {
+    const staging = path.join(work, 'data', 'staging');
+    fs.mkdirSync(staging, { recursive: true });
+    fs.writeFileSync(
+      path.join(staging, 'metadata.json'),
+      JSON.stringify({ date: DATE, sources: {}, degraded: ['lobsters'] }),
+    );
+    const collect = (stub) => {
+      fs.rmSync(stateDir, { recursive: true, force: true }); // logs are named by the second
+      return runProduction({ STUB_RUN_RC: '1', ...stub }).latest.stages.collect;
+    };
+    const line = (fields) => ({ STUB_LINE: JSON.stringify({ stage: 'collect', ...fields }) });
+
+    expect(collect(line({ status: 'failed', error: 'boom' }))).toMatchObject({
+      status: 'failed',
+      error: 'boom',
+    });
+    expect(collect({})).toMatchObject({
+      status: 'failed',
+      error: 'the run ended before collect finished',
+    });
+    for (const status of ['ok', 'skipped']) {
+      expect(collect(line({ status }))).toMatchObject({
+        status: 'degraded',
+        error: 'degraded sources: lobsters',
+      });
+    }
+  });
+
+  // It used to start a full, paid run (ops-21).
+  it('refuses --recover-from without a stage before anything starts', () => {
+    const { exit, latest, calls } = runProduction({}, ['--recover-from']);
+    expect({ exit, latest, calls }).toEqual({ exit: 2, latest: null, calls: [] });
   });
 
   it('fails with the exit code of the pipeline, and publishes nothing', () => {

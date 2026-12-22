@@ -199,7 +199,6 @@ export async function runPipeline({
   if (!today) throw new Error('runPipeline: today (YYYY-MM-DD) is required');
   const order = topoOrder();
   const accepted = new Set(acceptMissing);
-  const runId = readMeta(stagingDir).run_id ?? null;
 
   // Resolve the in-scope set + the forced (always-run) set from the mode.
   // NOTE: `--force X` re-runs ONLY X — downstream freshness is anchored to
@@ -242,8 +241,12 @@ export async function runPipeline({
     else if (initiallySatisfied(id)) state.set(id, 'satisfied');
     else state.set(id, 'pending');
   }
+  // Collect writes the run id. Until it has, the metadata on disk is another run's.
+  const runId = () =>
+    AVAILABLE.has(state.get('collect')) ? (readMeta(stagingDir).run_id ?? null) : null;
   for (const id of order) {
-    if (state.get(id) === 'satisfied') emit(buildResult(getStage(id), 'skipped', { runId }));
+    if (state.get(id) === 'satisfied')
+      emit(buildResult(getStage(id), 'skipped', { runId: runId() }));
   }
 
   const depsTerminal = (id) => getStage(id).deps.every((d) => state.get(d) !== 'pending');
@@ -274,7 +277,7 @@ export async function runPipeline({
           state.set(id, 'blocked');
           emit(
             buildResult(getStage(id), 'blocked', {
-              runId,
+              runId: runId(),
               error: `required dep ${dep} is ${state.get(dep)}`,
             }),
           );
@@ -317,7 +320,7 @@ export async function runPipeline({
           // would trade a whole publishing day for one saved curate call.
           if (status === 'suspicious-empty' && autoRecover && !dryRun && !emptyRetried.has(id)) {
             emptyRetried.add(id);
-            emit(buildResult(stage, status, { runId, ...res }));
+            emit(buildResult(stage, status, { runId: runId(), ...res }));
             console.error(`[run.js] ${id}: validated but empty — retrying once`);
             res = await runStage(stage, { stagingDir, reportsDir, today, repoRoot });
             status = classify(stage, res, { rawSatisfied, stagingDir, dryRun });
@@ -337,7 +340,7 @@ export async function runPipeline({
             failedError.set(id, res.error);
           }
           state.set(id, status);
-          emit(buildResult(stage, status, { runId, ...res }));
+          emit(buildResult(stage, status, { runId: runId(), ...res }));
         }),
       );
     }

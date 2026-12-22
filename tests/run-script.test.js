@@ -82,13 +82,14 @@ describe('run.sh mode dispatch', () => {
     expect(r.log[0]).toMatch(/src\/collect\.js --skip-push/);
   });
 
-  it('catches up, collects, then runs the sequencer on --full', () => {
+  // Collect runs inside the sequencer: started from here, a failure ended the
+  // day before the retry declared for it could happen (ops-11).
+  it('catches up, then runs the sequencer from collect on --full', () => {
     const r = runRun(['--full']);
     expect(r.status).toBe(0);
-    expect(r.log).toHaveLength(3);
+    expect(r.log).toHaveLength(2);
     expect(r.log[0]).toMatch(/src\/pipeline\/publish\.js --catch-up/);
-    expect(r.log[1]).toMatch(/src\/collect\.js/);
-    expect(r.log[2]).toMatch(/src\/pipeline\/run\.js --resume --auto-recover --publish/);
+    expect(r.log[1]).toMatch(/src\/pipeline\/run\.js --from collect --auto-recover --publish/);
   });
 
   it('resumes the sequencer without publishing on --analyze', () => {

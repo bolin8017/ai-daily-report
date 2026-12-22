@@ -10,6 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 // Side-effect imports — populate the provider registry for runAll
 import './fetchers/providers/arxiv-rss.js';
@@ -355,6 +356,7 @@ export async function applyHeadlineFilter(
 }
 
 const TZ = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
+const ERROR_LOG = 'data/staging/curated/.logs/collect.err.txt';
 const SKIP_PUSH = process.env.SKIP_PUSH === '1' || process.argv.includes('--skip-push');
 
 const RUN_ID = randomUUID();
@@ -741,14 +743,14 @@ const isMain = (() => {
 if (isMain) {
   main().catch((err) => {
     // Format ZodError issues for readable log output
-    if (err.issues) {
-      console.error('[collect] FATAL: schema validation failed:');
-      for (const issue of err.issues) {
-        console.error(`  - ${issue.path.join('.')}: ${issue.message}`);
-      }
-    } else {
-      console.error(`[collect] FATAL: ${err.stack ?? err.message ?? String(err)}`);
-    }
+    const issues = err.issues?.map((i) => `  - ${i.path.join('.')}: ${i.message}`);
+    const cause = issues
+      ? ['schema validation failed:', ...issues].join('\n')
+      : (err.message ?? String(err));
+    console.error(`[collect] FATAL: ${issues ? cause : (err.stack ?? cause)}`);
+    // For the run state and the notice (src/pipeline/stage-error.js).
+    mkdirSync(dirname(ERROR_LOG), { recursive: true });
+    writeFileSync(ERROR_LOG, cause);
     process.exit(1);
   });
 }

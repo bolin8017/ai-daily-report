@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -92,13 +93,24 @@ describe('stageFailureReason', () => {
     expect(stageFailureReason(dir, 'faithfulness', { exitCode: 1 })).toBe(OAUTH);
   });
 
-  // Both reached the notice as a bare "exit N" (ops-9, ops-17).
-  it('reads the merge and publish stages from the cause they wrote', () => {
+  // Each of these reached the notice as a bare "exit N" (ops-9, ops-17, ops-18).
+  it('reads the collect, merge and publish stages from the cause they wrote', () => {
+    write('collect.err.txt', 'schema validation failed: date: Required');
     write('merge.err.txt', 'report failed schema validation: lead.html: Required');
     write('publish.err.txt', 'fetch failed: Could not resolve host: github.com');
 
+    expect(stageFailureReason(dir, 'collect', { exitCode: 1 })).toMatch(/date: Required/);
     expect(stageFailureReason(dir, 'merge', { exitCode: 4 })).toMatch(/lead\.html: Required/);
     expect(stageFailureReason(dir, 'publish', { exitCode: 1 })).toMatch(/Could not resolve host/);
+  });
+
+  it('gets the cause from a collect that really failed', () => {
+    const collect = path.resolve(import.meta.dirname, '../src/collect.js');
+    const env = { ...process.env, ACTIVE_THEME: 'no-such-theme', MINIFLUX_URL: '' };
+    const r = spawnSync('node', [collect], { cwd: dir, env, encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    const staging = path.join(dir, 'data', 'staging');
+    expect(stageFailureReason(staging, 'collect', { exitCode: 1 })).toMatch(/no-such-theme/);
   });
 
   it('collapses a multi-line stderr into one bounded line', () => {
