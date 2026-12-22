@@ -347,6 +347,88 @@ export default [
     },
   ),
 
+  // === Engine layer: kernels, attention, quantization, step caching (5) ===
+  // Where a diffusion inference engine's speed and memory work lands first. All
+  // are commit or release feeds; block rules drop titles that cannot carry a
+  // mechanism. Measured 2026-12-20: LightX2V 38 commits in 14 days (H3, FP8,
+  // RDNA4 and Intel XPU work), SageAttention 6 in 30 days, cache-dit 10 release
+  // entries in 30 days, half of them "+cu13" wheel builds.
+  rss(
+    'lightx2v-commits',
+    'LightX2V Commits',
+    'video-generation',
+    'https://github.com/ModelTC/LightX2V/commits/main.atom',
+    {
+      homepageUrl: 'https://github.com/ModelTC/LightX2V',
+      blockFilterEntryRules:
+        'EntryTitle=(?i)^\\s*((docs|blog|refactor|skills|chore|ci|tests?)\\b|remove |update (developers|contribut))|readme',
+    },
+  ),
+  rss(
+    'sageattention-commits',
+    'SageAttention Commits',
+    'diffusion-research',
+    'https://github.com/thu-ml/SageAttention/commits/main.atom',
+    {
+      homepageUrl: 'https://github.com/thu-ml/SageAttention',
+      blockFilterEntryRules: 'EntryTitle=(?i)^\\s*(merge |docs\\b)|readme|rever(t|sion)',
+    },
+  ),
+  rss(
+    'cache-dit-releases',
+    'Cache-DiT Releases',
+    'diffusion-research',
+    'https://github.com/vipshop/cache-dit/releases.atom',
+    {
+      homepageUrl: 'https://github.com/vipshop/cache-dit/releases',
+      blockFilterEntryRules: 'EntryTitle=\\+cu\\d',
+    },
+  ),
+  // llama.cpp commits ~37 times a day; these path feeds carry only the two GPU
+  // backend directories (the CUDA one is also the HIP source), about 5 and 3 a
+  // day. Same ggml kernels stable-diffusion.cpp builds on.
+  rss(
+    'ggml-cuda-commits',
+    'ggml CUDA / HIP Commits',
+    'diffusion-research',
+    'https://github.com/ggml-org/llama.cpp/commits/master/ggml/src/ggml-cuda.atom',
+    {
+      homepageUrl: 'https://github.com/ggml-org/llama.cpp/commits/master/ggml/src/ggml-cuda',
+      blockFilterEntryRules:
+        'EntryTitle=(?i)compiler warning|\\bwarnings\\b|\\but\\b|^\\s*(ci|docs|sync|release|revert)\\b',
+    },
+  ),
+  rss(
+    'ggml-sycl-commits',
+    'ggml SYCL Commits',
+    'diffusion-research',
+    'https://github.com/ggml-org/llama.cpp/commits/master/ggml/src/ggml-sycl.atom',
+    {
+      homepageUrl: 'https://github.com/ggml-org/llama.cpp/commits/master/ggml/src/ggml-sycl',
+      blockFilterEntryRules:
+        'EntryTitle=(?i)compiler warning|\\bwarnings\\b|\\but\\b|^\\s*(ci|docs|sync|release|revert)\\b',
+    },
+  ),
+
+  // === Storage hardware, storage I/O, GPU architecture (3) ===
+  // DirectX covers DirectStorage and the Windows GPU runtime. StorageReview is
+  // SSD and storage hardware reviews (~2 a day, server news included).
+  rss(
+    'directx-blog',
+    'DirectX Developer Blog',
+    '大廠技術',
+    'https://devblogs.microsoft.com/directx/feed/',
+    {
+      homepageUrl: 'https://devblogs.microsoft.com/directx/',
+    },
+  ),
+  rss('storagereview', 'StorageReview', 'aidaptiv', 'https://www.storagereview.com/feed', {
+    homepageUrl: 'https://www.storagereview.com/',
+  }),
+  rss('chips-and-cheese', 'Chips and Cheese', '大廠技術', 'https://chipsandcheese.com/feed', {
+    homepageUrl: 'https://chipsandcheese.com/',
+  }),
+
   // === Accelerator vendors, image/video angle (4) ===
   // "Can my card run it, and how fast" — the half of vendor news a builder
   // acts on. These feeds are domain-general (they carry LLM and training news

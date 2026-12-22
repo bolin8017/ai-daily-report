@@ -1,5 +1,5 @@
-// Prediction ledger: every `signals.predictions` entry a report has issued,
-// and how it was later resolved. Before it existed the synthesizer never saw
+// Prediction ledger: every `signals.predictions` entry a report has issued, and
+// its contrarian call, and how each was later resolved. Before it existed the synthesizer never saw
 // its past predictions, so none was ever marked right or wrong.
 //
 // Shape: { updated: "<YYYY-MM-DD of the last published run>", predictions: [entry] }.
@@ -9,8 +9,8 @@
 //
 // The ledger advances at publish, not at merge (the leaderboard-snapshots
 // model, not the seen-items one): merge only stages the next ledger under
-// data/staging/, and run.sh promotes it right before the commit and rolls it
-// back if the commit fails. A resolution is a published fact, so a
+// data/staging/, and the publish stage promotes it right before the commit and
+// rolls it back if the commit fails. A resolution is a published fact, so a
 // `--skip-push` rehearsal must not be able to leave one behind for the next
 // real run to commit. Applying a day is also a pure function of (the ledger
 // without that day's effects, that day's editorial) — see rewindDay — so a
@@ -20,11 +20,11 @@
 // branch → cold start seeded from data/reports/; a failed read is never taken
 // for "empty". Nothing is ever pruned: ~6 small entries a day.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { atomicWriteFileSync } from './fs-atomic.js';
+import { isCheckable } from './prediction-targets.js';
 import { gitShowBranchFile } from './seen-items.js';
 
 export const DEFAULT_LEDGER_PATH = 'data/predictions.json';
@@ -32,16 +32,19 @@ export const DEFAULT_REPORTS_DIR = 'data/reports';
 export const DEFAULT_STAGING_DIR = 'data/staging';
 // A prediction can only be judged from material near its resolution date. One
 // still without a hit / miss verdict this many days after it is closed as
-// `unclear` unjudged: at merge (`expired_unjudged`), and at cold start for
-// everything that fell due before the ledger existed (`seed_stale`). This is
+// `unclear` at merge: `judged` if the synthesizer ever answered it,
+// `expired_unjudged` if it was never reached. A cold start closes everything
+// that fell due before the ledger existed the same way (`seed_stale`). This is
 // what bounds the queue — due dates are lumpy (the model favours month ends: 98
 // on 2026-11-30, 380 on 2026-12-31 in the production host's reports), so no
 // daily cap sized for a smooth inflow would hold.
 export const STALE_AFTER_DAYS = 14;
-// Due predictions offered to the synthesizer per day. With the 14-day judging
-// window that is 12 × 14 = 168 offers per lump: the 98 due on 2026-11-30 fit,
-// about 168 of the 380 due on 2026-12-31 get judged and the rest expire.
-export const MAX_DUE_PER_DAY = 12;
+// Due predictions offered to the synthesizer per day: the smallest cap that
+// offers the largest lump in the ledger (383 due on 2026-12-31, plus a dozen
+// due just before it) in full within the 14-day judging window. A lump that size
+// cannot recur while MAX_NEW_PREDICTIONS holds (at most 3 a day are issued),
+// so this is a ceiling and an ordinary day stays far below it.
+export const MAX_DUE_PER_DAY = 29;
 // Fixed notes of the two unjudged closures. Never rendered: these entries are
 // not in a report's `prediction_updates`, only in its scoreboard.
 const UNJUDGED_NOTE = {
@@ -49,6 +52,7 @@ const UNJUDGED_NOTE = {
   expired_unjudged: `Not judged within ${STALE_AFTER_DAYS} days of its resolution date.`,
 };
 // New predictions a report may issue per day; the rest are dropped at merge.
+// The contrarian call, at most one a day, comes on top.
 export const MAX_NEW_PREDICTIONS = 3;
 // A due prediction answered `unclear` stays open and is offered again, but
 // only this many times (on separate days) before it is closed as `unclear`.
@@ -67,8 +71,10 @@ export const PredictionEntry = z.object({
   resolved_on: isoDate.nullable(),
   note: z.string().nullable(),
   unclear_on: z.array(isoDate).default([]), // days it was answered `unclear`
-  // Why a closed entry is closed: `judged` — the synthesizer's verdict (an
-  // `unclear` here took UNCLEAR_LIMIT answers); the other two were never judged.
+  // Why a closed entry is closed: `judged` — the synthesizer answered it (an
+  // `unclear` took UNCLEAR_LIMIT answers, or fewer and then the window closed);
+  // the other two were never judged. Until 2026-12-22 the second kind of
+  // `unclear` was stored as `expired_unjudged`; scoreboardOf reads `unclear_on`.
   closed_reason: z.enum(['judged', 'seed_stale', 'expired_unjudged']).optional(),
 });
 
@@ -77,16 +83,28 @@ export const PredictionLedgerSchema = z.object({
   predictions: z.array(PredictionEntry),
 });
 
+// The contrarian call as a prediction. How to check it goes into the text, the
+// one field the synthesizer and the evidence lookup judge it by. Its date is
+// optional in the schema; without a real one nothing could ever fall due.
+function contrarianAsPrediction(call) {
+  if (typeof call?.title !== 'string' || !DATE_RE.test(call.resolution_date ?? '')) return [];
+  const check = call.verification ? `（驗證方式：${call.verification}）` : '';
+  const { id = 'contrarian', resolution_date } = call;
+  return [{ id, text: `唱反調：${call.title}${check}`, resolution_date }];
+}
+
 /**
- * Ledger entries for the predictions one report issued (first occurrence of an
- * id wins; an entry without an id or text is skipped).
+ * Ledger entries for the predictions one report issued, its contrarian call last
+ * (first occurrence of an id wins; an entry without an id or text is skipped).
  * @param {object} signals a report's or editorial's `signals` block
  * @param {string} date YYYY-MM-DD the report date
+ * @param {number} [cap] how many predictions to keep, the contrarian call aside
  * @returns {object[]}
  */
-export function entriesFromSignals(signals, date) {
+export function entriesFromSignals(signals, date, cap = Number.POSITIVE_INFINITY) {
   const out = new Map();
-  for (const p of Array.isArray(signals?.predictions) ? signals.predictions : []) {
+  const predictions = Array.isArray(signals?.predictions) ? signals.predictions : [];
+  for (const p of [...predictions.slice(0, cap), ...contrarianAsPrediction(signals?.contrarian)]) {
     if (typeof p?.id !== 'string' || typeof p.text !== 'string') continue;
     const id = `${date}:${p.id}`;
     if (out.has(id)) continue;
@@ -137,34 +155,49 @@ const closeUnjudged = (e, date, closed_reason) =>
     note: UNJUDGED_NOTE[closed_reason],
     closed_reason,
   });
+const wasAnswered = (e) => e.unclear_on.length > 0;
+const closePastWindow = (e, date) =>
+  wasAnswered(e)
+    ? Object.assign(e, {
+        status: 'unclear',
+        resolved_on: date,
+        note: `Answered unclear on ${e.unclear_on.join(', ')}; nothing settled it within ${STALE_AFTER_DAYS} days.`,
+        closed_reason: 'judged',
+      })
+    : closeUnjudged(e, date, 'expired_unjudged');
 
 /**
- * Pending predictions whose resolution date has arrived and is still inside
- * the judging window, earliest resolution date first — the ones closest to
- * expiring unjudged — capped. One answered `unclear` waits from that answer's
- * date, so it goes to the back instead of being re-asked the next morning.
+ * Pending predictions whose resolution date is over and still inside the
+ * judging window, capped. The run is at 07:00, so one due today still has the
+ * day to come true and is offered tomorrow. Those Stage 2.5 can look up
+ * (prediction-targets.js) come first, once each: a lump is far larger than the
+ * cap, and an offer without evidence nearly always ends `unclear`. Then by
+ * earliest resolution date, the closest to expiring unjudged. One answered
+ * `unclear` waits from that answer's date, so it goes to the back instead of
+ * being re-asked the next morning.
  * @param {object[]} entries already rewound to `date`
  */
 export function selectDue(entries, date, cap = MAX_DUE_PER_DAY) {
   const since = (e) => e.unclear_on.at(-1) ?? e.resolution_date;
+  const tier = (e) => (e.unclear_on.length === 0 && isCheckable(e.text) ? 0 : 1);
   return entries
     .filter(
       (e) =>
         e.status === 'pending' &&
         DATE_RE.test(e.resolution_date) &&
-        e.resolution_date <= date &&
+        e.resolution_date < date &&
         !isPastWindow(e, date),
     )
-    .sort((a, b) => (since(a) + a.id < since(b) + b.id ? -1 : 1))
+    .sort((a, b) => tier(a) - tier(b) || (since(a) + a.id < since(b) + b.id ? -1 : 1))
     .slice(0, cap);
 }
 
-/** `unclear` counts judged verdicts only; `expired` is everything never judged. */
+/** `unclear` counts what was answered so; `expired` is everything never answered. */
 export function scoreboardOf(entries) {
   const board = { hit: 0, miss: 0, unclear: 0, expired: 0, pending: 0 };
   for (const e of entries) {
-    const unjudged = e.closed_reason === 'seed_stale' || e.closed_reason === 'expired_unjudged';
-    board[unjudged ? 'expired' : e.status]++;
+    const closedUnjudged = ['seed_stale', 'expired_unjudged'].includes(e.closed_reason);
+    board[closedUnjudged && !wasAnswered(e) ? 'expired' : e.status]++;
   }
   return board;
 }
@@ -178,7 +211,7 @@ export function scoreboardOf(entries) {
  * @param {string} date YYYY-MM-DD
  * @returns {{entries: object[], resolved: object[], scoreboard: object, dropped: string[],
  *   expired: number}} `resolved` — the entries this day's verdicts closed, for
- *   the report page; `expired` — how many it closed unjudged (score only).
+ *   the report page; `expired` — how many it closed never answered (score only).
  */
 export function applyDay(entries, signals, date) {
   const next = rewindDay(entries, date);
@@ -204,14 +237,14 @@ export function applyDay(entries, signals, date) {
     }
   }
   const expiring = next.filter((e) => e.status === 'pending' && isPastWindow(e, date));
-  for (const e of expiring) closeUnjudged(e, date, 'expired_unjudged');
-  next.push(...entriesFromSignals(signals, date).slice(0, MAX_NEW_PREDICTIONS));
+  for (const e of expiring) closePastWindow(e, date);
+  next.push(...entriesFromSignals(signals, date, MAX_NEW_PREDICTIONS));
   return {
     entries: next,
     resolved,
     scoreboard: scoreboardOf(next),
     dropped,
-    expired: expiring.length,
+    expired: expiring.filter((e) => !wasAnswered(e)).length,
   };
 }
 
@@ -289,8 +322,8 @@ const nextPath = (stagingDir) => join(stagingDir, 'predictions.next.json');
 const backupPath = (stagingDir) => join(stagingDir, 'predictions.prev.json');
 
 /**
- * Stage 4: apply the day's editorial and stage the resulting ledger for
- * run.sh to promote. Returns null — and stages nothing — when the ledger must
+ * Stage 4: apply the day's editorial and stage the resulting ledger for the
+ * publish stage to promote. Returns null — and stages nothing — when the ledger must
  * be left alone: prior state unreadable, or `date` is older than the ledger
  * (re-merging a past day cannot be replayed onto later resolutions).
  * @returns {{resolved: object[], scoreboard: object, dropped: string[], added: number,
@@ -358,29 +391,3 @@ export function rollbackPredictions({
   rmSync(backupPath(stagingDir), { force: true });
   return { restored: true };
 }
-
-// --- Standalone: `node src/lib/predictions.js promote <date> | rollback` (run.sh).
-function runStandalone() {
-  const [cmd, date] = process.argv.slice(2);
-  if (cmd === 'promote' && DATE_RE.test(date ?? '')) {
-    const { promoted, reason } = promotePredictions(date);
-    console.error(
-      `[predictions] ${promoted ? `promoted ledger for ${date}` : `not promoted: ${reason}`}`,
-    );
-  } else if (cmd === 'rollback') {
-    const { restored } = rollbackPredictions();
-    console.error(`[predictions] rollback: ${restored ? 'ledger restored' : 'nothing to restore'}`);
-  } else {
-    console.error('usage: node src/lib/predictions.js promote <YYYY-MM-DD> | rollback');
-    process.exit(1);
-  }
-}
-
-const isMain = (() => {
-  try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
-  } catch {
-    return false;
-  }
-})();
-if (isMain) runStandalone();

@@ -2,7 +2,7 @@
 
 本文件列出本專案每日爬取/抓取的所有來源，以 `src/fetchers/` 下的 4 支 fetcher 為分組單位。配置的權威來源是當前 theme 的 [`themes/ai-builder/sources.yaml`](../themes/ai-builder/sources.yaml)（預設 theme 為 `ai-builder`）；feed 基礎清單則在來源註冊表 [`src/sources/registry.js`](../src/sources/registry.js)，theme 的 `phison_overlay` 再附加 Phison 相關來源。
 
-> **Last verified against `themes/ai-builder/sources.yaml`: 2026-07-24** — 與 sources.yaml 對齊的最近確認日期。修改 sources.yaml 或本文件時請一併更新此日期。
+> **Last verified against `themes/ai-builder/sources.yaml`: 2026-12-22** — 與 sources.yaml 對齊的最近確認日期。修改 sources.yaml 或本文件時請一併更新此日期。
 
 > 更新規則：新增或調整來源時，請同步修改 `themes/ai-builder/sources.yaml`（feed 基礎清單在 `src/sources/registry.js`）並更新本表，然後執行 `npm run check:sources` 驗證沒有漏。
 
@@ -25,7 +25,7 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 
 ## 1. `feeds` — RSS / RSSHub / JSON 綜合來源
 
-預設啟用 37 個來源（不含 Phison overlay）。依分類整理如下。
+基礎清單 `src/sources/registry.js` 有 76 個來源（截至 2026-12-22，含 GitHub、排行榜、MOPS 等非 RSS 來源，不含 Phison overlay），其中 58 個 feed 由 Miniflux 抓取（含 overlay）。依分類整理如下。
 
 ### 1.1 透過 RSSHub
 
@@ -95,6 +95,8 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 | OpenVINO Releases | `https://github.com/openvinotoolkit/openvino/releases.atom` | 大廠技術 | 10 |
 | AMD ROCm Blog | `https://rocm.blogs.amd.com/blog/atom.xml` | 大廠技術 | 10 |
 | ROCm Releases | `https://github.com/ROCm/ROCm/releases.atom` | 大廠技術 | 10 |
+| DirectX Developer Blog | `https://devblogs.microsoft.com/directx/feed/` | 大廠技術 | 10 |
+| Chips and Cheese | `https://chipsandcheese.com/feed` | 大廠技術 | 20 |
 
 > 2026-09-11 新增後四者（加速器廠商的影像/影片角度）。操作者要求追蹤 Intel / AMD / NVIDIA 在影片圖片領域的動作，兩個面向都要：**硬體與 runtime 支援**（我的卡能不能跑、跑多快）以及**廠商自家的影像模型**。三家都沒有影像專屬的 feed，所以收的是領域通用 feed，由 `sections/tech/curator.md` 的「廠商硬體 / runtime 這一側」規則把範圍收回影像/影片相關項目；其餘照一般 `vendor` 標準審。
 >
@@ -109,6 +111,7 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 | 名稱 | URL | 上限 |
 |---|---|---|
 | aiDAPTIV-Phison Releases | `https://github.com/aiDAPTIV-Phison/aiDAPTIV/releases.atom` | 10 |
+| StorageReview | `https://www.storagereview.com/feed` | 30 |
 
 > Phison Blog / vLLM Releases / LMCache Releases / SK Hynix News / BlocksAndFiles 透過 theme 的 `phison_overlay` 提供，見 §5。
 >
@@ -137,6 +140,24 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 > Sander Dieleman（10 筆，最新 2026-08-24）、fal Blog（7 筆，最新 2026-10-20）、Stable Diffusion Art（10 筆，最新 2026-11-19）是部落格。前兩者一兩個月才發一篇，時效範圍（只收發布日落在最近幾天內的項目）設為 30 天，否則 4 天的預設值下永遠進不了 curator。Stable Diffusion Art 的 `robots.txt` 從這台主機只拿到 Cloudflare 驗證頁（HTTP 403），讀不到內容，所以沒有查到明確禁止抓取的聲明；feed 本身用預設與 Miniflux 的 user agent 都回 200，因此保留。
 >
 > `hf_trending` 另外抓取 `text-to-image`、`text-to-video`、`image-to-video` 三個 trending 清單：與全站前 20 名的重疊分別是 1、0、1 個模型，三個清單彼此重疊 0 個，各自帶來 29 到 30 個新模型。staging 保留全站 15 個，加上最多 10 個只出現在這三個清單的模型（三個清單輪流取）。
+
+#### 1.3.7a 引擎層：kernel、attention、量化、步間快取（→ `tech.vendor`）
+
+| 名稱 | URL | 上限 |
+|---|---|---|
+| LightX2V Commits | `https://github.com/ModelTC/LightX2V/commits/main.atom` | 20 |
+| SageAttention Commits | `https://github.com/thu-ml/SageAttention/commits/main.atom` | 20 |
+| Cache-DiT Releases | `https://github.com/vipshop/cache-dit/releases.atom` | 10 |
+| ggml CUDA / HIP Commits | `https://github.com/ggml-org/llama.cpp/commits/master/ggml/src/ggml-cuda.atom` | 20 |
+| ggml SYCL Commits | `https://github.com/ggml-org/llama.cpp/commits/master/ggml/src/ggml-sycl.atom` | 20 |
+
+> 2026-12-20 新增這 5 個，加上 DirectX Developer Blog、Chips and Cheese（§1.3.5）與 StorageReview（§1.3.6）。原因：讀者的工作在影像與影片模型底下的引擎層，但到 2026-12-20 為止的 20 份報告共 1,146 則，提到 SYCL 的只有 7 則、Wan 6 則，提到 agent 的有 164 則。
+>
+> 同日實測的更新量：LightX2V 14 天 38 個 commit（提交），SageAttention 30 天 6 個，Cache-DiT 30 天 10 個 release（發行版，一半是 `+cu13` 安裝檔）。llama.cpp 整個 repo 14 天有 523 個 commit，所以只追 CUDA（同時是 HIP 的來源）與 SYCL 兩個後端目錄的 commit feed。
+>
+> 標題看不出做法的項目（文件、測試、重構、編譯警告、安裝檔重包）由 `blockFilterEntryRules` 在 Miniflux 抓取時濾掉，規則用真實標題寫成測試，放在 `tests/sources-registry.test.js`。
+>
+> 評估後不收：`ROCm/rocm-libraries`（14 天 601 個 commit）、`intel/llvm` releases（多半是每日建置標籤），以及 Wan2.2、LTX-2、ComfyUI-WanVideoWrapper（到 2026-12-20 的 30 天內最多 1 個 commit，新模型由 `hf_trending` 涵蓋）。
 
 #### 1.3.7b 影片生成（→ `tech.vendor` / `tech.models`）
 
@@ -204,7 +225,7 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 |---|---|---|
 | GitHub Trending | `https://github.com/trending` | cheerio 解析 HTML（通常 25 個 repo），逐一以 Octokit `repos.get` 補上 stars / language / description / README excerpt |
 
-無分類細項，全部歸入 `shipped` 的 trending pool。
+無分類細項，全部交給新發現分頁的評分流程（`src/lib/build-discoveries.js`）。
 
 ---
 
@@ -213,10 +234,10 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 使用 Octokit `search.repos`，query 形式為：
 
 ```
-topic:<TOPIC> stars:>100 created:>30daysAgo
+topic:<TOPIC> stars:>40 created:>30daysAgo
 ```
 
-每個 topic 上限 10 筆（fetcher 內硬碼），結果用於 `shipped` 的 discovery picks（每日 3–5 個）。
+每個 topic 查一次、最多取 100 筆，同一個 owner 最多留 2 筆，再取前 25 筆（參數皆定義於 `github-search-api.js`），結果交給新發現分頁的評分流程。
 
 Topics 由 `themes/ai-builder/interests.yaml`（interest-subscription registry）管理，每個 topic 設定 `level: core | rotating | off` 及對應的 `github:` 搜尋詞。`core` topics 每天全數查詢；`rotating` topics 依日期輪流（round-robin，每天 `rotation.rotating_per_day` 個，每個 topic 被查到的天數相同），避免每日 query 量過大又能維持新鮮度覆蓋。請直接查閱該檔取得完整的 topic 清單。
 
@@ -239,7 +260,7 @@ Topics 由 `themes/ai-builder/interests.yaml`（interest-subscription registry�
 
 ## 5. Theme overlay：Phison aiDAPTIV+
 
-`themes/ai-builder/sources.yaml` → `phison_overlay`（`enabled: true`）會「附加」到預設來源之上（不取代）。原本的多 lens 機制（`config.json.lenses[].sources_overlay`）已移除；Phison 相關來源改以 theme 層級的 overlay 提供，對 `ai-builder` theme 永遠啟用：
+`themes/ai-builder/sources.yaml` → `phison_overlay` 會「附加」到預設來源之上（不取代）。原本的多 lens 機制（`config.json.lenses[].sources_overlay`）已移除；Phison 相關來源改以 theme 層級的 overlay 提供，對 `ai-builder` theme 永遠啟用：
 
 ### 5.1 額外 RSS 來源
 
@@ -250,6 +271,8 @@ Topics 由 `themes/ai-builder/interests.yaml`（interest-subscription registry�
 | LMCache Releases | `https://github.com/LMCache/LMCache/releases.atom` | kv-cache-research | 10 |
 | SK Hynix News | `https://news.skhynix.com/feed/` | ssd-vendor | 10 |
 | BlocksAndFiles | `https://www.blocksandfiles.com/?lab_viewport=rss` | ssd-vendor | 10 |
+
+> vLLM 與 LMCache 自 2026-12-20 起只收正式版：rc（候選版）、每日建置（nightly）與各平台安裝檔由 `sources.yaml` 裡的 `blockFilterEntryRules` 濾掉。在那之前，LMCache 的一個 rc 版本會以多則項目連續出現在日報裡。
 
 ### 5.2 額外 GitHub Topics
 
@@ -264,7 +287,7 @@ Topics 由 `themes/ai-builder/interests.yaml`（interest-subscription registry�
 
 ## 6. Leaderboards — 評測排行榜（event-driven）
 
-排行榜由 `src/fetchers/providers/leaderboards-parsers/` 下各 parser 抓取，結果存入 `data/staging/` 並與 `data/leaderboard-snapshots.json`（跨日快照帳本）做 diff。**只有 top-5 排名實際改變時才輸出項目**（event-driven）；若本次抓取結果與前次快照相同，該排行榜靜默，不佔 `tech.benchmarks` 欄位。快照帳本由 Stage 4 commit 至 `data` branch，CI 於建構時 hydrate，生命週期與 `data/star-history.json` 相同。
+排行榜由 `src/fetchers/providers/leaderboards-parsers/` 下各 parser 抓取，結果存入 `data/staging/` 並與 `data/leaderboard-snapshots.json`（跨日快照帳本）做 diff。**只有新模型進入前 5 名，或前 10 名內有名次變動時才輸出項目**（event-driven）；若與上一份已發布報告的快照相同，該排行榜靜默，不佔 `tech.benchmarks` 欄位。快照帳本由 Stage 4 commit 至 `data` branch，CI 於建構時 hydrate，生命週期與 `data/star-history.json` 相同。
 
 | 名稱 | URL | 說明 |
 |---|---|---|

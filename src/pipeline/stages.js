@@ -47,10 +47,7 @@ export const STAGES = [
     outputs: ['report-context.md'],
     satisfiedCheck: 'fresh-outputs',
     command: ['bash', 'scripts/context.sh'],
-    // The context build is deterministic, but it does live Wiki filesystem IO
-    // (read + archive write) — a transient mount blip is exactly what one
-    // bounded retry fixes, and without it a required stage kills the day.
-    recovery: 'retry-self',
+    recovery: 'none', // local files only; the evidence lookup is fail-soft, so a re-run yields the same result
   },
   {
     id: 'synthesize',
@@ -88,6 +85,17 @@ export const STAGES = [
     satisfiedCheck: 'report-for-day',
     command: ['bash', 'scripts/merge-report.sh'],
     recovery: 'none', // pure-Node deterministic compose; a re-run yields the same result
+  },
+  {
+    // Only in scope when the sequencer is told to publish (run.js --publish).
+    id: 'publish',
+    deps: ['merge'],
+    cost: 'cheap',
+    criticality: 'required',
+    outputs: ['published.json'],
+    satisfiedCheck: 'fresh-outputs',
+    command: ['node', 'src/pipeline/publish.js'],
+    recovery: 'retry-self', // a network error; the push is lease-protected and safe to repeat
   },
 ];
 

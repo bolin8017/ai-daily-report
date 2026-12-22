@@ -29,8 +29,12 @@ EDITORIAL_FILE="${EDITORIAL_FILE:-${STAGING_DIR}/editorial.json}"
 REPORT_FILE="data/reports/${DATE}.json"
 ACTIVE_THEME="${ACTIVE_THEME:-ai-builder}"
 
+# The cause of a failure, for the run state and the notice (stage-error.js).
+ERROR_LOG="${CURATED_DIR}/.logs/merge.err.txt"
+mkdir -p "$(dirname "$ERROR_LOG")"
+
 if [ ! -f "$EDITORIAL_FILE" ]; then
-  echo "[merge-report] FATAL: editorial input missing at $EDITORIAL_FILE" >&2
+  echo "[merge-report] FATAL: editorial input missing at $EDITORIAL_FILE" | tee "$ERROR_LOG" >&2
   exit 1
 fi
 
@@ -53,6 +57,7 @@ MERGE_STAGING_DIR="$STAGING_DIR" \
 MERGE_THEME="$ACTIVE_THEME" \
 MERGE_REPORT_FILE="$REPORT_FILE" \
 MERGE_DATE="$DATE" \
+MERGE_ERROR_LOG="$ERROR_LOG" \
 node --input-type=module -e '
 import {readFileSync, writeFileSync, existsSync, readdirSync} from "node:fs";
 import {composeReport} from "./src/lib/merge.js";
@@ -108,7 +113,7 @@ const meta = aggregateMeta({
 });
 
 // Prediction ledger: apply the verdicts on past predictions + append the new
-// ones, staged under STAGING_DIR for run.sh to promote at publish (a rehearsal
+// ones, staged under STAGING_DIR for the publish stage to promote (a rehearsal
 // never advances data/predictions.json). Best-effort like the ledgers below:
 // on any failure the report is composed without resolved items or scoreboard.
 let predictionDay = null;
@@ -125,8 +130,11 @@ try {
   console.error("[merge-report] WARN: prediction ledger update failed (report still written): " + e.message);
 }
 
+if (editorial.date !== DATE) {
+  console.error("[merge-report] WARN: editorial is dated " + editorial.date + ", report is for " + DATE + " — using " + DATE + "; if the staging is from another day, pass that date");
+}
 try {
-  const report = await composeReport({editorial, curated, themeName: THEME, meta, discoveriesStaging, predictionDay});
+  const report = await composeReport({editorial, date: DATE, curated, themeName: THEME, meta, discoveriesStaging, predictionDay});
   writeFileSync(REPORT_FILE, JSON.stringify(report, null, 2) + "\n");
   console.log("[merge-report] wrote " + REPORT_FILE + " schema_version=" + report.schema_version + (meta ? " meta=yes stages=" + Object.keys(meta.stages || {}).length : " meta=no"));
   try {
@@ -159,15 +167,13 @@ try {
     console.error("[merge-report] WARN: seen-items ledger update failed (report still written): " + e.message);
   }
 } catch (e) {
-  if (e.name === "ZodError") {
-    console.error("[merge-report] schema validation failed:");
-    for (const iss of e.issues.slice(0, 10)) {
-      console.error("  - " + iss.path.join(".") + ": " + iss.message);
-    }
-    process.exit(4);
-  }
-  console.error("[merge-report] " + e.message);
-  process.exit(2);
+  const invalid = e.name === "ZodError";
+  const cause = invalid
+    ? ["schema validation failed:", ...e.issues.slice(0, 10).map((i) => "  - " + i.path.join(".") + ": " + i.message)].join("\n")
+    : e.message;
+  console.error("[merge-report] " + cause);
+  writeFileSync(process.env.MERGE_ERROR_LOG, cause);
+  process.exit(invalid ? 4 : 2);
 }
 '
 RC=$?

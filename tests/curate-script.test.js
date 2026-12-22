@@ -33,6 +33,7 @@ fi
 case " \${MOCK_FAIL_SECTIONS:-} " in
   *" $SEC "*) echo "mock claude: simulated failure for $SEC" >&2; exit 1 ;;
 esac
+echo "claude $*" >> "$MOCK_ENVELOPE_DIR/calls.log"
 cat "$MOCK_ENVELOPE_DIR/$SEC.json"
 `;
 
@@ -114,6 +115,30 @@ describe('curate.sh per-section invocation (the sequencer path)', () => {
     expect(JSON.parse(fs.readFileSync(path.join(sb.curated, 'market.json'), 'utf8'))).toEqual(
       VALID.market,
     );
+  });
+
+  it('loads no user, project or local settings file', () => {
+    runCurate(['market']);
+    expect(fs.readFileSync(path.join(sb.envelopes, 'calls.log'), 'utf8')).toMatch(
+      /^claude .*--setting-sources {2}--settings /m,
+    );
+  });
+
+  // merge-report.sh copies every *.meta.json into report.meta.stages, so the
+  // sidecar of a repair from an earlier run reappeared in each later report.
+  it('drops only its own usage sidecars of an earlier run', () => {
+    const log = (name) => path.join(sb.curated, '.logs', name);
+    for (const name of ['market.repair.meta.json', 'tech.repair.meta.json']) {
+      fs.writeFileSync(log(name), '{"stage":"stale","cost_usd":1}');
+    }
+    const r = runCurate(['market']);
+    expect(r.status).toBe(0);
+    expect(fs.existsSync(log('market.repair.meta.json'))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(log('market.meta.json'), 'utf8')).stage).toBe(
+      'curate.market',
+    );
+    // Sections run in parallel: another section's record is not ours to delete.
+    expect(fs.existsSync(log('tech.repair.meta.json'))).toBe(true);
   });
 
   // The exit code is the sequencer's first signal (run.js classify() checks it

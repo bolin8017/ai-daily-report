@@ -1,7 +1,7 @@
 import { Extractors } from './_extractors/index.js';
 import { defineProvider } from './_registry.js';
 
-const API = 'https://api.firecrawl.dev/v1/scrape';
+const API = 'https://api.firecrawl.dev/v2/scrape';
 const TIMEOUT = 60_000;
 
 export async function firecrawlProvider(cfg, ctx) {
@@ -35,6 +35,7 @@ export async function firecrawlProvider(cfg, ctx) {
         url: cfg.url,
         formats: ['markdown'],
         onlyMainContent: true,
+        maxAge: 0, // v2 otherwise serves a cached page up to 2 days old
       }),
     });
     if (!res.ok) return { ok: false, items: [], error: `HTTP ${res.status}` };

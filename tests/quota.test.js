@@ -27,18 +27,17 @@ describe('firecrawl quota', () => {
 
   it('uses API when FIRECRAWL_API_KEY set and endpoint reachable', async () => {
     process.env.FIRECRAWL_API_KEY = 'fc-xxx';
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ remaining_credits: 100 }),
-      }),
-    );
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ success: true, data: { remainingCredits: 100 } }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
     const q = createFirecrawlQuota({ file, monthlyCap: 500 });
     const status = await q.canSpend();
     expect(status.allowed).toBe(true);
     expect(status.source).toBe('api');
     expect(status.remaining).toBe(100);
+    expect(fetchMock.mock.calls[0][0]).toContain('/v2/');
   });
 
   it('falls back to local counter when API errors', async () => {

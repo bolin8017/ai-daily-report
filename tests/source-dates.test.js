@@ -25,6 +25,23 @@ describe('buildSourceDateMap', () => {
     expect(map['https://news.samsung.com/global/hbm4e']).toBe('2026-05-30');
   });
 
+  // The report's day is a Taipei day, so an article's has to be one too: a UTC
+  // evening is already the next morning here.
+  it('reads the day of a timestamp in the report timezone', () => {
+    const map = buildSourceDateMap({
+      feeds: {
+        items: [
+          { url: 'https://a.test/utc', published: '2026-12-21T16:30:00Z' },
+          { url: 'https://a.test/offset', published: '2026-12-21T20:00:00-08:00' },
+          { url: 'https://a.test/noon', published: '2026-12-21T04:00:00Z' },
+          { url: 'https://a.test/day', published: '2026-12-21' },
+        ],
+      },
+    });
+    expect(Object.values(map)).toEqual(['2026-12-22', '2026-12-22', '2026-12-21', '2026-12-21']);
+    expect(computeAges(map, '2026-12-22')['https://a.test/utc']).toBe(0);
+  });
+
   it('skips items with no url or no parseable date', () => {
     const map = buildSourceDateMap({
       feeds: {

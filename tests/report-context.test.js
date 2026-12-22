@@ -12,22 +12,7 @@ async function fixtureRoot() {
   const root = await mkdtemp(path.join(os.tmpdir(), 'adr-report-context-'));
   const stagingDir = path.join(root, 'staging');
   const curatedDir = path.join(stagingDir, 'curated');
-  const wikiRoot = path.join(root, 'wiki');
   await mkdir(curatedDir, { recursive: true });
-  await mkdir(path.join(wikiRoot, 'tracking'), { recursive: true });
-  await mkdir(path.join(wikiRoot, 'report-context'), { recursive: true });
-  await writeFile(path.join(root, '.keep'), '', 'utf8');
-  await writeFile(path.join(wikiRoot, 'index.md'), '# Wiki Index\n', 'utf8');
-  await writeFile(
-    path.join(wikiRoot, 'tracking', 'active.md'),
-    `# Active Tracking Items\n\n## track-local-inference\n\n- title: Local inference productization\n- thesis: Local inference is becoming a product constraint.\n- promotion_rule: Include when today's evidence mentions local inference or offline mode.\n- evidence:\n  - 2026-06-01: old evidence\n`,
-    'utf8',
-  );
-  await writeFile(
-    path.join(wikiRoot, 'tracking', 'candidates.md'),
-    '# Tracking Candidates\n\n## candidate-agent-tooling\n\n- thesis: Agent tooling may consolidate.\n',
-    'utf8',
-  );
   // The prediction ledger is injected, so no test reads data/ or invokes git.
   // Fourteen are due on 2026-06-03 inside the 14-day judging window (more than
   // the per-day cap of 12), one is past the window, one is not yet due and one
@@ -73,6 +58,7 @@ async function fixtureRoot() {
     rising: [
       {
         id: 'discoveries.rising.0:local-llm-app',
+        url: 'https://github.com/a/local-llm-app',
         name: 'Local LLM App',
         takeaway: 'A desktop AI app added offline local inference mode for 7B models.',
       },
@@ -83,6 +69,7 @@ async function fixtureRoot() {
     hn: [
       {
         id: 'pulse.hn.0:agent-thread',
+        url: 'https://news.ycombinator.com/item?id=1',
         title: 'Agent tooling discussion',
         takeaway: 'Developers compare MCP agent workflows.',
       },
@@ -109,23 +96,21 @@ async function fixtureRoot() {
     benchmarks: [],
     aidaptiv: [],
   });
+  // Keyed by url, as collect writes it.
   await writeJson(path.join(stagingDir, 'source-ages.json'), {
-    'discoveries.rising.0:local-llm-app': 1,
-    'pulse.hn.0:agent-thread': 2,
-    'tech.models.0:tiny-model': 3,
+    'https://news.ycombinator.com/item?id=1': 2,
   });
 
-  return { root, stagingDir, wikiRoot, predictions };
+  return { root, stagingDir, predictions };
 }
 
 describe('build-report-context', () => {
-  it('builds bounded markdown from curated items plus local-only Wiki tracking', async () => {
-    const { stagingDir, wikiRoot, predictions } = await fixtureRoot();
+  it('builds bounded markdown from the curated items, with the age of each source', async () => {
+    const { stagingDir, predictions } = await fixtureRoot();
 
     const markdown = await buildReportContext({
       date: '2026-06-03',
       stagingDir,
-      wikiRoot,
       predictions,
     });
 
@@ -133,19 +118,17 @@ describe('build-report-context', () => {
     expect(markdown).toContain('## Curated evidence snapshot');
     expect(markdown).toContain('discoveries.rising.0:local-llm-app');
     expect(markdown).toContain('offline local inference mode');
-    expect(markdown).toContain('## Selected tracking items');
-    expect(markdown).toContain('track-local-inference');
-    expect(markdown).toContain('Local inference is becoming a product constraint');
+    expect(markdown).toContain('`pulse.hn.0:agent-thread` (hn; age_days=2)');
+    expect(markdown).toContain('`discoveries.rising.0:local-llm-app` (rising) ');
     expect(markdown.length).toBeLessThan(12_000);
   });
 
   it('lists the due predictions from the ledger: oldest first, capped at 12, nothing else', async () => {
-    const { stagingDir, wikiRoot, predictions } = await fixtureRoot();
+    const { stagingDir, predictions } = await fixtureRoot();
 
     const markdown = await buildReportContext({
       date: '2026-06-03',
       stagingDir,
-      wikiRoot,
       predictions,
     });
 
@@ -174,12 +157,41 @@ describe('build-report-context', () => {
     expect(markdown).not.toContain('pred-9'); // already resolved
   });
 
-  it('says so instead of failing when the ledger cannot be read', async () => {
-    const { stagingDir, wikiRoot } = await fixtureRoot();
+  it('puts the looked-up evidence under the prediction it belongs to', async () => {
+    const { root, stagingDir, predictions } = await fixtureRoot();
+    const ledgerPath = path.join(root, 'one.json');
+    const ledger = JSON.parse(await readFile(predictions.ledgerPath, 'utf8'));
+    const [one] = ledger.predictions;
+    await writeJson(ledgerPath, {
+      ...ledger,
+      predictions: [{ ...one, text: 'GPT-5.2 tops tau2-bench.' }],
+    });
+    const boards = { tau2: [{ model_id: 'RAFT', rank: 1, score: 1 }] };
     const markdown = await buildReportContext({
       date: '2026-06-03',
       stagingDir,
-      wikiRoot,
+      predictions: { ...predictions, ledgerPath, evidence: { boards, stagedBoards: {} } },
+    });
+    expect(markdown).toContain(
+      'GPT-5.2 tops tau2-bench.\n  - evidence: leaderboard tau2 as of the last published report: #1 RAFT\n',
+    );
+  });
+
+  it('still lists the due predictions when the evidence lookup itself breaks', async () => {
+    const { stagingDir, predictions } = await fixtureRoot();
+    const markdown = await buildReportContext({
+      date: '2026-06-03',
+      stagingDir,
+      predictions: { ...predictions, evidence: { starHistory: null } },
+    });
+    expect(markdown).toContain('`2026-03-07:pred-7`');
+  });
+
+  it('says so instead of failing when the ledger cannot be read', async () => {
+    const { stagingDir } = await fixtureRoot();
+    const markdown = await buildReportContext({
+      date: '2026-06-03',
+      stagingDir,
       predictions: {
         ledgerPath: path.join(stagingDir, 'none.json'),
         branchRead: () => ({ status: 'error', detail: 'no ref' }),
@@ -188,48 +200,29 @@ describe('build-report-context', () => {
     expect(markdown).toContain('- none (prediction ledger unavailable)');
   });
 
-  it('writes data/staging/report-context.md and archives a copy in the Wiki', async () => {
-    const { stagingDir, wikiRoot, predictions } = await fixtureRoot();
+  it('writes data/staging/report-context.md, with no other directory to configure', async () => {
+    const { stagingDir, predictions } = await fixtureRoot();
 
     const result = await writeReportContext({
       date: '2026-06-03',
       stagingDir,
-      wikiRoot,
       predictions,
     });
 
     expect(result.outputPath).toBe(path.join(stagingDir, 'report-context.md'));
-    expect(result.archivePath).toBe(path.join(wikiRoot, 'report-context', '2026-06-03.md'));
     await expect(readFile(result.outputPath, 'utf8')).resolves.toContain(
-      'Report Context for 2026-06-03',
-    );
-    await expect(readFile(result.archivePath, 'utf8')).resolves.toContain(
       'Report Context for 2026-06-03',
     );
   });
 
   it('uses staging metadata date when date is omitted', async () => {
-    const { stagingDir, wikiRoot, predictions } = await fixtureRoot();
+    const { stagingDir, predictions } = await fixtureRoot();
     await writeJson(path.join(stagingDir, 'metadata.json'), { date: '2026-06-04' });
 
-    const result = await writeReportContext({ stagingDir, wikiRoot, predictions });
+    const result = await writeReportContext({ stagingDir, predictions });
 
-    expect(result.archivePath).toBe(path.join(wikiRoot, 'report-context', '2026-06-04.md'));
-    await expect(readFile(result.archivePath, 'utf8')).resolves.toContain(
+    await expect(readFile(result.outputPath, 'utf8')).resolves.toContain(
       'Report Context for 2026-06-04',
     );
-  });
-
-  it('fails with a clear message when no wiki root is given or set', async () => {
-    const { stagingDir } = await fixtureRoot();
-    const saved = process.env.AI_DAILY_REPORT_WIKI_ROOT;
-    delete process.env.AI_DAILY_REPORT_WIKI_ROOT;
-    try {
-      await expect(writeReportContext({ date: '2026-06-03', stagingDir })).rejects.toThrow(
-        /wiki root not set/,
-      );
-    } finally {
-      if (saved !== undefined) process.env.AI_DAILY_REPORT_WIKI_ROOT = saved;
-    }
   });
 });

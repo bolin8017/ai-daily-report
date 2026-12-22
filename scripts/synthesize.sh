@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage 3: Synthesize — single claude -p Sonnet call.
+# Stage 3: Synthesize — single claude -p call.
 # Reads curated/* + raw staging + bounded Hermes report-context, writes ONLY
 # the editorial layer (lead/signals) to data/staging/editorial.json.
 # Stage 4 (merge-report.sh) composes the final report from editorial +
@@ -21,8 +21,8 @@ CURATED_DIR="${CURATED_DIR:-${STAGING_DIR}/curated}"
 FALLBACK_MODEL="${SYNTH_FALLBACK_MODEL:-sonnet}"
 # Lean-context flags: see curate.sh — --bare drops auth in our env, so use
 # --strict-mcp-config (keeps auth + tools).
-# claudeMdExcludes drops this repo's CLAUDE.md (developer docs, ~18K tokens)
-# from the model's context; the user-level instructions still load. See curate.sh.
+# claudeMdExcludes drops this repo's CLAUDE.md and the operator's user-level one
+# from the model's context. See llm-settings.sh.
 # The settings JSON (claudeMdExcludes + the secrets deny-list) is shared by all
 # three LLM stage scripts: see llm-settings.sh.
 # shellcheck source=/dev/null
@@ -31,7 +31,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/llm-settings.sh"
 # interactive effortLevel / modelSettings. `high` is what the synthesizer ran at
 # (inherited) through 2026-11.
 LEAN_FLAGS=(--strict-mcp-config --mcp-config '{"mcpServers":{}}'
-  --settings "$(llm_settings_json)" --effort high)
+  --setting-sources "" --settings "$(llm_settings_json)" --effort high)
 # Same timezone source as run.sh / merge-report.sh — the date the LLM writes
 # into editorial.date becomes report.date, while merge-report.sh names the
 # report file from REPORT_TIMEZONE; deriving them differently can split
@@ -44,7 +44,7 @@ REPORT_CONTEXT_FILE="${STAGING_DIR}/report-context.md"
 # CLI default output cap is 32K. The editorial-only output rarely exceeds
 # ~6K tokens (curated bundles are no longer in the synth output — that's
 # what blew the 32K cap on 2026-05-24), but keep 64K headroom in case the
-# editorial layer grows. 64K is Sonnet 4.6's native max output.
+# editorial layer grows. Thinking counts toward this cap.
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS="${CLAUDE_CODE_MAX_OUTPUT_TOKENS:-64000}"
 
 # Resolve prompt paths from the active theme bundle.
@@ -54,6 +54,8 @@ QUALITY_FILE_PATH="themes/${ACTIVE_THEME}/quality.md"
 
 LOG_DIR="$CURATED_DIR/.logs"
 mkdir -p "$LOG_DIR" "data/reports"
+# A run that stops before the claude call must not report the last call's usage.
+rm -f "$LOG_DIR/synthesize.meta.json"
 
 for sec in discoveries pulse; do
   if [ ! -f "$CURATED_DIR/$sec.json" ]; then
@@ -87,10 +89,10 @@ echo "[synthesize.sh] starting (model=$MODEL date=$TODAY)"
 # ~23 turns, each re-sending the whole accumulated context.
 # Thinking is ON here: nothing in this call disables it, and the CLI's
 # adaptive thinking spent ~15-18K thinking tokens per run in 2026-09 (the
-# envelope's modelUsage.thinkingTokens). A comment here used to claim it was
-# off. Turning it off (MAX_THINKING_TOKENS=0) was measured on 2026-09-28
-# staging: 1.33 -> 0.90 USD, but source_links fell 27 -> 15 and em dashes rose
-# 1 -> 9, so it stays on until a quality comparison says otherwise.
+# envelope's modelUsage.thinkingTokens). Opus 5.6 and Sonnet 5.6 cannot turn it
+# off; --effort is the control. On an earlier model, with thinking off
+# (2026-09-28 staging), cost fell 1.33 -> 0.90 USD but source_links fell
+# 27 -> 15 and em dashes rose 1 -> 9.
 (
   claude -p \
     --model "$MODEL" \
@@ -133,18 +135,18 @@ if [ ! -s "$EDITORIAL_FILE" ]; then
 fi
 
 # Safety net: repair known synthesizer drift before schema validation rather
-# than throwing away an expensive synthesis. With Hermes Wiki migration, legacy
-# memory is no longer an input; terse/unknown prediction updates are dropped
-# unless report-context supplied complete prediction details.
+# than throwing away an expensive synthesis. Terse/unknown prediction updates are
+# dropped unless report-context supplied complete prediction details.
 SYNTH_EDITORIAL_FILE="$EDITORIAL_FILE" node --input-type=module -e '
   import { readFile, writeFile } from "node:fs/promises";
   import { repairEditorial } from "./src/lib/repair-editorial.js";
   const EDITORIAL_FILE = process.env.SYNTH_EDITORIAL_FILE;
   const doc = JSON.parse(await readFile(EDITORIAL_FILE, "utf8"));
   const r = repairEditorial(doc);
-  if (r.statusCoerced || r.dropped) {
+  const done = Object.entries(r).filter(([, n]) => n > 0).map(([k, n]) => k + "=" + n);
+  if (done.length > 0) {
     await writeFile(EDITORIAL_FILE, JSON.stringify(doc, null, 2));
-    console.error("[synthesize.sh] repaired editorial: statusCoerced=" + r.statusCoerced + " dropped=" + r.dropped);
+    console.error("[synthesize.sh] repaired editorial: " + done.join(" "));
   }
 '
 
@@ -156,6 +158,9 @@ if ! SYNTH_EDITORIAL_FILE="$EDITORIAL_FILE" node -e '
     console.log("[synthesize.sh] editorial validates against EditorialSchema 2.1-editorial");
   }).catch(e => { console.error("[synthesize.sh] EDITORIAL VALIDATION FAILED:", e.message); process.exit(2); });
 ' 2> >(tee "$LOG_DIR/synthesizer.err.txt.validate" >&2); then
+  # Parseable and fresh, a rejected editorial would count as finished on a later
+  # resume. The reply itself stays in synthesizer.raw.txt.
+  rm -f "$EDITORIAL_FILE"
   exit 2
 fi
 

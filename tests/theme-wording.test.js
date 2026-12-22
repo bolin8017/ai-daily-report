@@ -113,6 +113,10 @@ describe('banned-term table', () => {
 
   it('does not count a term inside its own replacement', () => {
     expect(findBannedTerms('靠演算法進步', banned)).toEqual([]);
+    // Two words that only spell a banned one where they meet.
+    expect(findBannedTerms('開源記憶體平台，並發表 12 篇論文', banned)).toEqual([]);
+    expect(findBannedTerms('這是陳腔濫調用詞', banned)).toEqual([]);
+    expect(findBannedTerms('處理高並發請求', banned).map((h) => h.term)).toEqual(['並發']);
     expect(findBannedTerms('這個算法比演算法快', banned)).toEqual([{ term: '算法', index: 2 }]);
     expect(findBannedTerms('低顯存出圖，顯存峰值', banned).map((h) => h.term)).toEqual([
       '顯存',

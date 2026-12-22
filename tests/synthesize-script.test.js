@@ -49,6 +49,7 @@ exec "$REAL_NODE" "$@"
 const CLAUDE_STUB = `#!/usr/bin/env bash
 cat > /dev/null
 echo "claude $*" >> "$RUN_LOG"
+echo "claude-env config=\${CLAUDE_CONFIG_DIR:-unset} memory_off=\${CLAUDE_CODE_DISABLE_AUTO_MEMORY:-unset}" >> "$RUN_LOG"
 if [ "\${MOCK_CLAUDE_RC:-0}" != "0" ]; then exit "$MOCK_CLAUDE_RC"; fi
 MOCK_EDITORIAL="\${MOCK_EDITORIAL:-}" "$REAL_NODE" -e 'process.stdout.write(JSON.stringify({ result: process.env.MOCK_EDITORIAL }))'
 exit 0
@@ -154,6 +155,14 @@ describe('synthesize.sh', () => {
     expect(r.stderr).toMatch(/prompt generation failed/);
   });
 
+  it('drops the usage sidecar of an earlier run when it stops before the claude call', () => {
+    const sidecar = path.join(sb.curated, '.logs', 'synthesize.meta.json');
+    fs.mkdirSync(path.dirname(sidecar), { recursive: true });
+    fs.writeFileSync(sidecar, '{"stage":"synthesize","cost_usd":1}');
+    run('synthesize.sh', { STUB_FAIL: 'build-synthesizer-prompt' });
+    expect(fs.existsSync(sidecar)).toBe(false);
+  });
+
   it('exits 1 when claude fails', () => {
     const r = run('synthesize.sh', { MOCK_CLAUDE_RC: '7' });
     expect(r.status).toBe(1);
@@ -188,6 +197,9 @@ describe('synthesize.sh', () => {
     const r = run('synthesize.sh', { MOCK_EDITORIAL: INVALID_EDITORIAL });
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/EDITORIAL VALIDATION FAILED/);
+    // Left on disk it would count as finished: `--recover-from merge` skipped
+    // synthesis and then failed on this very file (ops-16).
+    expect(fs.existsSync(path.join(sb.root, 'data', 'staging', 'editorial.json'))).toBe(false);
   });
 
   it('exits 0 and validates a well-formed editorial', () => {
@@ -196,15 +208,16 @@ describe('synthesize.sh', () => {
     expect(r.stdout).toMatch(/editorial validates against EditorialSchema/);
   });
 
-  // The repo's CLAUDE.md is developer documentation; keeping it out of the
-  // synthesizer's context saves ~18K input tokens a call.
-  it("excludes the repo's CLAUDE.md from the claude call", () => {
-    run('synthesize.sh', { MOCK_EDITORIAL: VALID_EDITORIAL });
+  // The repo's CLAUDE.md is developer documentation (~18K input tokens a call)
+  // and the operator's user-level one holds coding-agent rules (~4K).
+  it("excludes the repo's and the operator's CLAUDE.md from the claude call", () => {
+    run('synthesize.sh', { MOCK_EDITORIAL: VALID_EDITORIAL, CLAUDE_CODE_OAUTH_TOKEN: '' });
     const call = fs
       .readFileSync(sb.log, 'utf8')
       .split('\n')
       .find((l) => l.startsWith('claude '));
-    expect(call).toContain(`"claudeMdExcludes":["${sb.root}/CLAUDE.md"]`);
+    const configDir = process.env.CLAUDE_CONFIG_DIR ?? `${process.env.HOME}/.claude`;
+    expect(call).toContain(`"claudeMdExcludes":["${sb.root}/CLAUDE.md","${configDir}/CLAUDE.md"]`);
   });
 
   // The prompt inlines untrusted feed text and the reply is published, so the
@@ -218,6 +231,44 @@ describe('synthesize.sh', () => {
     expect(call).toContain('"Read(**/.env)"');
     expect(call).toContain('"Read(~/.claude/**)"');
     expect(call).toContain('"blockReadsOutsideWorkingDirectories":true');
+  });
+
+  // A session under the operator's config dir carries their auto-memory index
+  // and account email into a prompt that also holds untrusted feed text, and
+  // the reply is published (review 2026-12-22, sec-4). Those channels are not
+  // files the model reads, so the deny-list cannot stop them.
+  describe('operator context', () => {
+    const claudeEnv = (env) => {
+      run('synthesize.sh', {
+        MOCK_EDITORIAL: VALID_EDITORIAL,
+        HOME: sb.root,
+        XDG_STATE_HOME: '',
+        ...env,
+      });
+      return fs
+        .readFileSync(sb.log, 'utf8')
+        .split('\n')
+        .find((l) => l.startsWith('claude-env '));
+    };
+
+    it('runs claude under a pipeline-owned config dir when a token is set', () => {
+      const line = claudeEnv({ CLAUDE_CODE_OAUTH_TOKEN: 'test', CLAUDE_CONFIG_DIR: '/operator' });
+      expect(line).toContain(`config=${sb.root}/.local/state/ai-daily-report/claude `);
+      expect(line).toContain('memory_off=1');
+    });
+
+    it('loads no user, project or local settings file', () => {
+      run('synthesize.sh', { MOCK_EDITORIAL: VALID_EDITORIAL });
+      expect(fs.readFileSync(sb.log, 'utf8')).toMatch(
+        /^claude .*--setting-sources {2}--settings /m,
+      );
+    });
+
+    it('keeps the stored login, without auto memory, when no token is set', () => {
+      const line = claudeEnv({ CLAUDE_CODE_OAUTH_TOKEN: '', CLAUDE_CONFIG_DIR: '/operator' });
+      expect(line).toContain('config=/operator ');
+      expect(line).toContain('memory_off=1');
+    });
   });
 
   // The operator's ~/.claude/settings.json is for interactive use; the

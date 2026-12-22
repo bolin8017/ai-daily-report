@@ -186,6 +186,54 @@ describe('commitAndPush — plumbing path against temp bare repo', () => {
     );
   });
 
+  // A `git` first on PATH that runs a line of shell before the real git, once,
+  // when the given subcommand is called. Lets a test act between commit.js's
+  // fetch and its push, or fail the fetch.
+  const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+  function interceptGit(subcommand, script) {
+    const bin = path.join(tmpRoot, 'bin');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(
+      path.join(bin, 'git'),
+      `#!/usr/bin/env bash
+if [ "$1" = "${subcommand}" ] && [ ! -e "${bin}/done" ]; then touch "${bin}/done"; ${script}; fi
+exec ${realGit} "$@"
+`,
+      { mode: 0o755 },
+    );
+    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+  }
+
+  function writeReport(date) {
+    fs.mkdirSync(path.join(workingRepo, 'data', 'reports'), { recursive: true });
+    fs.writeFileSync(path.join(workingRepo, 'data', 'reports', `${date}.json`), '{}\n');
+    return { date, message: `report ${date}`, paths: [`data/reports/${date}.json`] };
+  }
+
+  it('aborts instead of overwriting a commit pushed after its own fetch', async () => {
+    const report = writeReport('2026-04-14');
+    // Another writer: a commit on top of data, pushed while ours is being built.
+    const seeded = git(['rev-parse', 'data'], bareRepo);
+    const tree = git(['rev-parse', 'data^{tree}'], bareRepo);
+    const id = ['-c', 'user.name=Other', '-c', 'user.email=other@example.com'];
+    const theirs = git([...id, 'commit-tree', tree, '-p', seeded, '-m', 'other'], bareRepo);
+    interceptGit('push', `${realGit} -C "${bareRepo}" update-ref refs/heads/data ${theirs}`);
+
+    await expect(commitAndPush(report)).rejects.toThrow(/git push .*stale info/s);
+    expect(git(['rev-parse', 'data'], bareRepo)).toBe(theirs);
+  });
+
+  it('gives up when the fetch fails, rather than starting a new data branch', async () => {
+    const report = writeReport('2026-04-14');
+    const before = git(['rev-parse', 'data'], bareRepo);
+    interceptGit('fetch', `echo "fatal: Could not resolve host: github.com" >&2; exit 128`);
+
+    await expect(commitAndPush(report)).rejects.toThrow(
+      /fetch failed: fatal: Could not resolve host/,
+    );
+    expect(git(['rev-parse', 'data'], bareRepo)).toBe(before);
+  });
+
   // Review finding docs-2: the removePaths / --remove mode is what the
   // monthly archive job (scripts/archive-month.sh) runs UNATTENDED to delete
   // archived reports from the data branch — previously zero coverage.

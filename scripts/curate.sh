@@ -34,8 +34,8 @@ FALLBACK_MODEL="${CURATE_FALLBACK_MODEL:-sonnet}"
 # claudeMdExcludes drops this repo's CLAUDE.md from the model's context: it is
 # developer documentation (~18K tokens on every call) that no curator or
 # synthesizer prompt relies on. Paths resolve from the repo root, where run.sh
-# runs every stage; elsewhere the exclude simply matches nothing. User-level
-# instructions still load.
+# runs every stage; elsewhere the exclude simply matches nothing. The operator's
+# user-level CLAUDE.md is dropped too (see llm-settings.sh).
 # The settings JSON (claudeMdExcludes + the secrets deny-list) is shared by all
 # three LLM stage scripts: see llm-settings.sh.
 # shellcheck source=/dev/null
@@ -44,7 +44,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/llm-settings.sh"
 # interactive effortLevel / modelSettings. `medium` is what the curators ran at
 # (inherited) through 2026-11.
 LEAN_FLAGS=(--strict-mcp-config --mcp-config '{"mcpServers":{}}'
-  --settings "$(llm_settings_json)" --effort medium)
+  --setting-sources "" --settings "$(llm_settings_json)" --effort medium)
 
 mkdir -p "$CURATED_DIR"
 LOG_DIR="$CURATED_DIR/.logs"
@@ -106,6 +106,9 @@ run_curator() {
   local out_file="$CURATED_DIR/$section.json"
 
   echo "[curate.sh] starting $section (model=$MODEL)"
+  # data/staging survives from run to run, and merge reports every sidecar it
+  # finds: a repair that ran days ago must not be reported as today's.
+  rm -f "$LOG_DIR/$section.meta.json" "$LOG_DIR/$section.repair.meta.json"
 
   # Assemble the complete single-turn prompt: curator rules + the section's
   # staging inputs (manifest `inputs`) inlined + the execute instruction.
@@ -177,6 +180,7 @@ run_curator() {
     echo "$validate_log"
     case "$validate_log" in
       *'items=0'*) quarantine_artifacts "$section" "validated but empty" ;;
+      *' blank item(s)'*) quarantine_artifacts "$section" "blank items dropped" ;;
     esac
     return 0
   fi
@@ -240,6 +244,7 @@ run_curator() {
   echo "[curate.sh] $section recovered via LLM repair"
   case "$validate_log" in
     *'items=0'*) quarantine_artifacts "$section" "validated but empty" ;;
+    *' blank item(s)'*) quarantine_artifacts "$section" "blank items dropped" ;;
   esac
   return 0
 }

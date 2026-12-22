@@ -1,7 +1,7 @@
 // Theme loader — resolves theme.yaml + section manifests for the pipeline.
 //
-// Activated when FEATURE_THEME_BUNDLE=1. Callers pass the theme name
-// (typically from ACTIVE_THEME env, default "ai-builder").
+// Callers pass the theme name (typically from ACTIVE_THEME env, default
+// "ai-builder").
 //
 // Returns objects with absolute paths so downstream scripts and Node
 // modules can read prompts / import schemas without re-resolving paths.
@@ -49,19 +49,12 @@ export async function loadTheme(name) {
     sources = YAML.parse(await readFile(sourcesPath, 'utf8'));
   }
 
-  let uiStrings = null;
-  if (manifest.ui_strings_file) {
-    const uiPath = path.join(dir, manifest.ui_strings_file);
-    uiStrings = YAML.parse(await readFile(uiPath, 'utf8'));
-  }
-
   return {
     name,
     dir,
     manifest,
     prompt_paths: promptPaths,
     sources,
-    ui_strings: uiStrings,
     sections: manifest.sections ?? [],
     persona: manifest.persona,
   };
@@ -112,7 +105,6 @@ export async function loadSection(themeName, sectionId, themeArg = null) {
   return {
     id: manifest.id,
     tab_label: manifest.tab_label,
-    critical: manifest.critical,
     audience_split: manifest.audience_split,
     order: manifest.order,
     groups: manifest.groups ?? [],
@@ -121,7 +113,6 @@ export async function loadSection(themeName, sectionId, themeArg = null) {
       manifest: manifestPath,
       curator_prompt: path.join(sectionDir, 'curator.md'),
       schema: path.join(sectionDir, 'schema.js'),
-      partial: path.join(sectionDir, 'partial.njk'),
     },
     declared,
   };
