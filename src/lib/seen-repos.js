@@ -13,14 +13,13 @@
 // does. Path and the branch reader are parameterised so tests never touch the
 // real file or invoke git.
 
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { z } from 'zod';
+import { gitShowBranchFile } from './data-branch.js';
 import { atomicWriteFileSync } from './fs-atomic.js';
 import { canonicalRepoKey } from './repo-key.js';
 
 export const DEFAULT_LEDGER_PATH = 'data/seen-repos.json';
-const DATA_BRANCH_REF = 'refs/remotes/origin/data';
 
 export const SeenRepoEntry = z.object({
   repo: z.string(),
@@ -28,25 +27,6 @@ export const SeenRepoEntry = z.object({
   stars_at_show: z.number().int().nonnegative(),
 });
 export const SeenReposSchema = z.array(SeenRepoEntry);
-
-// Reads the ledger from the data branch. Returns { status: 'ok', raw } |
-// { status: 'absent' } (ref exists, no ledger in it — a genuine cold start) |
-// { status: 'error', detail } (ref missing or git failed — the prior state is
-// unknowable, NOT known-empty; a fresh clone without the fetched data branch
-// lands here). Mirrors star-history.js's reader.
-function gitShowBranchFile(ledgerPath) {
-  try {
-    const raw = execFileSync('git', ['show', `${DATA_BRANCH_REF}:${ledgerPath}`], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    return { status: 'ok', raw };
-  } catch (err) {
-    const stderr = err?.stderr?.toString?.() ?? '';
-    if (/does not exist in|exists on disk, but not in/.test(stderr)) return { status: 'absent' };
-    return { status: 'error', detail: stderr.trim() || err.message };
-  }
-}
 
 // provenance: 'local' | 'branch' — a real ledger loaded; 'absent' — no ledger
 // exists anywhere (safe to start fresh); 'unavailable' — prior state exists
