@@ -255,7 +255,7 @@ The theme prompts (`themes/ai-builder/synthesizer.md`, `quality.md`, and the per
 
 ## Theme bundle
 
-Everything that defines *this particular brief* — persona, voice, anti-slop rules, source list, section definitions, UI strings — lives under `themes/<ACTIVE_THEME>/` (default `ai-builder`). Before 2026-05-24 these assets were scattered: the persona prompt under `.claude/lenses/`, the source list and lens overlays inside `config.json`, curator prompts under `.claude/curators/`, section schemas inline in `src/schemas/report.js`, and tab labels hardcoded in templates. Swapping the brief's focus (say, "AI builder" → "ML researcher") meant touching eight-plus files across the repo and was easy to get half-done.
+Everything that defines *this particular brief* — persona, voice, anti-slop rules, source list, section definitions — lives under `themes/<ACTIVE_THEME>/` (default `ai-builder`). Before 2026-05-24 these assets were scattered: the persona prompt under `.claude/lenses/`, the source list and lens overlays inside `config.json`, curator prompts under `.claude/curators/`, section schemas inline in `src/schemas/report.js`, and tab labels hardcoded in templates. Swapping the brief's focus (say, "AI builder" → "ML researcher") meant touching eight-plus files across the repo and was easy to get half-done.
 
 The bundle collapses that into a single directory:
 
@@ -263,17 +263,15 @@ The bundle collapses that into a single directory:
 themes/ai-builder/
 ├── theme.yaml        # manifest: persona, model assignment, section list + order
 ├── sources.yaml      # GitHub topics + RSS/API feed config (moved out of config.json)
-├── ui-strings.yaml   # tab labels, site title, archive strings
 ├── synthesizer.md    # editorial prompt — persona / voice (was .claude/synthesizer.md)
 ├── quality.md        # anti-slop rules (was .claude/daily-report-quality.md)
 └── sections/<id>/    # one per report section (discoveries, pulse, market, tech)
-    ├── manifest.yaml # id, tab label, critical flag, groups
+    ├── manifest.yaml # id, tab label, groups, staging inputs
     ├── curator.md    # this section's curator prompt (was .claude/curators/<id>.md)
-    ├── schema.js     # Zod sub-schema, composed by buildReportSchema()
-    └── partial.njk   # 11ty render partial
+    └── schema.js     # Zod sub-schema, composed by buildReportSchema()
 ```
 
-The loader is `src/lib/theme.js` (`loadTheme` / `loadSection` / `listActiveSections`). The fetcher providers read their source list through `getThemeSources()` rather than `config.json`, the report schema is composed from the active sections' `schema.js` files, and 11ty discovers section partials by convention. The upshot: adding a section is `mkdir themes/ai-builder/sections/<id>` + four files + a line in `theme.yaml`; swapping the whole focus is `cp -r` the theme dir, edit, and set `ACTIVE_THEME`. No edits to `src/`, `scripts/`, or `eleventy.config.js`.
+The loader is `src/lib/theme.js` (`loadTheme` / `loadSection` / `listActiveSections`). The fetcher providers read their source list through `getThemeSources()` rather than `config.json`, and the report schema is composed from the active sections' `schema.js` files. Swapping the focus of the content is `cp -r` the theme dir, edit, and set `ACTIVE_THEME`. The theme does not cover the site (templates, tab labels, title: `site/_includes/`) or the set of sections, which the pipeline names in code; "Theme workflows" lists where. Per-section `partial.njk` files, a `ui-strings.yaml` and `critical` flags were part of the original design, but nothing ever read them, and they were removed on 2026-12-22.
 
 **What stayed in `config.json`**: nothing, as of 2026-07-21 — the `providers` / `report` fields that survived the cutover turned out to be read by no code (the firecrawl / jina providers hardcode their constants) and were removed; the file is an empty placeholder validated strictly at startup. The `sources` and `lenses` blocks that used to live there moved into each theme's `sources.yaml`, because they *are* theme-specific.
 
@@ -533,7 +531,7 @@ Public artifacts are hydrated into the working tree by `.github/workflows/deploy
 
 The structure of a theme directory and the loader API are described under "Theme bundle" above. The original step-by-step workflows:
 
-The pipeline reads its persona, voice, anti-slop rules, source list, and section definitions from `themes/<ACTIVE_THEME>/`. The default theme is `ai-builder`. The structure is designed so that swapping focus (e.g., from "AI builder" to "ML researcher" or "Web3 developer") becomes a single-directory edit rather than touching 8+ files across the repo. Caveat: the swap currently covers the *pipeline* layer (sources, prompts, schemas, section partials); the site chrome does not yet read the theme's `ui-strings.yaml` — v2 tab labels and the site title are hardcoded in the templates (the `uiStrings`/`theme` 11ty globals are registered but unused), so a theme swap changes report content but not those labels.
+The pipeline reads its persona, voice, anti-slop rules, source list, and section definitions from `themes/<ACTIVE_THEME>/`. The default theme is `ai-builder`. The structure is designed so that swapping focus (e.g., from "AI builder" to "ML researcher" or "Web3 developer") becomes a single-directory edit rather than touching 8+ files across the repo. The swap covers the *pipeline* layer (sources, prompts, schemas). The site does not read the theme: tab labels, the site title and the section templates are in `site/_includes/`.
 
 Swap a theme:
 
@@ -546,7 +544,6 @@ cp -r themes/ai-builder themes/ml-researcher
 #    themes/ml-researcher/synthesizer.md      — voice / audience / editorial prompt
 #    themes/ml-researcher/sources.yaml        — relevant feeds, GitHub topics
 #    themes/ml-researcher/sections/*/curator.md
-#    themes/ml-researcher/ui-strings.yaml     — tab labels
 
 # 3. Switch
 ACTIVE_THEME=ml-researcher bash scripts/run.sh --full
@@ -556,14 +553,20 @@ Add a section:
 
 ```bash
 mkdir -p themes/ai-builder/sections/research
-# Write manifest.yaml + curator.md + schema.js + partial.njk
+# Write manifest.yaml + curator.md + schema.js
 # Add to themes/ai-builder/theme.yaml `sections:` list:
 #   - id: research
 #     order: 55
-#     critical: false
 ```
 
-The pipeline's next run automatically picks up the new section — no edits needed in `src/`, `scripts/`, or `eleventy.config.js`. Schema composition is dynamic via `buildReportSchema()` (see `src/schemas/report.js`); 11ty partial discovery is configured in `eleventy.config.js`.
+The report schema and the merge pick the section up from `theme.yaml`. The rest names its sections in code, so a new one also needs:
+
+- `CURATE_SECTIONS` in `src/pipeline/stages.js`, `ALL_SECTIONS` in `scripts/curate.sh`, and a `src/curators/<id>.js`;
+- the section lists in `scripts/merge-report.sh` (two), `scripts/hermes/build-synthesizer-prompt.mjs` and `scripts/hermes/build-report-context.mjs`;
+- for a section fed by RSS: `src/lib/section-map.js`, `FEED_SECTIONS` in `src/lib/section-condense.js` and `scripts/gen-feeds-opml.mjs`, the staging files in `src/collect.js`, and `SECTIONS` in `src/lib/seen-items.js`;
+- `site/_includes/v2/section-<id>.njk`, plus its tab and include in `unified.njk`.
+
+`tests/theme.test.js` fails when `theme.yaml` and `CURATE_SECTIONS` differ or a section has no template.
 
 Used by `src/curators/_base.js` (curator prompt resolution), `src/lib/sources.js` (`resolveEffectiveSources()`), and `src/schemas/report.js` (`buildReportSchema()`). Test coverage in `tests/theme.test.js`.
 
