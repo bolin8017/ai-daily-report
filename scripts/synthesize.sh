@@ -31,7 +31,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/llm-settings.sh"
 # interactive effortLevel / modelSettings. `high` is what the synthesizer ran at
 # (inherited) through 2026-11.
 LEAN_FLAGS=(--strict-mcp-config --mcp-config '{"mcpServers":{}}'
-  --settings "$(llm_settings_json)" --effort high)
+  --setting-sources "" --settings "$(llm_settings_json)" --effort high)
 # Same timezone source as run.sh / merge-report.sh — the date the LLM writes
 # into editorial.date becomes report.date, while merge-report.sh names the
 # report file from REPORT_TIMEZONE; deriving them differently can split

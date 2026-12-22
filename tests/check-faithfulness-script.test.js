@@ -152,7 +152,7 @@ describe('check-faithfulness.sh judge gate', () => {
     const r = runScript();
 
     expect(r.status).toBe(0);
-    expect(calls()).toContain('claude');
+    expect(calls()).toMatch(/^claude .*--setting-sources {2}--settings /m);
     expect(r.stderr).toContain('ran_judge=true');
     expect(fs.readFileSync(path.join(sb.mockDir, 'judge-stdin.txt'), 'utf8')).toContain(
       'Sebastian Raschka',
