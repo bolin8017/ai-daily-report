@@ -260,7 +260,7 @@ Topics 由 `themes/ai-builder/interests.yaml`（interest-subscription registry�
 
 ## 5. Theme overlay：Phison aiDAPTIV+
 
-`themes/ai-builder/sources.yaml` → `phison_overlay`（`enabled: true`）會「附加」到預設來源之上（不取代）。原本的多 lens 機制（`config.json.lenses[].sources_overlay`）已移除；Phison 相關來源改以 theme 層級的 overlay 提供，對 `ai-builder` theme 永遠啟用：
+`themes/ai-builder/sources.yaml` → `phison_overlay` 會「附加」到預設來源之上（不取代）。原本的多 lens 機制（`config.json.lenses[].sources_overlay`）已移除；Phison 相關來源改以 theme 層級的 overlay 提供，對 `ai-builder` theme 永遠啟用：
 
 ### 5.1 額外 RSS 來源
 

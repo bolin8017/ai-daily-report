@@ -1,8 +1,11 @@
 // Unit tests for src/lib/theme.js — theme bundle loader.
 // Run with: npx vitest run tests/theme.test.js
 
+import { existsSync, readdirSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { listActiveSections, loadSection, loadTheme } from '../src/lib/theme.js';
+import { CURATE_SECTIONS } from '../src/pipeline/stages.js';
 
 describe('theme loader', () => {
   it('loadTheme("ai-builder") returns the manifest with expected keys', async () => {
@@ -20,14 +23,26 @@ describe('theme loader', () => {
 
   it('loadTheme exposes the parsed sources.yaml as theme.sources', async () => {
     const theme = await loadTheme('ai-builder');
-    expect(theme.sources.phison_overlay.enabled).toBe(true);
     expect(theme.sources.phison_overlay.sources).toHaveLength(5);
   });
 
-  it('loadTheme exposes ui_strings.yaml as theme.ui_strings', async () => {
-    const theme = await loadTheme('ai-builder');
-    expect(theme.ui_strings.tabs.pulse.label).toBe('脈動');
-    expect(theme.ui_strings.site.title).toMatch(/AI Engineer/);
+  // The docs used to send readers to per-section partials and a ui-strings.yaml
+  // that nothing rendered (review 2026-12-22, doc-8).
+  it('ships only section files that something reads', async () => {
+    for (const { paths } of await listActiveSections('ai-builder')) {
+      const dir = path.dirname(paths.manifest);
+      expect(readdirSync(dir).sort()).toEqual(['curator.md', 'manifest.yaml', 'schema.js']);
+      expect(Object.values(paths).every((p) => existsSync(p))).toBe(true);
+    }
+  });
+
+  // A section listed only in theme.yaml used to give no tab and no error.
+  it('lists the same sections as the pipeline, each with a site template', async () => {
+    const ids = (await listActiveSections('ai-builder')).map((s) => s.id);
+    expect(ids).toEqual(CURATE_SECTIONS);
+    for (const id of ids) {
+      expect(existsSync(`site/_includes/v2/section-${id}.njk`)).toBe(true);
+    }
   });
 
   it('listActiveSections returns sections in ascending order', async () => {
@@ -39,16 +54,12 @@ describe('theme loader', () => {
     const section = await loadSection('ai-builder', 'discoveries');
     expect(section.id).toBe('discoveries');
     expect(section.tab_label).toBe('新發現');
-    expect(section.critical).toBe(true);
     expect(section.audience_split).toBe(false);
     expect(section.groups).toHaveLength(2);
     expect(section.paths.curator_prompt).toMatch(
       /themes\/ai-builder\/sections\/discoveries\/curator\.md$/,
     );
     expect(section.paths.schema).toMatch(/themes\/ai-builder\/sections\/discoveries\/schema\.js$/);
-    expect(section.paths.partial).toMatch(
-      /themes\/ai-builder\/sections\/discoveries\/partial\.njk$/,
-    );
   });
 
   it('loadSection throws when section id is not declared in theme', async () => {
