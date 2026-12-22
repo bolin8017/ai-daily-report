@@ -1,3 +1,10 @@
+// Comments at every depth. The endpoint carries no total, only the nested tree,
+// and its index lags Hacker News a little: on 2026-12-22 the trees of 24 front
+// page stories held 98% of the comments HN itself reported (the top level alone
+// held 25%). So a total from the provider wins.
+const countReplies = (node) =>
+  (node.children ?? []).reduce((sum, child) => sum + 1 + countReplies(child), 0);
+
 export async function enrichHNAlgolia(items) {
   const hnItems = items.filter((i) => i.source === 'hackernews' && i.hn_id);
   if (!hnItems.length) return items;
@@ -18,7 +25,7 @@ export async function enrichHNAlgolia(items) {
           }
           const data = await res.json();
           item.score = data.points ?? item.score ?? 0;
-          item.num_comments = data.descendants ?? data.children?.length ?? item.num_comments ?? 0;
+          item.num_comments ??= countReplies(data);
           const kids = (data.children ?? [])
             .filter((c) => c.text && c.author)
             .sort((a, b) => (b.points ?? 0) - (a.points ?? 0))
