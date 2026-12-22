@@ -293,6 +293,8 @@ export function buildDiscoveriesSection(curatedDiscoveries, discoveriesStaging) 
  *
  * @param {object} args
  * @param {object} args.editorial
+ * @param {string} [args.date]  the report's day; the editorial's own date is
+ *   what the model typed, used only when this is not given
  * @param {object} args.curated
  * @param {object} [args.meta]  optional report.meta observability block
  * @param {string} args.themeName  default "ai-builder"
@@ -303,6 +305,7 @@ export function buildDiscoveriesSection(curatedDiscoveries, discoveriesStaging) 
  */
 export async function composeReport({
   editorial,
+  date,
   curated: curatedIn,
   meta,
   themeName = 'ai-builder',
@@ -354,7 +357,7 @@ export async function composeReport({
   }
   const composed = {
     schema_version: 2.1,
-    date: cured.date,
+    date: date ?? cured.date,
     lead: cured.lead,
     signals,
   };

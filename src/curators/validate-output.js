@@ -10,6 +10,7 @@ import { realpathSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { jsonrepair } from 'jsonrepair';
+import { dropNulls } from '../lib/drop-nulls.js';
 import * as discoveries from './discoveries.js';
 import * as market from './market.js';
 import * as pulse from './pulse.js';
@@ -56,8 +57,8 @@ export function dropBlankItems(curated) {
 }
 
 /**
- * Parse (repairing if needed), validate against the section's schema, drop
- * blank items, and write the normalized JSON back in place.
+ * Parse (repairing if needed), read null as absent, validate against the
+ * section's schema, drop blank items, and write the normalized JSON back in place.
  *
  * @param {string} section 'discoveries' | 'pulse' | 'market' | 'tech'
  * @param {string} filePath
@@ -68,6 +69,8 @@ export async function validateOutputFile(section, filePath) {
   if (!mod) throw new Error(`unknown section: ${section}`);
   const raw = await readFile(filePath, 'utf8');
   const { data, repaired } = parseWithRepair(raw);
+  // All four paid curator repairs of December 2026 were one `url: null`.
+  dropNulls(data);
   const { curated, blank } = dropBlankItems(mod.validate(data));
   await writeFile(filePath, JSON.stringify(curated, null, 2));
   return { items: Object.values(curated).flat().length, repaired, blank };

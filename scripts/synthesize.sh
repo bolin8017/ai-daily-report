@@ -144,9 +144,10 @@ SYNTH_EDITORIAL_FILE="$EDITORIAL_FILE" node --input-type=module -e '
   const EDITORIAL_FILE = process.env.SYNTH_EDITORIAL_FILE;
   const doc = JSON.parse(await readFile(EDITORIAL_FILE, "utf8"));
   const r = repairEditorial(doc);
-  if (r.statusCoerced || r.dropped) {
+  const done = Object.entries(r).filter(([, n]) => n > 0).map(([k, n]) => k + "=" + n);
+  if (done.length > 0) {
     await writeFile(EDITORIAL_FILE, JSON.stringify(doc, null, 2));
-    console.error("[synthesize.sh] repaired editorial: statusCoerced=" + r.statusCoerced + " dropped=" + r.dropped);
+    console.error("[synthesize.sh] repaired editorial: " + done.join(" "));
   }
 '
 

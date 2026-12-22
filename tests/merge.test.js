@@ -170,6 +170,13 @@ describe('stripDanglingSourceLinks', () => {
 });
 
 describe('composeReport', () => {
+  // The file is named by the run's day and the site finds a report by both
+  // (review 2026-12-22, rpt-20).
+  it('dates the report by the run, not by what the model typed', async () => {
+    const args = { editorial: fixtureEditorial(), curated: fixtureCurated() };
+    expect((await composeReport({ ...args, date: '2026-05-25' })).date).toBe('2026-05-25');
+  });
+
   it('merges editorial + curated into a valid 2.1 report', async () => {
     const report = await composeReport({
       editorial: fixtureEditorial(),
