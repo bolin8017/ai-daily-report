@@ -69,6 +69,17 @@ export function normalizeItemUrl(raw) {
   return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}${u.search}`;
 }
 
+/**
+ * normalizeItemUrl, or null when the url does not identify one item: every MOPS
+ * filing of a company shares that company's page.
+ * @param {unknown} raw
+ * @returns {string|null}
+ */
+export function itemIdentityUrl(raw) {
+  const url = normalizeItemUrl(raw);
+  return url && !EXEMPT_HOSTS.has(new URL(url).host) ? url : null;
+}
+
 // YYYY-MM-DD `days` before `date`; entries dated before it have aged out.
 function cutoffFor(date, days = RETENTION_DAYS) {
   const d = new Date(`${date}T00:00:00Z`);
@@ -88,8 +99,8 @@ export function collectShownUrls(report) {
     for (const [sub, items] of Object.entries(report?.[section] ?? {})) {
       if (!Array.isArray(items) || EXEMPT_SUBGROUPS.has(`${section}.${sub}`)) continue;
       for (const item of items) {
-        const url = normalizeItemUrl(item?.url);
-        if (url && !EXEMPT_HOSTS.has(new URL(url).host)) urls.add(url);
+        const url = itemIdentityUrl(item?.url);
+        if (url) urls.add(url);
       }
     }
   }

@@ -18,7 +18,7 @@ import './fetchers/providers/github-developers-api.js';
 import './fetchers/providers/github-developers-html.js';
 import './fetchers/providers/github-search-api.js';
 import './fetchers/providers/github-trending-html.js';
-import { capHfTrending } from './fetchers/providers/hf-trending-json.js';
+import { stageHfTrending } from './fetchers/providers/hf-trending-json.js';
 import './fetchers/providers/hn-firebase.js';
 import './fetchers/providers/jina-reader.js';
 import './fetchers/providers/leaderboard-html.js';
@@ -58,6 +58,7 @@ import {
   FEED_SECTIONS,
 } from './lib/section-condense.js';
 import { loadSectionMap } from './lib/section-map.js';
+import { loadSeenItems } from './lib/seen-items.js';
 import { loadSeenSet } from './lib/seen-repos.js';
 import { buildSnapshot } from './lib/snapshot.js';
 import { buildSourceDateMap, computeAges } from './lib/source-dates.js';
@@ -258,6 +259,57 @@ export function hfListNote(results) {
     .join(', ')})`;
 }
 
+const NOTE_NAMES_MAX = 5;
+const boundedNames = (names) =>
+  [
+    ...names.slice(0, NOTE_NAMES_MAX),
+    ...(names.length > NOTE_NAMES_MAX ? [`+${names.length - NOTE_NAMES_MAX} more`] : []),
+  ].join(', ');
+
+/**
+ * One note naming the MOPS listing venue that could not be read while the other
+ * was. Without it a day without TPEx looks like a day without TPEx filings.
+ *
+ * @param {Record<string, object>} results - runAll results by source id
+ * @returns {string|null}
+ */
+export function mopsVenueNote(results) {
+  const r = results['mops-disclosure'];
+  const failed = r?.ok ? (r.meta?.failed_venues ?? []) : [];
+  if (failed.length === 0) return null;
+  return `mops-disclosure (${failed.length}/2 venues failed: ${boundedNames(failed)})`;
+}
+
+/**
+ * One note naming the GitHub topics whose search failed; the provider stays ok
+ * as long as half of them answered.
+ *
+ * @param {Record<string, object>} results - runAll results by source id
+ * @returns {string|null}
+ */
+export function searchTopicNote(results) {
+  const r = results['github-search-topics'];
+  const failed = r?.ok ? (r.meta?.failed_topics ?? []) : [];
+  if (failed.length === 0) return null;
+  return `github-search-topics (${failed.length}/${r.meta.topics_total} topic searches failed: ${boundedNames(failed)})`;
+}
+
+/**
+ * One note naming the sources that a later provider of their chain served. They
+ * are ok, but one step closer to being lost: anthropic-news ran on its second
+ * provider for weeks before that one failed too on 2026-12-22.
+ *
+ * @param {Record<string, object>} results - runAll results by source id
+ * @param {object[]} sources - resolved effective sources
+ * @returns {string|null}
+ */
+export function fallbackNote(results, sources) {
+  const names = sources
+    .filter((s) => results[s.id]?.ok && results[s.id].tier_used > 0)
+    .map((s) => `${s.id} via ${s.chain[results[s.id].tier_used].provider}`);
+  return names.length > 0 ? `backup-provider (${boundedNames(names)})` : null;
+}
+
 /**
  * Today's rankings, keyed like the ledger (`data/leaderboard-snapshots.json`),
  * for the publish step to promote. Only boards whose chain returned a ranking
@@ -373,6 +425,16 @@ async function main() {
     banner(`arxiv: ${arxivNote}`);
     raw._degraded ??= [];
     raw._degraded.push(arxivNote);
+  }
+  for (const note of [
+    mopsVenueNote(results),
+    searchTopicNote(results),
+    fallbackNote(results, sources),
+  ]) {
+    if (!note) continue;
+    banner(note);
+    raw._degraded ??= [];
+    raw._degraded.push(note);
   }
 
   // Pull the native-RSS feed half from Miniflux and merge into the feeds bucket.
@@ -579,10 +641,11 @@ async function main() {
     // previous run's rankings are never what gets promoted.
     [LEADERBOARD_STAGED_PATH]: stagedLeaderboardSnapshots(results, sources),
     'data/staging/mops.json': raw.mops ?? { ok: false, items: [] },
-    'data/staging/hf_trending.json': {
-      ...(raw.hf_trending ?? { ok: false, items: [] }),
-      items: capHfTrending(raw.hf_trending?.items ?? []),
-    },
+    'data/staging/hf_trending.json': stageHfTrending(
+      raw.hf_trending,
+      loadSeenItems(date).ledger,
+      date,
+    ),
     'data/staging/arxiv.json': raw.arxiv ?? { ok: false, items: [] },
     // Section slices are the sole feed staging (Plan 5 cutover — unified.json
     // and the per-GitHub condensed files are no longer written).

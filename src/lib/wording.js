@@ -82,22 +82,29 @@ export function loadBannedTerms(theme) {
   return cache.get(theme);
 }
 
+const words = new Intl.Segmenter('zh-Hant', { granularity: 'word' });
+
 /**
- * Occurrences of banned terms in a string.
+ * Occurrences of banned terms in a string. One that starts or ends inside
+ * another word is not the term (`，並發表聯合聲明` is 並 + 發表). Over the reports
+ * up to 2026-12-22 that dropped 11 of 874 matches: eight were false, three were
+ * real ones the segmenter splits differently (`擴大顯存在` read as 顯 + 存在).
  * @param {string} text
  * @param {{term: string, use: string[]}[]} banned
  * @returns {{term: string, index: number}[]}
  */
 export function findBannedTerms(text, banned) {
   const hits = [];
+  let edges;
   for (const { term, use } of banned) {
     if (!text.includes(term)) continue;
+    edges ??= new Set([text.length, ...[...words.segment(text)].map((w) => w.index)]);
     let masked = text;
     for (const u of use) {
       if (u.includes(term)) masked = masked.split(u).join('\u0000'.repeat(u.length));
     }
     for (let i = masked.indexOf(term); i !== -1; i = masked.indexOf(term, i + term.length)) {
-      hits.push({ term, index: i });
+      if (edges.has(i) && edges.has(i + term.length)) hits.push({ term, index: i });
     }
   }
   return hits;

@@ -53,6 +53,21 @@ describe('parseWithRepair', () => {
 });
 
 describe('validateOutputFile', () => {
+  it('reads null as absent instead of paying for a repair call', async () => {
+    const file = tmpFile(
+      JSON.stringify({
+        vendor: [],
+        models: [],
+        aidaptiv: [],
+        benchmarks: [
+          { id: 'tech.benchmarks.0', title: 'GAIA: a new #1', url: null, benchmark_changes: null },
+        ],
+      }),
+    );
+    expect(await validateOutputFile('tech', file)).toMatchObject({ items: 1 });
+    expect(JSON.parse(readFileSync(file, 'utf8')).benchmarks[0]).not.toHaveProperty('url');
+  });
+
   it('validates, normalizes, and reports items for a valid file', async () => {
     const file = tmpFile(JSON.stringify(VALID_PULSE));
     const result = await validateOutputFile('pulse', file);

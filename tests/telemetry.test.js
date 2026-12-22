@@ -2,12 +2,42 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { clearProviders, defineProvider } from '../src/fetchers/providers/_registry.js';
+import { runChain } from '../src/fetchers/run-chain.js';
 import { createTelemetry } from '../src/lib/telemetry.js';
 
 describe('telemetry', () => {
   let dir;
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), 'tel-'));
+  });
+
+  // run-chain falls through a tier that answered with too few items, so that
+  // tier did not serve the source (review 2026-12-22, col-27).
+  it('does not count a source as healthy when no tier delivered enough items', async () => {
+    clearProviders();
+    const story = {
+      source: 'hackernews',
+      title: 'only one',
+      url: 'https://x.test',
+      hn_url: 'https://news.ycombinator.com/item?id=1',
+      hn_id: '1',
+      author: '',
+      published: null,
+      rank: 1,
+    };
+    defineProvider('thin', async () => ({ ok: true, items: [story] }));
+    const tel = createTelemetry({ outDir: dir, date: '2026-12-22' });
+    const source = {
+      id: 's',
+      itemType: 'hn-story',
+      threshold: 5,
+      chain: [{ provider: 'thin', config: {} }],
+    };
+    expect((await runChain(source, { telemetry: tel })).ok).toBe(false);
+    const { summary, sources } = await tel.flush();
+    expect(summary).toMatchObject({ sources_healthy: 0, sources_failed: 1 });
+    expect(sources[0].fallback_reason).toContain('1 item(s), needs 5');
   });
 
   it('records entries and writes summary JSON', async () => {

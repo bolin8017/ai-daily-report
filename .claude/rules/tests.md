@@ -15,7 +15,7 @@ paths:
 - `it.skipIf(!condition)` for tests that depend on data files that may not exist (e.g., report fixtures, memory.json, staging data)
 - Schema smoke tests validate real committed fixtures against Zod schemas, not synthetic data
 - `condense.test.js` uses mock factories (`mockFeeds`, `mockGithub`) to test budget-sensitive logic without network calls
-- No mocking of external services -- fetcher tests are integration tests run manually; unit tests focus on schemas and pure transform functions
+- No test reaches the network. A provider test stubs `fetch` (`vi.stubGlobal` / `vi.fn`) or mocks `src/lib/github.js` (`vi.mock`) and feeds it a captured response; script tests put a stub `claude` or `node` first on `PATH`
 
 ## When adding tests
 

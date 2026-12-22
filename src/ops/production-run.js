@@ -325,20 +325,29 @@ function isAuthFailure(stages) {
   );
 }
 
-// The command is printed with this run's own state dir and wiki root so it can
-// be pasted as-is (--env-file: the runner itself does not load .env, and needs
-// the Pages dispatch token and the claude token from it); the placeholders remain only for a state file written
-// before the run recorded them. A run given no --wiki-root gets none back.
+// The command every notice prints, with the run's own state dir and wiki root so
+// it can be pasted as-is (--env-file: the runner itself does not load .env, and
+// needs the Pages dispatch token and the claude token from it); the placeholders
+// remain only for a state file written before the run recorded them. A run given
+// no --wiki-root gets none back.
+function recoveryCommand(latest, fromStage = null) {
+  const wikiRoot = latest.wiki_root === undefined ? '<wiki>' : latest.wiki_root;
+  const rest = [
+    ...(wikiRoot ? [`--wiki-root ${wikiRoot}`] : []),
+    ...(fromStage ? [`--recover-from ${fromStage}`] : []),
+  ].join(' ');
+  const run = `  node --env-file=.env src/ops/production-run.js run --state-dir ${latest.state_dir ?? '<state-dir>'}`;
+  return rest ? `${run} \\\n    ${rest}` : run;
+}
+
 function authFailureRemedy(latest) {
   if (!isAuthFailure(latest.stages)) return null;
-  const wikiRoot = latest.wiki_root === undefined ? '<wiki>' : latest.wiki_root;
   const { name, renew } = credential(latest.auth);
   return [
     `this is an expired ${name}, not a pipeline bug — only a person can renew it:`,
     `${renew}, then recover the SAME day`,
     '(staging inputs are gone tomorrow):',
-    `  node --env-file=.env src/ops/production-run.js run --state-dir ${latest.state_dir ?? '<state-dir>'} \\`,
-    `    ${wikiRoot ? `--wiki-root ${wikiRoot} ` : ''}--recover-from curate.discoveries`,
+    recoveryCommand(latest, 'curate.discoveries'),
   ].join('\n');
 }
 
@@ -481,9 +490,9 @@ export function renderStale(latest, elapsedHours) {
     `last run: ${latest.started_at ?? '?'} (${latest.status ?? '?'})`,
     'The starter aborts before writing any state when it cannot reach GitHub,',
     'so check the wrapper log first — it is the only trace such a failure leaves:',
-    '  tail -30 <state-dir>/launch.log',
+    `  tail -30 ${latest.state_dir ?? '<state-dir>'}/launch.log`,
     'Recover the same day (staging inputs are gone by tomorrow):',
-    '  node src/ops/production-run.js run --state-dir <state-dir> --wiki-root <wiki>',
+    recoveryCommand(latest),
   ].join('\n');
 }
 
@@ -777,7 +786,7 @@ function cmdRun({ stateDir, wikiRoot, skipPush, recoverFrom }) {
     pid: process.pid,
     log_file: logFile,
     skip_push: Boolean(skipPush),
-    // What a recovery command needs to be pasteable (see authFailureRemedy).
+    // What a recovery command needs to be pasteable (see recoveryCommand).
     state_dir: path.resolve(stateDir),
     wiki_root: wikiRoot ? path.resolve(wikiRoot) : null,
     stages: {},

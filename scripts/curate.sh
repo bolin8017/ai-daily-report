@@ -44,7 +44,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/llm-settings.sh"
 # interactive effortLevel / modelSettings. `medium` is what the curators ran at
 # (inherited) through 2026-11.
 LEAN_FLAGS=(--strict-mcp-config --mcp-config '{"mcpServers":{}}'
-  --settings "$(llm_settings_json)" --effort medium)
+  --setting-sources "" --settings "$(llm_settings_json)" --effort medium)
 
 mkdir -p "$CURATED_DIR"
 LOG_DIR="$CURATED_DIR/.logs"
