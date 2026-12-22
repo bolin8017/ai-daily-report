@@ -169,7 +169,7 @@ The pipeline reads persona, voice, anti-slop rules, sources and section definiti
 
 ## CI/CD
 
-`.github/workflows/deploy.yml` runs on (a) push to `main` matching the deploy paths, (b) `pull_request` on the wider validation paths, (c) `repository_dispatch` `data-committed` from the production pipeline, (d) manual `workflow_dispatch`. Pushes to `data` do **not** fire it (the orphan has no workflow tree). `build` always runs (checkout `main` → hydrate `data/` → hydrate cold archive via `scripts/hydrate-archive.sh`, best-effort → lint + tests + schema validation + 11ty build); `deploy` runs on every event except `pull_request`. Pages source is **GitHub Actions** (no `gh-pages` branch).
+`.github/workflows/deploy.yml` runs on (a) push to `main` matching the deploy paths, (b) every `pull_request`, (c) `repository_dispatch` `data-committed` from the production pipeline, (d) manual `workflow_dispatch`. Pushes to `data` do **not** fire it (the orphan has no workflow tree). `build` always runs (checkout `main` → hydrate `data/` → hydrate cold archive via `scripts/hydrate-archive.sh`, best-effort → lint + tests + schema validation + 11ty build); `deploy` runs on every event except `pull_request`. Pages source is **GitHub Actions** (no `gh-pages` branch).
 
 ## Notes
 
