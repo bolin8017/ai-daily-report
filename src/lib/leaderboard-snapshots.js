@@ -1,6 +1,6 @@
 // Per-leaderboard ranking snapshot ledger — each benchmark's ranking as of the
 // last PUBLISHED report, which is what today's rankings are diffed against.
-// Lives on the `data` branch (committed by run.sh's publish tail).
+// Lives on the `data` branch (committed by the publish stage).
 //
 // Shape: { "<bench>": [{ model_id, rank, score, ... }],
 //          "_previous": { "date": "YYYY-MM-DD", "rankings": { "<bench>": [...] | null } } }
@@ -10,16 +10,15 @@
 // entry is already today's ranking by then. null = the board had no entry.
 //
 // The ledger advances at publish, not at collect. Collect only stages the
-// fresh rankings (DEFAULT_STAGED_PATH, same shape); run.sh promotes them into
+// fresh rankings (DEFAULT_STAGED_PATH, same shape); the publish stage promotes them into
 // the ledger right before it commits, and rolls the promotion back if that
 // commit fails. A run that never publishes therefore leaves the baseline where
 // it was, and the next run still sees the rank changes it would have reported.
 //
 // Paths are parameterised so tests never touch the real files.
 
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { atomicWriteFileSync } from './fs-atomic.js';
 
 export const DEFAULT_SNAPSHOTS_PATH = 'data/leaderboard-snapshots.json';
@@ -145,35 +144,3 @@ export function rollbackSnapshots({
   rmSync(backupPath, { force: true });
   return { restored: true };
 }
-
-// --- Standalone mode: `node src/lib/leaderboard-snapshots.js promote <date> |
-// rollback` (run.sh's publish tail). ---
-
-function runStandalone() {
-  const [cmd, date] = process.argv.slice(2);
-  if (cmd === 'promote' && /^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) {
-    const { promoted, skipped } = promoteSnapshots({ date });
-    console.error(
-      skipped
-        ? `[leaderboard-snapshots] promotion skipped: ${skipped}`
-        : `[leaderboard-snapshots] promoted ${promoted.length} board(s): ${promoted.join(', ')}`,
-    );
-  } else if (cmd === 'rollback') {
-    const { restored } = rollbackSnapshots();
-    console.error(
-      `[leaderboard-snapshots] rollback: ${restored ? 'ledger restored to its pre-promotion state' : 'nothing to restore'}`,
-    );
-  } else {
-    console.error('usage: node src/lib/leaderboard-snapshots.js promote <YYYY-MM-DD> | rollback');
-    process.exit(1);
-  }
-}
-
-const isMain = (() => {
-  try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
-  } catch {
-    return false;
-  }
-})();
-if (isMain) runStandalone();

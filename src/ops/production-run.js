@@ -38,7 +38,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { allStageIds, isAuthExpiredError } from '../pipeline/stages.js';
-import { DEFAULT_LOOKBACK_DAYS, scanReportGaps } from './report-gaps.js';
+import { UNPUBLISHED_PATH, unpublishedDays } from '../pipeline/unpublished.js';
+import { DEFAULT_LOOKBACK_DAYS, parseReportDates, scanReportGaps } from './report-gaps.js';
 import { parseStageResults, summarizeStages } from './stage-results.js';
 
 const STATE_SCHEMA_VERSION = 1;
@@ -345,6 +346,17 @@ function authFailureRemedy(latest) {
   ].join('\n');
 }
 
+// The report is finished and only the push failed: say so, and that waiting is
+// fine. On 2026-11-30 the notice listed nine stages marked ok and no way out.
+function publishFailureRemedy(latest) {
+  if (latest.stages?.publish?.status !== 'failed') return null;
+  return [
+    'the report is finished, only the push to the data branch failed;',
+    'the next run publishes it before it starts. To publish it now:',
+    recoveryCommand(latest, 'publish'),
+  ].join('\n');
+}
+
 // How many days in a row, ending yesterday, have no report. Today is left out:
 // it is the day this run can still save. 0 when the gap scan found yesterday's
 // report or could not run at all — an unknown count is not printed as a count.
@@ -401,6 +413,7 @@ export function renderFailure(latest) {
       ? `missing reports (last ${DEFAULT_LOOKBACK_DAYS} days): ${latest.publish.missing_days.join(', ')}`
       : null,
     authFailureRemedy(latest),
+    publishFailureRemedy(latest),
     `log: ${latest.log_file ?? '?'}`,
     '--- stage summary ---',
     renderStages(latest.stages),
@@ -429,6 +442,9 @@ export function renderSuccess(latest) {
       const notable = notableStages(latest.stages);
       return notable.length ? `degraded: ${notable.join('; ')}` : null;
     })(),
+    latest.publish?.caught_up?.length
+      ? `also published, after an earlier failed push: ${latest.publish.caught_up.join(', ')}`
+      : null,
     latest.publish?.missing_days?.length
       ? `missing reports (last ${DEFAULT_LOOKBACK_DAYS} days): ${latest.publish.missing_days.join(', ')}`
       : null,
@@ -788,6 +804,7 @@ function cmdRun({ stateDir, skipPush, recoverFrom }) {
       report_present_remote: null,
       dispatch_rc: null,
       missing_days: null,
+      caught_up: [],
     },
     rc: { run: null, validate: null, remote: null, dispatch: null, final: null },
     auth: authHealth(),
@@ -798,6 +815,8 @@ function cmdRun({ stateDir, skipPush, recoverFrom }) {
     logFd,
     `[production:${runId}] start ${startedAt} (mode=${mode} skip_push=${Boolean(skipPush)})\n`,
   );
+  const unpublishedFile = path.join(REPO_ROOT, UNPUBLISHED_PATH);
+  const owed = unpublishedDays(unpublishedFile);
   const runRc = runToLog('bash', runArgs, logFd, extraEnv);
   writeToFd(logFd, `[production:${runId}] run.sh rc=${runRc}\n`);
 
@@ -821,11 +840,12 @@ function cmdRun({ stateDir, skipPush, recoverFrom }) {
   base.repo_run_id = summary.runId;
   base.rc.run = runRc;
 
+  base.publish.attempted = !skipPush && (runRc === 0 || base.stages.publish?.status === 'failed');
+
   let validateRc = null;
   let remoteRc = null;
   let dispatchRc = null;
   if (runRc === 0 && !skipPush) {
-    base.publish.attempted = true;
     validateRc = runToLog('npm', ['run', 'validate:report'], logFd);
     base.rc.validate = validateRc;
 
@@ -857,6 +877,13 @@ function cmdRun({ stateDir, skipPush, recoverFrom }) {
         `[production:${runId}] WARNING: missing reports (last ${DEFAULT_LOOKBACK_DAYS} days): ${gaps.missingDays.join(', ')}\n`,
       );
     }
+
+    // Days an earlier run could not push and this one did.
+    const remoteDates = parseReportDates(listing);
+    const stillOwed = unpublishedDays(unpublishedFile);
+    base.publish.caught_up = owed.filter(
+      (d) => d !== date && remoteDates.includes(d) && !stillOwed.includes(d),
+    );
 
     dispatchRc = dispatchPages(process.env.GITHUB_TOKEN, logFd);
     base.publish.dispatch_rc = dispatchRc;

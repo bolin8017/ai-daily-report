@@ -1,5 +1,4 @@
 // tests/leaderboard-snapshots.test.js
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -195,40 +194,6 @@ describe('leaderboard-snapshots', () => {
       promoteSnapshots(paths);
       expect(rollbackSnapshots(paths)).toEqual({ restored: false });
       expect(loadSnapshots(ledgerPath)).toEqual({ bfcl: B });
-    });
-  });
-
-  // run.sh drives promotion through the CLI with the default cwd-relative
-  // paths, so run the real thing in a throwaway cwd.
-  describe('CLI', () => {
-    const MODULE = resolve(import.meta.dirname, '..', 'src', 'lib', 'leaderboard-snapshots.js');
-    const cli = (...args) => spawnSync('node', [MODULE, ...args], { cwd: dir, encoding: 'utf8' });
-
-    it('promote then rollback round-trips the default paths', () => {
-      mkdirSync(join(dir, 'data', 'staging'), { recursive: true });
-      const ledger = join(dir, 'data', 'leaderboard-snapshots.json');
-      const before = json({ bfcl: A, lmarena: X });
-      writeFileSync(ledger, before);
-      writeFileSync(
-        join(dir, 'data', 'staging', 'leaderboard-snapshots.next.json'),
-        json({ bfcl: B }),
-      );
-      const p = cli('promote', '2026-12-22');
-      expect(p.status).toBe(0);
-      expect(p.stderr).toMatch(/promoted 1 board\(s\): bfcl/);
-      expect(JSON.parse(readFileSync(ledger, 'utf8'))).toEqual({
-        bfcl: B,
-        lmarena: X,
-        _previous: { date: '2026-12-22', rankings: { bfcl: A } },
-      });
-      expect(cli('rollback').status).toBe(0);
-      expect(readFileSync(ledger, 'utf8')).toBe(before);
-    });
-
-    it('exits 0 with nothing staged, and non-zero on an unknown command or no date', () => {
-      expect(cli('promote', '2026-12-22').status).toBe(0);
-      expect(cli('nope').status).not.toBe(0);
-      expect(cli('promote').status).not.toBe(0);
     });
   });
 });

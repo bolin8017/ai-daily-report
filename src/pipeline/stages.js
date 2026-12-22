@@ -86,6 +86,17 @@ export const STAGES = [
     command: ['bash', 'scripts/merge-report.sh'],
     recovery: 'none', // pure-Node deterministic compose; a re-run yields the same result
   },
+  {
+    // Only in scope when the sequencer is told to publish (run.js --publish).
+    id: 'publish',
+    deps: ['merge'],
+    cost: 'cheap',
+    criticality: 'required',
+    outputs: ['published.json'],
+    satisfiedCheck: 'fresh-outputs',
+    command: ['node', 'src/pipeline/publish.js'],
+    recovery: 'retry-self', // a network error; the push is lease-protected and safe to repeat
+  },
 ];
 
 const BY_ID = new Map(STAGES.map((s) => [s.id, s]));

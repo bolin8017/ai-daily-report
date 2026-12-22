@@ -92,6 +92,15 @@ describe('stageFailureReason', () => {
     expect(stageFailureReason(dir, 'faithfulness', { exitCode: 1 })).toBe(OAUTH);
   });
 
+  // Both reached the notice as a bare "exit N" (ops-9, ops-17).
+  it('reads the merge and publish stages from the cause they wrote', () => {
+    write('merge.err.txt', 'report failed schema validation: lead.html: Required');
+    write('publish.err.txt', 'fetch failed: Could not resolve host: github.com');
+
+    expect(stageFailureReason(dir, 'merge', { exitCode: 4 })).toMatch(/lead\.html: Required/);
+    expect(stageFailureReason(dir, 'publish', { exitCode: 1 })).toMatch(/Could not resolve host/);
+  });
+
   it('collapses a multi-line stderr into one bounded line', () => {
     write('market.err.txt', `Traceback:\n  line one\n  line two\n${'x'.repeat(400)}`);
 
