@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  collectShownUrls,
+  collectShownKeys,
   FILTERED_INPUTS,
   filterSeenItems,
   loadSeenItems,
@@ -60,6 +60,44 @@ describe('normalizeItemUrl', () => {
     for (const v of [undefined, null, '', 'not a url', 'javascript:alert(1)', 42]) {
       expect(normalizeItemUrl(v)).toBeNull();
     }
+  });
+});
+
+describe('one item under several addresses', () => {
+  // review 2026-12-22, rpt-14: six papers came back the next day.
+  it('knows an arXiv paper by its id', () => {
+    for (const url of [
+      'https://arxiv.org/abs/2612.29448',
+      'https://arxiv.org/abs/2612.29448v2',
+      'http://export.arxiv.org/pdf/2612.29448v1.pdf',
+    ]) {
+      expect(normalizeItemUrl(url)).toBe('https://arxiv.org/abs/2612.29448');
+    }
+    expect(normalizeItemUrl('https://arxiv.org/list/cs.AI')).toBe('https://arxiv.org/list/cs.AI');
+  });
+
+  it('applies that to entries the ledger already holds', () => {
+    writeFileSync(
+      ledgerPath,
+      JSON.stringify({
+        'https://arxiv.org/abs/2612.1': '2026-12-01',
+        'https://arxiv.org/abs/2612.29448v1': '2026-12-20',
+      }),
+    );
+    const { ledger } = loadSeenItems('2026-12-21', opts({ branchRead: unknowable }));
+    expect(ledger['https://arxiv.org/abs/2612.29448']).toBe('2026-12-20');
+  });
+
+  // rpt-15: one SK hynix article ran on four consecutive days.
+  it('drops an article shown before under another address of the same source', () => {
+    const title = '[Tech Note] Powering real-time decisions';
+    const ledger = { 'title:sk-hynix-news|technotepoweringrealtimedecisions': '2026-12-11' };
+    const items = [
+      { url: 'https://n.test/ep4-5/', source: 'sk-hynix-news', title },
+      { url: 'https://n.test/ep4-5/', source: 'another-site', title },
+    ];
+    const r = filterSeenItems({ items }, ledger, '2026-12-12');
+    expect(r.data.items.map((i) => i.source)).toEqual(['another-site']);
   });
 });
 
@@ -115,7 +153,7 @@ describe('filterSeenItems', () => {
   });
 });
 
-describe('collectShownUrls', () => {
+describe('collectShownKeys', () => {
   it('collects pulse / market / tech urls, minus benchmarks, MOPS and url-less items', () => {
     const report = {
       discoveries: { rising: [{ url: 'https://github.com/a/b' }] },
@@ -132,12 +170,27 @@ describe('collectShownUrls', () => {
         benchmarks: [{ url: 'https://epoch.ai/benchmarks/gpqa-diamond' }],
       },
     };
-    expect(collectShownUrls(report)).toEqual([
+    expect(collectShownKeys(report)).toEqual([
       'https://a.dev/p',
       'https://money.udn.com/money/story/5612/9906445',
       'https://huggingface.co/x/y',
     ]);
-    expect(collectShownUrls({})).toEqual([]);
+    expect(collectShownKeys({})).toEqual([]);
+  });
+
+  it('also keys an item by its title within its source', () => {
+    const item = {
+      url: 'https://news.skhynix.com/en/tech-note-series-ep4/',
+      source: 'sk-hynix-news',
+      title: '[Tech Note] Powering real-time decisions',
+    };
+    expect(collectShownKeys({ tech: { aidaptiv: [item] } })).toEqual([
+      'https://news.skhynix.com/en/tech-note-series-ep4',
+      'title:sk-hynix-news|technotepoweringrealtimedecisions',
+    ]);
+    expect(
+      collectShownKeys({ tech: { aidaptiv: [{ ...item, title: 'AI Weekly' }] } }),
+    ).toHaveLength(1);
   });
 });
 

@@ -2,7 +2,7 @@
 
 本文件列出本專案每日爬取/抓取的所有來源，以 `src/fetchers/` 下的 4 支 fetcher 為分組單位。配置的權威來源是當前 theme 的 [`themes/ai-builder/sources.yaml`](../themes/ai-builder/sources.yaml)（預設 theme 為 `ai-builder`）；feed 基礎清單則在來源註冊表 [`src/sources/registry.js`](../src/sources/registry.js)，theme 的 `phison_overlay` 再附加 Phison 相關來源。
 
-> **Last verified against `themes/ai-builder/sources.yaml`: 2026-07-24** — 與 sources.yaml 對齊的最近確認日期。修改 sources.yaml 或本文件時請一併更新此日期。
+> **Last verified against `themes/ai-builder/sources.yaml`: 2026-12-22** — 與 sources.yaml 對齊的最近確認日期。修改 sources.yaml 或本文件時請一併更新此日期。
 
 > 更新規則：新增或調整來源時，請同步修改 `themes/ai-builder/sources.yaml`（feed 基礎清單在 `src/sources/registry.js`）並更新本表，然後執行 `npm run check:sources` 驗證沒有漏。
 
@@ -25,7 +25,7 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 
 ## 1. `feeds` — RSS / RSSHub / JSON 綜合來源
 
-預設啟用 37 個來源（不含 Phison overlay）。依分類整理如下。
+基礎清單 `src/sources/registry.js` 有 76 個來源（截至 2026-12-22，含 GitHub、排行榜、MOPS 等非 RSS 來源，不含 Phison overlay），其中 58 個 feed 由 Miniflux 抓取（含 overlay）。依分類整理如下。
 
 ### 1.1 透過 RSSHub
 
@@ -225,7 +225,7 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 |---|---|---|
 | GitHub Trending | `https://github.com/trending` | cheerio 解析 HTML（通常 25 個 repo），逐一以 Octokit `repos.get` 補上 stars / language / description / README excerpt |
 
-無分類細項，全部歸入 `shipped` 的 trending pool。
+無分類細項，全部交給新發現分頁的評分流程（`src/lib/build-discoveries.js`）。
 
 ---
 
@@ -234,10 +234,10 @@ RSSHub：`themes/ai-builder/sources.yaml` → `rsshub_urls` 指向自架實例 `
 使用 Octokit `search.repos`，query 形式為：
 
 ```
-topic:<TOPIC> stars:>100 created:>30daysAgo
+topic:<TOPIC> stars:>40 created:>30daysAgo
 ```
 
-每個 topic 上限 10 筆（fetcher 內硬碼），結果用於 `shipped` 的 discovery picks（每日 3–5 個）。
+每個 topic 查一次、最多取 100 筆，同一個 owner 最多留 2 筆，再取前 25 筆（參數皆定義於 `github-search-api.js`），結果交給新發現分頁的評分流程。
 
 Topics 由 `themes/ai-builder/interests.yaml`（interest-subscription registry）管理，每個 topic 設定 `level: core | rotating | off` 及對應的 `github:` 搜尋詞。`core` topics 每天全數查詢；`rotating` topics 依日期輪流（round-robin，每天 `rotation.rotating_per_day` 個，每個 topic 被查到的天數相同），避免每日 query 量過大又能維持新鮮度覆蓋。請直接查閱該檔取得完整的 topic 清單。
 
@@ -260,7 +260,7 @@ Topics 由 `themes/ai-builder/interests.yaml`（interest-subscription registry�
 
 ## 5. Theme overlay：Phison aiDAPTIV+
 
-`themes/ai-builder/sources.yaml` → `phison_overlay`（`enabled: true`）會「附加」到預設來源之上（不取代）。原本的多 lens 機制（`config.json.lenses[].sources_overlay`）已移除；Phison 相關來源改以 theme 層級的 overlay 提供，對 `ai-builder` theme 永遠啟用：
+`themes/ai-builder/sources.yaml` → `phison_overlay` 會「附加」到預設來源之上（不取代）。原本的多 lens 機制（`config.json.lenses[].sources_overlay`）已移除；Phison 相關來源改以 theme 層級的 overlay 提供，對 `ai-builder` theme 永遠啟用：
 
 ### 5.1 額外 RSS 來源
 
@@ -287,7 +287,7 @@ Topics 由 `themes/ai-builder/interests.yaml`（interest-subscription registry�
 
 ## 6. Leaderboards — 評測排行榜（event-driven）
 
-排行榜由 `src/fetchers/providers/leaderboards-parsers/` 下各 parser 抓取，結果存入 `data/staging/` 並與 `data/leaderboard-snapshots.json`（跨日快照帳本）做 diff。**只有 top-5 排名實際改變時才輸出項目**（event-driven）；若本次抓取結果與前次快照相同，該排行榜靜默，不佔 `tech.benchmarks` 欄位。快照帳本由 Stage 4 commit 至 `data` branch，CI 於建構時 hydrate，生命週期與 `data/star-history.json` 相同。
+排行榜由 `src/fetchers/providers/leaderboards-parsers/` 下各 parser 抓取，結果存入 `data/staging/` 並與 `data/leaderboard-snapshots.json`（跨日快照帳本）做 diff。**只有新模型進入前 5 名，或前 10 名內有名次變動時才輸出項目**（event-driven）；若與上一份已發布報告的快照相同，該排行榜靜默，不佔 `tech.benchmarks` 欄位。快照帳本由 Stage 4 commit 至 `data` branch，CI 於建構時 hydrate，生命週期與 `data/star-history.json` 相同。
 
 | 名稱 | URL | 說明 |
 |---|---|---|

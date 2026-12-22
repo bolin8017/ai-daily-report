@@ -33,16 +33,19 @@ export const DEFAULT_REPORTS_DIR = 'data/reports';
 export const DEFAULT_STAGING_DIR = 'data/staging';
 // A prediction can only be judged from material near its resolution date. One
 // still without a hit / miss verdict this many days after it is closed as
-// `unclear` unjudged: at merge (`expired_unjudged`), and at cold start for
-// everything that fell due before the ledger existed (`seed_stale`). This is
+// `unclear` at merge: `judged` if the synthesizer ever answered it,
+// `expired_unjudged` if it was never reached. A cold start closes everything
+// that fell due before the ledger existed the same way (`seed_stale`). This is
 // what bounds the queue — due dates are lumpy (the model favours month ends: 98
 // on 2026-11-30, 380 on 2026-12-31 in the production host's reports), so no
 // daily cap sized for a smooth inflow would hold.
 export const STALE_AFTER_DAYS = 14;
-// Due predictions offered to the synthesizer per day. With the 14-day judging
-// window that is 12 × 14 = 168 offers per lump: the 98 due on 2026-11-30 fit,
-// about 168 of the 380 due on 2026-12-31 get judged and the rest expire.
-export const MAX_DUE_PER_DAY = 12;
+// Due predictions offered to the synthesizer per day: the smallest cap that
+// offers the largest lump in the ledger (383 due on 2026-12-31, plus a dozen
+// due just before it) in full within the 14-day judging window. A lump that size
+// cannot recur while MAX_NEW_PREDICTIONS holds (at most 3 a day are issued),
+// so this is a ceiling and an ordinary day stays far below it.
+export const MAX_DUE_PER_DAY = 29;
 // Fixed notes of the two unjudged closures. Never rendered: these entries are
 // not in a report's `prediction_updates`, only in its scoreboard.
 const UNJUDGED_NOTE = {
@@ -69,8 +72,10 @@ export const PredictionEntry = z.object({
   resolved_on: isoDate.nullable(),
   note: z.string().nullable(),
   unclear_on: z.array(isoDate).default([]), // days it was answered `unclear`
-  // Why a closed entry is closed: `judged` — the synthesizer's verdict (an
-  // `unclear` here took UNCLEAR_LIMIT answers); the other two were never judged.
+  // Why a closed entry is closed: `judged` — the synthesizer answered it (an
+  // `unclear` took UNCLEAR_LIMIT answers, or fewer and then the window closed);
+  // the other two were never judged. Until 2026-12-22 the second kind of
+  // `unclear` was stored as `expired_unjudged`; scoreboardOf reads `unclear_on`.
   closed_reason: z.enum(['judged', 'seed_stale', 'expired_unjudged']).optional(),
 });
 
@@ -151,6 +156,16 @@ const closeUnjudged = (e, date, closed_reason) =>
     note: UNJUDGED_NOTE[closed_reason],
     closed_reason,
   });
+const wasAnswered = (e) => e.unclear_on.length > 0;
+const closePastWindow = (e, date) =>
+  wasAnswered(e)
+    ? Object.assign(e, {
+        status: 'unclear',
+        resolved_on: date,
+        note: `Answered unclear on ${e.unclear_on.join(', ')}; nothing settled it within ${STALE_AFTER_DAYS} days.`,
+        closed_reason: 'judged',
+      })
+    : closeUnjudged(e, date, 'expired_unjudged');
 
 /**
  * Pending predictions whose resolution date is over and still inside the
@@ -178,12 +193,12 @@ export function selectDue(entries, date, cap = MAX_DUE_PER_DAY) {
     .slice(0, cap);
 }
 
-/** `unclear` counts judged verdicts only; `expired` is everything never judged. */
+/** `unclear` counts what was answered so; `expired` is everything never answered. */
 export function scoreboardOf(entries) {
   const board = { hit: 0, miss: 0, unclear: 0, expired: 0, pending: 0 };
   for (const e of entries) {
-    const unjudged = e.closed_reason === 'seed_stale' || e.closed_reason === 'expired_unjudged';
-    board[unjudged ? 'expired' : e.status]++;
+    const closedUnjudged = ['seed_stale', 'expired_unjudged'].includes(e.closed_reason);
+    board[closedUnjudged && !wasAnswered(e) ? 'expired' : e.status]++;
   }
   return board;
 }
@@ -197,7 +212,7 @@ export function scoreboardOf(entries) {
  * @param {string} date YYYY-MM-DD
  * @returns {{entries: object[], resolved: object[], scoreboard: object, dropped: string[],
  *   expired: number}} `resolved` — the entries this day's verdicts closed, for
- *   the report page; `expired` — how many it closed unjudged (score only).
+ *   the report page; `expired` — how many it closed never answered (score only).
  */
 export function applyDay(entries, signals, date) {
   const next = rewindDay(entries, date);
@@ -223,14 +238,14 @@ export function applyDay(entries, signals, date) {
     }
   }
   const expiring = next.filter((e) => e.status === 'pending' && isPastWindow(e, date));
-  for (const e of expiring) closeUnjudged(e, date, 'expired_unjudged');
+  for (const e of expiring) closePastWindow(e, date);
   next.push(...entriesFromSignals(signals, date, MAX_NEW_PREDICTIONS));
   return {
     entries: next,
     resolved,
     scoreboard: scoreboardOf(next),
     dropped,
-    expired: expiring.length,
+    expired: expiring.filter((e) => !wasAnswered(e)).length,
   };
 }
 

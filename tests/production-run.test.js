@@ -148,6 +148,16 @@ describe('decideNotice — missed day', () => {
   it('renders the same-day recovery command, which tomorrow cannot run', () => {
     expect(renderStale(lastRun, 25)).toMatch(/production-run\.js run --state-dir/);
   });
+
+  // Without --env-file the report is pushed and the Pages build never starts:
+  // the runner loads no .env (review 2026-12-22, ops-13).
+  it('renders it ready to paste, with the paths the last run recorded', () => {
+    const text = renderStale({ ...lastRun, state_dir: '/s/cron' }, 25);
+    expect(text).toContain('tail -30 /s/cron/launch.log');
+    expect(text.split('\n').at(-1)).toBe(
+      '  node --env-file=.env src/ops/production-run.js run --state-dir /s/cron',
+    );
+  });
 });
 
 describe('decideNotice', () => {
@@ -703,6 +713,14 @@ describe('buildRunArgs', () => {
 });
 
 describe('parseArgs', () => {
+  // The cron wrapper lives outside this repo and still passes the flag. An
+  // unknown argument exits 2 before any state is written, so rejecting it would
+  // cost the day's report.
+  it('accepts --wiki-root from the cron wrapper and ignores it', () => {
+    const opts = parseArgs(['run', '--state-dir', '/s', '--wiki-root', '/w', '--skip-push']);
+    expect(opts).toEqual({ command: 'run', stateDir: '/s', skipPush: true });
+  });
+
   it('parses run with --recover-from <stage>', () => {
     expect(parseArgs(['run', '--state-dir', '/s', '--recover-from', 'merge'])).toMatchObject({
       command: 'run',
@@ -900,11 +918,10 @@ describe('expired login — the failure notice', () => {
     );
   });
 
-  it('prints a remedy command that can be pasted: the real state dir and wiki root', () => {
+  it('prints a remedy command that can be pasted, with the real state dir', () => {
     const text = renderFailure(authFailed());
     expect(text).toContain('--state-dir /srv/state/cron-production');
-    expect(text).toContain('--wiki-root /srv/wiki');
-    expect(text).not.toMatch(/<state-dir>|<wiki>/);
+    expect(text).not.toMatch(/<state-dir>|--wiki-root/);
   });
 
   // The error is what `claude -p` printed for a rejected token on 2026-12-20.
@@ -925,12 +942,6 @@ describe('expired login — the failure notice', () => {
     );
     expect(text).toContain('node --env-file=.env src/ops/production-run.js run');
     expect(text).not.toMatch(/login/);
-  });
-
-  it('drops --wiki-root from the remedy when the run was given none', () => {
-    const text = renderFailure(authFailed({ wiki_root: null }));
-    expect(text).toContain('--state-dir /srv/state/cron-production');
-    expect(text).not.toMatch(/--wiki-root/);
   });
 
   it('keeps an ordinary failure headed FAILED', () => {

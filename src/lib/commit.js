@@ -223,7 +223,7 @@ export async function commitAndPush({ date, message, paths, removePaths }) {
 //
 // Without --remove: paths are staged as additions (default behavior).
 // With --remove: paths are removed from the data branch via `git rm --cached`.
-// The --remove flag may appear before or after the path list.
+// The --remove flag must come before the paths.
 const isMain =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {

@@ -47,6 +47,50 @@ describe('diffSnapshots', () => {
   });
 });
 
+// Rank used to be the row's position after sorting, so tied models were ordered
+// by the upstream's row order. On 2026-12-03 Artificial Analysis began rounding
+// and the report announced a riser and a top-5 entrant that were neither
+// (review 2026-12-22, col-18).
+describe('diffSnapshots with tied scores', () => {
+  const board = (...rows) => rows.map(([model_id, score], i) => ({ model_id, score, rank: i + 1 }));
+
+  it('reports nothing when models that were apart become tied', () => {
+    const prev = board(
+      ['lead', 64],
+      ['a', 62.4],
+      ['b', 62.2],
+      ['c', 62.1],
+      ['d', 61.9],
+      ['e', 61.6],
+    );
+    const curr = board(['lead', 64], ['e', 62], ['d', 62], ['a', 62], ['c', 62], ['b', 62]);
+    expect(diffSnapshots(prev, curr)).toEqual({
+      new_top_5: [],
+      rank_changes: [],
+      top_5_today: ['lead', 'e', 'd', 'a', 'c', 'b'],
+    });
+  });
+
+  it('reports nothing when only the order inside a tie changes', () => {
+    const prev = board(['a', 90], ['b', 90], ['c', 80]);
+    const curr = board(['b', 90], ['a', 90], ['c', 80]);
+    expect(diffSnapshots(prev, curr).rank_changes).toEqual([]);
+  });
+
+  it('gives a move the shared rank, once the model has left its old tie behind', () => {
+    const prev = board(['a', 90], ['b', 80], ['c', 80], ['d', 70]);
+    const curr = board(['a', 90], ['d', 85], ['b', 80], ['c', 80]);
+    // b and c go from "2nd to 3rd" to "3rd to 4th": the ranges overlap.
+    expect(diffSnapshots(prev, curr).rank_changes).toEqual(['d: #4 → #2 ↑']);
+  });
+
+  it('still reports a new model that enters the top 5 in a tie', () => {
+    const prev = board(['a', 90], ['b', 80]);
+    const curr = board(['a', 90], ['b', 80], ['new', 80]);
+    expect(diffSnapshots(prev, curr).new_top_5).toEqual(['new']);
+  });
+});
+
 describe('diffSnapshots with duplicate model_id', () => {
   const dup = [
     { model_id: 'a', rank: 1, score: 90 },

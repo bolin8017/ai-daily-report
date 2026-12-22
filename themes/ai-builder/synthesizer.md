@@ -57,7 +57,7 @@ Raw staging (for cross-source synthesis when curated isn't enough):
 - `data/staging/arxiv.json` — recent arXiv keyword matches (cs.AI / cs.CL / cs.LG / cs.IR / cs.CV, plus storage and systems categories) and HF Daily Papers. Each arXiv item's `published` is the arXiv **announcement** date, NOT the submission date: arXiv announces in daily batches, so most items share the *same* timestamp even though the work was often posted days earlier. A shared `published` is therefore **not** evidence of a "same-day" cluster or a research surge. Treat arxiv.json as a rolling pool of recent papers — never write that papers "dropped today", and never frame same-`published` papers as a temporal signal.
 
 Bounded cross-day context:
-- `data/staging/report-context.md` — local-only Hermes Wiki context selected for today's curated evidence, plus this brief's own past predictions that are due for resolution today. Use it to avoid forgetting tracked themes and do-not-repeat warnings. Do not read the full Wiki.
+- `data/staging/report-context.md` — a digest of today's curated evidence, this brief's own past predictions that are due for resolution today, and do-not-repeat warnings.
 
 Recency (computed in code — do NOT do date math yourself):
 - `data/staging/source-ages.json` — each source URL's age in days (today − publish date). Use this for recency / "this-week" judgements; NEVER compute or infer dates yourself.
@@ -152,7 +152,7 @@ Answer `"unclear"` whenever neither the evidence nor today's material settles th
 
 ## Cross-day context handling
 
-Do not update persistent memory in this stage. Cross-day state is maintained by Hermes Wiki outside the public data branch; this stage only consumes the bounded `data/staging/report-context.md` snapshot generated before synthesis.
+Do not update persistent memory in this stage. Cross-day state is kept by the pipeline; this stage only consumes the bounded `data/staging/report-context.md` snapshot generated before synthesis.
 
 ## Stable id discipline
 

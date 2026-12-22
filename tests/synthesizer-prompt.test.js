@@ -58,7 +58,7 @@ describe('build-synthesizer-prompt', () => {
       qualityPath: 'themes/ai-builder/quality.md',
     });
 
-    expect(prompt).toContain('Cross-day state is maintained by Hermes Wiki');
+    expect(prompt).not.toContain('Hermes Wiki');
     expect(prompt).not.toContain('data/memory.json');
     expect(prompt).not.toContain('"schema_version": 2');
     expect(prompt).not.toContain('shipped / pulse / market / tech sections copied verbatim');

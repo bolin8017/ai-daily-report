@@ -47,10 +47,7 @@ export const STAGES = [
     outputs: ['report-context.md'],
     satisfiedCheck: 'fresh-outputs',
     command: ['bash', 'scripts/context.sh'],
-    // The context build is deterministic, but it does live Wiki filesystem IO
-    // (read + archive write) — a transient mount blip is exactly what one
-    // bounded retry fixes, and without it a required stage kills the day.
-    recovery: 'retry-self',
+    recovery: 'none', // local files only; the evidence lookup is fail-soft, so a re-run yields the same result
   },
   {
     id: 'synthesize',
