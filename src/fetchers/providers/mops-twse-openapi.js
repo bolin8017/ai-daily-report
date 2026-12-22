@@ -55,6 +55,9 @@ const UNIT = { 仟: 1e3, 千: 1e3, 佰萬: 1e6, 百萬: 1e6 };
 // Group 1 is whatever names a currency right before the number, known or not.
 const AMOUNT_RE =
   /([\u4e00-\u9fff]{1,3}[幣圓元盾銖鎊]|美金|[A-Z]{2,3}\$?)?\s*(\d{1,3}(?:,\d{3})+|\d{5,})(\.\d+)?\s*(仟|千|佰萬|百萬)?元/g;
+// A foreign currency named earlier in the same clause, with no number between.
+const FOREIGN_BEFORE_RE =
+  /(?:美[金元]|歐元|英鎊|日[圓元幣]|人民幣|港[幣元]|韓[元圜]|馬幣|令吉|泰銖|盾|新加坡幣|星幣|澳幣|US\$|USD|EUR|GBP|JPY|CNY|RMB|HKD|KRW|MYR|THB|VND|SGD|AUD)[^\d，。；：、,;:()（）\n]*$/;
 const round2 = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US');
 
 /**
@@ -62,12 +65,14 @@ const round2 = (n) => (Math.round(n * 100) / 100).toLocaleString('en-US');
  * amounts in 仟元 (thousands) or plain 元 while the brief writes 億元, and that
  * conversion is not left to the curator model: on 2026-12-19 it turned
  * 10,683,729仟元 (106.84 億元) into 1,068 億元. A currency other than TWD / USD
- * is left as filed, and so is a number whose unit stands apart from it.
+ * is left as filed, and so is a number whose unit or foreign currency stands
+ * apart from it.
  * @param {string} text
  * @returns {string}
  */
 export function annotateAmounts(text) {
-  return text.replace(AMOUNT_RE, (match, currency, int, frac, unit) => {
+  return text.replace(AMOUNT_RE, (match, currency, int, frac, unit, offset) => {
+    if (!currency && FOREIGN_BEFORE_RE.test(text.slice(0, offset))) return match;
     const usd = /(美金|美元|US\$|USD)$/.test(currency ?? '');
     if (currency && !usd && !/([台臺]幣|NT\$|NTD|TWD)$/.test(currency)) return match;
     const value = Number(int.replaceAll(',', '') + (frac ?? '')) * (UNIT[unit] ?? 1);
@@ -100,8 +105,10 @@ function normalizeDisclosure(row) {
     basis: row.符合條款 ?? null,
     fact_date: rocToIso(row.事實發生日),
     detail: annotateAmounts(row.說明 ?? ''),
-    // MOPS (公開資訊觀測站) hosts both 上市 and 上櫃 disclosures.
-    url: `https://mops.twse.com.tw/mops/web/t05st01?co_id=${ticker}`,
+    // The company's page on MOPS (公開資訊觀測站, both 上市 and 上櫃), which lists
+    // its recent filings; a single filing has no address of its own. The code
+    // sits before the `#` because normalizeItemUrl drops the fragment.
+    url: `https://mops.twse.com.tw/mops/?companyId=${ticker}#/web/t146sb05`,
   };
 }
 

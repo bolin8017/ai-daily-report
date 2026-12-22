@@ -3,6 +3,7 @@ import {
   annotateAmounts,
   mopsTwseOpenapiProvider,
 } from '../src/fetchers/providers/mops-twse-openapi.js';
+import { normalizeItemUrl } from '../src/lib/seen-items.js';
 
 describe('annotateAmounts', () => {
   it.each([
@@ -25,10 +26,23 @@ describe('annotateAmounts', () => {
     '人民幣50,000仟元',
     '總金額為馬幣50,000仟元',
     'SGD 50,000仟元',
+    // The currency is named, but not right before the number: which one the
+    // figure is in cannot be read off reliably, so no 億元 is put next to it.
+    '美金約5,000,000元',
+    '人民幣總額不超過50,000仟元',
     '交易總金額（元）：323,259,473',
     '事實發生日:115/12/18',
   ])('leaves %s as filed', (text) => {
     expect(annotateAmounts(text)).toBe(text);
+  });
+
+  it('does not carry a foreign currency into the next clause or past a number', () => {
+    expect(annotateAmounts('以美元計價；總金額50,000仟元')).toBe(
+      '以美元計價；總金額50,000仟元（即 5,000 萬元）',
+    );
+    expect(annotateAmounts('美金10元，合計50,000仟元')).toBe(
+      '美金10元，合計50,000仟元（即 5,000 萬元）',
+    );
   });
 
   it('annotates each amount of a mixed sentence on its own', () => {
@@ -51,5 +65,24 @@ describe('mopsTwseOpenapiProvider', () => {
     }));
     const { items } = await mopsTwseOpenapiProvider({}, {});
     expect(items[0].detail).toBe('擬新增新台幣10,683,729仟元（即 106.84 億元）');
+  });
+
+  // MOPS dropped /mops/web/t05st01?co_id= for a single-page app; every link of
+  // the 75 reports up to 2026-12-22 led to its home page. This address opens the
+  // company's page with its recent filings (checked in a browser 2026-12-22).
+  it("links a filing to its company's page, distinct per company", async () => {
+    vi.stubGlobal('fetch', async (url) => ({
+      ok: true,
+      json: async () =>
+        url.includes('twse')
+          ? [{ 公司代號: '3711', 公司名稱: '日月光投控' }]
+          : [{ SecuritiesCompanyCode: '8299', CompanyName: '群聯' }],
+    }));
+    const { items } = await mopsTwseOpenapiProvider({}, {});
+    expect(items.map((i) => i.url)).toEqual([
+      'https://mops.twse.com.tw/mops/?companyId=3711#/web/t146sb05',
+      'https://mops.twse.com.tw/mops/?companyId=8299#/web/t146sb05',
+    ]);
+    expect(new Set(items.map((i) => normalizeItemUrl(i.url))).size).toBe(2);
   });
 });
