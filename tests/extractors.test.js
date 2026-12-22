@@ -27,6 +27,24 @@ describe('markdown extractors', () => {
     expect(items[0].source).toBe('simon');
   });
 
+  // Captured 2026-12-22: the redesigned anthropic.com/news lists posts as table
+  // rows, which the extractor read as 0 items on both cloud tiers.
+  it.each(['jina', 'firecrawl'])('rss-post reads list-row headings (%s)', async (tier) => {
+    const md = await fixture(`rss-post-anthropic-${tier}`);
+    const items = Extractors['rss-post'](md, {
+      sourceUrl: 'https://www.anthropic.com/news',
+      sourceName: 'anthropic-news',
+    });
+    // Firecrawl keeps the page's non-breaking spaces ("Opus\u00a05.6").
+    expect(items.map((i) => i.title.replace(/\s/g, ' '))).toEqual([
+      'Piloting a speed limit on AI self-improvement',
+      'Updating Claude’s constitution',
+      'Introducing Claude Opus 5.6 and Claude Sonnet 5.6',
+      'Expanding our safeguards on AI research',
+    ]);
+    expect(items[2].url).toBe('https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6');
+  });
+
   it('repo-card extracts trending repos', async () => {
     const md = await fixture('repo-card');
     const items = Extractors['repo-card'](md);
