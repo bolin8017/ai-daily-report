@@ -8,9 +8,12 @@
 
 import { realpathSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { jsonrepair } from 'jsonrepair';
+import { ACTIVE_THEME } from '../lib/config.js';
 import * as discoveries from './discoveries.js';
+import { groundSection } from './ground-items.js';
 import * as market from './market.js';
 import * as pulse from './pulse.js';
 import * as tech from './tech.js';
@@ -57,10 +60,11 @@ export function dropBlankItems(curated) {
 
 /**
  * Parse (repairing if needed), validate against the section's schema, drop
- * blank items, and write the normalized JSON back in place.
+ * blank items, take each item's url and source from its staging record, and
+ * write the normalized JSON back in place.
  *
  * @param {string} section 'discoveries' | 'pulse' | 'market' | 'tech'
- * @param {string} filePath
+ * @param {string} filePath `<staging>/curated/<section>.json`
  * @returns {Promise<{items: number, repaired: boolean, blank: number}>}
  */
 export async function validateOutputFile(section, filePath) {
@@ -69,7 +73,17 @@ export async function validateOutputFile(section, filePath) {
   const raw = await readFile(filePath, 'utf8');
   const { data, repaired } = parseWithRepair(raw);
   const { curated, blank } = dropBlankItems(mod.validate(data));
-  await writeFile(filePath, JSON.stringify(curated, null, 2));
+  const grounded = await groundSection(section, curated, {
+    stagingDir: join(dirname(filePath), '..'),
+    theme: ACTIVE_THEME,
+  });
+  for (const line of grounded.fixed) {
+    console.error(`[curate.sh] ${section}: url corrected from staging: ${line}`);
+  }
+  for (const line of grounded.unknown) {
+    console.error(`[curate.sh] ${section}: WARN url and title in no staging record: ${line}`);
+  }
+  await writeFile(filePath, JSON.stringify(grounded.curated, null, 2));
   return { items: Object.values(curated).flat().length, repaired, blank };
 }
 
