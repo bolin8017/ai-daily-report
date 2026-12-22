@@ -204,15 +204,16 @@ describe('synthesize.sh', () => {
     expect(r.stdout).toMatch(/editorial validates against EditorialSchema/);
   });
 
-  // The repo's CLAUDE.md is developer documentation; keeping it out of the
-  // synthesizer's context saves ~18K input tokens a call.
-  it("excludes the repo's CLAUDE.md from the claude call", () => {
+  // The repo's CLAUDE.md is developer documentation (~18K input tokens a call)
+  // and the operator's user-level one holds coding-agent rules (~4K).
+  it("excludes the repo's and the operator's CLAUDE.md from the claude call", () => {
     run('synthesize.sh', { MOCK_EDITORIAL: VALID_EDITORIAL });
     const call = fs
       .readFileSync(sb.log, 'utf8')
       .split('\n')
       .find((l) => l.startsWith('claude '));
-    expect(call).toContain(`"claudeMdExcludes":["${sb.root}/CLAUDE.md"]`);
+    const configDir = process.env.CLAUDE_CONFIG_DIR ?? `${process.env.HOME}/.claude`;
+    expect(call).toContain(`"claudeMdExcludes":["${sb.root}/CLAUDE.md","${configDir}/CLAUDE.md"]`);
   });
 
   // The prompt inlines untrusted feed text and the reply is published, so the

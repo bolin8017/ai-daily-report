@@ -21,8 +21,8 @@ CURATED_DIR="${CURATED_DIR:-${STAGING_DIR}/curated}"
 FALLBACK_MODEL="${SYNTH_FALLBACK_MODEL:-sonnet}"
 # Lean-context flags: see curate.sh — --bare drops auth in our env, so use
 # --strict-mcp-config (keeps auth + tools).
-# claudeMdExcludes drops this repo's CLAUDE.md (developer docs, ~18K tokens)
-# from the model's context; the user-level instructions still load. See curate.sh.
+# claudeMdExcludes drops this repo's CLAUDE.md and the operator's user-level one
+# from the model's context. See llm-settings.sh.
 # The settings JSON (claudeMdExcludes + the secrets deny-list) is shared by all
 # three LLM stage scripts: see llm-settings.sh.
 # shellcheck source=/dev/null
