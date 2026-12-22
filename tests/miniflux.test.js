@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assessFeedHealth,
   feedHealthNote,
+  fetchMinifluxEntries,
   fetchMinifluxFeedHealth,
   normalizeEntries,
 } from '../src/fetchers/miniflux.js';
@@ -25,6 +26,41 @@ const ENTRIES = [
     feed: { title: 'not-a-registry-source', feed_url: 'https://other.com/feed' },
   },
 ];
+
+describe('fetchMinifluxEntries — how far back it pulls', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // The pull stopped at 16 days while four sources have a 30-day window
+  // (review 2026-12-22, col-14).
+  it('keeps each source as far back as its own recency window', async () => {
+    const daysAgo = (d) => new Date(Date.now() - d * 86_400_000).toISOString();
+    const post = (source, days) => ({
+      title: `${source} ${days}`,
+      url: `https://x.test/${source}/${days}`,
+      published_at: daysAgo(days),
+      feed: { title: source },
+    });
+    const entries = [
+      post('directx-blog', 29),
+      post('directx-blog', 40),
+      post('ithome', 15),
+      post('ithome', 29),
+    ];
+    let after;
+    vi.stubGlobal('fetch', async (url) => {
+      after = Number(new URL(url).searchParams.get('published_after'));
+      return { ok: true, json: async () => ({ total: entries.length, entries }) };
+    });
+    const { items } = await fetchMinifluxEntries({
+      baseUrl: 'http://miniflux.test',
+      authHeaders: { 'X-Auth-Token': 't' },
+      knownSources: new Set(['directx-blog', 'ithome']),
+    });
+    expect((Date.now() / 1000 - after) / 86_400).toBeGreaterThanOrEqual(30);
+    expect(items.map((i) => i.title)).toEqual(['directx-blog 29', 'ithome 15']);
+    expect(items.map((i) => i.rank)).toEqual([1, 2]);
+  });
+});
 
 describe('normalizeEntries', () => {
   it('maps feed.title -> source id, strips HTML, keeps section-condense fields', () => {

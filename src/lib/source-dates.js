@@ -10,10 +10,16 @@
 // "appeared in trending today" date, so dating them would mis-flag a
 // legitimately-trending older repo.
 
+const TZ = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
+
+// The day in the report's timezone, which is what "today" is everywhere else.
+// A bare date carries no time to convert and is taken as it stands.
 function normalizeIsoDate(value) {
   if (typeof value !== 'string') return null;
-  const m = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+  const day = value.match(/^\d{4}-\d{2}-\d{2}/)?.[0];
+  if (!day) return null;
+  const at = value.length > day.length ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(at) ? day : new Date(at).toLocaleDateString('sv-SE', { timeZone: TZ });
 }
 
 /**
