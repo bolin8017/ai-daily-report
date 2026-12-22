@@ -1,5 +1,5 @@
-// Prediction ledger: every `signals.predictions` entry a report has issued,
-// and how it was later resolved. Before it existed the synthesizer never saw
+// Prediction ledger: every `signals.predictions` entry a report has issued, and
+// its contrarian call, and how each was later resolved. Before it existed the synthesizer never saw
 // its past predictions, so none was ever marked right or wrong.
 //
 // Shape: { updated: "<YYYY-MM-DD of the last published run>", predictions: [entry] }.
@@ -53,6 +53,7 @@ const UNJUDGED_NOTE = {
   expired_unjudged: `Not judged within ${STALE_AFTER_DAYS} days of its resolution date.`,
 };
 // New predictions a report may issue per day; the rest are dropped at merge.
+// The contrarian call, at most one a day, comes on top.
 export const MAX_NEW_PREDICTIONS = 3;
 // A due prediction answered `unclear` stays open and is offered again, but
 // only this many times (on separate days) before it is closed as `unclear`.
@@ -83,16 +84,28 @@ export const PredictionLedgerSchema = z.object({
   predictions: z.array(PredictionEntry),
 });
 
+// The contrarian call as a prediction. How to check it goes into the text, the
+// one field the synthesizer and the evidence lookup judge it by. Its date is
+// optional in the schema; without a real one nothing could ever fall due.
+function contrarianAsPrediction(call) {
+  if (typeof call?.title !== 'string' || !DATE_RE.test(call.resolution_date ?? '')) return [];
+  const check = call.verification ? `（驗證方式：${call.verification}）` : '';
+  const { id = 'contrarian', resolution_date } = call;
+  return [{ id, text: `唱反調：${call.title}${check}`, resolution_date }];
+}
+
 /**
- * Ledger entries for the predictions one report issued (first occurrence of an
- * id wins; an entry without an id or text is skipped).
+ * Ledger entries for the predictions one report issued, its contrarian call last
+ * (first occurrence of an id wins; an entry without an id or text is skipped).
  * @param {object} signals a report's or editorial's `signals` block
  * @param {string} date YYYY-MM-DD the report date
+ * @param {number} [cap] how many predictions to keep, the contrarian call aside
  * @returns {object[]}
  */
-export function entriesFromSignals(signals, date) {
+export function entriesFromSignals(signals, date, cap = Number.POSITIVE_INFINITY) {
   const out = new Map();
-  for (const p of Array.isArray(signals?.predictions) ? signals.predictions : []) {
+  const predictions = Array.isArray(signals?.predictions) ? signals.predictions : [];
+  for (const p of [...predictions.slice(0, cap), ...contrarianAsPrediction(signals?.contrarian)]) {
     if (typeof p?.id !== 'string' || typeof p.text !== 'string') continue;
     const id = `${date}:${p.id}`;
     if (out.has(id)) continue;
@@ -226,7 +239,7 @@ export function applyDay(entries, signals, date) {
   }
   const expiring = next.filter((e) => e.status === 'pending' && isPastWindow(e, date));
   for (const e of expiring) closePastWindow(e, date);
-  next.push(...entriesFromSignals(signals, date).slice(0, MAX_NEW_PREDICTIONS));
+  next.push(...entriesFromSignals(signals, date, MAX_NEW_PREDICTIONS));
   return {
     entries: next,
     resolved,

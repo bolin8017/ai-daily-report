@@ -90,6 +90,53 @@ describe('entriesFromSignals', () => {
   });
 });
 
+// The card prints a deadline and how to check it; 9 had passed with nobody
+// looking (review 2026-12-22, rpt-28).
+describe('the contrarian call', () => {
+  const call = {
+    id: 'contrarian-nanya',
+    title: '南亞科 12 月營收仍會月增',
+    verification: '查公開資訊觀測站：高於 11 月算命中。',
+    resolution_date: '2027-01-10',
+  };
+
+  it('is a ledger entry like any prediction, with how to check it in the text', () => {
+    expect(entriesFromSignals({ contrarian: call }, '2026-12-14')).toEqual([
+      expect.objectContaining({
+        id: '2026-12-14:contrarian-nanya',
+        text: '唱反調：南亞科 12 月營收仍會月增（驗證方式：查公開資訊觀測站：高於 11 月算命中。）',
+        resolution_date: '2027-01-10',
+        status: 'pending',
+      }),
+    ]);
+  });
+
+  it('does without an id or a verification, but not without a real date', () => {
+    const { id, verification, ...bare } = call;
+    expect(entriesFromSignals({ contrarian: bare }, '2026-12-14')[0]).toMatchObject({
+      id: '2026-12-14:contrarian',
+      text: '唱反調：南亞科 12 月營收仍會月增',
+    });
+    for (const resolution_date of [undefined, 'Q1 2027']) {
+      expect(
+        entriesFromSignals({ contrarian: { ...call, resolution_date } }, '2026-12-14'),
+      ).toEqual([]);
+    }
+  });
+
+  it('comes on top of the daily cap and is judged when it falls due', () => {
+    const predictions = Array.from({ length: MAX_NEW_PREDICTIONS + 2 }, (_, i) =>
+      pred(`p${i}`, '2027-06-01'),
+    );
+    const day1 = applyDay([], { predictions, contrarian: call }, '2026-12-14').entries;
+    expect(day1).toHaveLength(MAX_NEW_PREDICTIONS + 1);
+    const verdict = { id: '2026-12-14:contrarian-nanya', status: 'hit', note: '月增 3%。' };
+    const day2 = applyDay(day1, { prediction_updates: [verdict] }, '2027-01-11');
+    expect(day2.resolved).toEqual([expect.objectContaining({ id: verdict.id, status: 'hit' })]);
+    expect(day2.scoreboard).toMatchObject({ hit: 1, pending: MAX_NEW_PREDICTIONS });
+  });
+});
+
 describe('selectDue', () => {
   it('offers only pending predictions whose date is over, oldest first, capped', () => {
     const entries = [

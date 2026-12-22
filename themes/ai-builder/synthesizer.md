@@ -126,6 +126,8 @@ Use the same `SignalItem` field names as `focus`: `id`, `title`, `body`, `mechan
 
 Falsifiable binary prediction against consensus. Use exactly these `SignalItem` keys: `id`, `title`, `body` (the argument), `resolution_date` (string, ISO YYYY-MM-DD), `verification` (how to check it: which source, what counts as right or wrong), and `source_links` (stable curated ids). Do not invent other key names such as `claim`, `prediction` or `status`.
 
+It is judged on its `resolution_date` and scored in public together with the predictions below, from `title` and `verification` alone. So `title` states the claim itself, `resolution_date` follows the same rule as a prediction's, and `verification` names one source and one threshold.
+
 ## `signals.predictions` (at most 3 entries)
 
 Binary predictions. Each **must** have `resolution_date` (ISO YYYY-MM-DD) — schema-enforced. Pipeline aborts if missing. The `resolution_date` must be the date on which the outcome is actually expected to be knowable — the scheduled release, filing, earnings call or leaderboard snapshot the prediction turns on — never a default month-end or quarter-end; a prediction that is not judged within two weeks of its date is closed unjudged.
