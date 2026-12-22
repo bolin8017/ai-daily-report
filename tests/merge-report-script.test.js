@@ -1,6 +1,6 @@
 // Shell-level integration tests for scripts/merge-report.sh. The real script
 // runs in a tmp sandbox that symlinks src/ and themes/ back to the repo, so the
-// merge is real while data/reports/ and the seen-repos ledger stay throwaway.
+// merge is real while data/reports/ and the ledgers stay throwaway.
 // `dirname "$0"` does not resolve symlinks, so the script's own `cd ..` lands
 // in the sandbox and every cwd-relative path it writes follows.
 //
@@ -22,7 +22,7 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const DATE = '2026-01-15';
 
 // Minimal inputs that compose into a valid report — same shape as merge.test.js's
-// fixtures. The discoveries pick is what gives appendSeen something to record.
+// fixtures.
 const EDITORIAL = {
   schema_version: '2.1-editorial',
   date: DATE,
@@ -88,8 +88,6 @@ function makeSandbox() {
   return {
     root,
     staging,
-    ledger: path.join(root, 'data', 'seen-repos.json'),
-    itemsLedger: path.join(root, 'data', 'seen-items.json'),
     predictions: path.join(root, 'data', 'predictions.json'),
     predictionsNext: path.join(staging, 'predictions.next.json'),
   };
@@ -118,8 +116,7 @@ afterEach(() => {
 });
 
 describe('merge-report.sh', () => {
-  it('composes a valid report and records the day picks in the ledger', () => {
-    fs.writeFileSync(sb.ledger, '[]');
+  it('composes a valid report', () => {
     const r = runMerge();
     expect(r.stderr).not.toMatch(/syntax error/);
     expect(r.status).toBe(0);
@@ -128,11 +125,6 @@ describe('merge-report.sh', () => {
     expect(report.schema_version).toBe(2.1);
     expect(report.date).toBe(DATE);
     expect(report.discoveries.rising).toHaveLength(1);
-
-    expect(r.stdout).toMatch(/seen-repos \+1/);
-    expect(JSON.parse(fs.readFileSync(sb.ledger, 'utf8'))).toEqual([
-      { repo: 'foo/bar', first_shown: DATE, stars_at_show: 0 },
-    ]);
   });
 
   it('says so when the editorial carries another date, and uses the run date', () => {
@@ -144,60 +136,20 @@ describe('merge-report.sh', () => {
     expect(readReport().date).toBe(DATE);
   });
 
-  // The branch that carried the apostrophe. #169 made appendSeen refuse to write
-  // when the prior ledger cannot be read (an unreadable local file with no
-  // readable data branch, e.g. a fresh host), and the report must still be
-  // written — losing a day of dedup entries is the cheap side, losing the report
-  // is not. The sandbox is not a git repo, so the data-branch read fails too.
-  it('still writes the report when the seen-repos ledger is unreadable', () => {
-    fs.writeFileSync(sb.ledger, 'not json');
-    const r = runMerge();
-    expect(r.stderr).not.toMatch(/syntax error/);
-    expect(r.status).toBe(0);
-
-    expect(readReport().discoveries.rising).toHaveLength(1);
-    expect(r.stderr).toMatch(/seen-repos ledger NOT updated/);
-    // Refused rather than reset: the unreadable file is left exactly as found.
-    expect(fs.readFileSync(sb.ledger, 'utf8')).toBe('not json');
-  });
-
-  // rpt-1: the url ledger for pulse / market / tech. Its sandbox states mirror
-  // the seen-repos ones — the sandbox is not a git repo, so with no local file
-  // the data branch is unknowable and the write must be refused.
-  it('records the shown urls (benchmarks exempt) and is idempotent on re-merge', () => {
-    fs.writeFileSync(sb.ledger, '[]');
-    fs.writeFileSync(sb.itemsLedger, '{"https://old.dev/x":"2026-01-10"}');
-    const r = runMerge();
-    expect(r.status).toBe(0);
-    expect(r.stdout).toMatch(/seen-items \+1 \(total 2\)/);
-    const after = fs.readFileSync(sb.itemsLedger, 'utf8');
-    expect(JSON.parse(after)).toEqual({
-      'https://a.dev/post': DATE,
-      'https://old.dev/x': '2026-01-10',
-    });
-
-    const again = runMerge();
-    expect(again.status).toBe(0);
-    expect(again.stdout).toMatch(/seen-items \+0 \(total 2\)/);
-    expect(fs.readFileSync(sb.itemsLedger, 'utf8')).toBe(after);
-  });
-
-  it('still writes the report when the seen-items ledger state is unknowable', () => {
-    fs.writeFileSync(sb.ledger, '[]');
-    const r = runMerge();
-    expect(r.stderr).not.toMatch(/syntax error/);
-    expect(r.status).toBe(0);
-    expect(readReport().pulse.hn).toHaveLength(1);
-    expect(r.stderr).toMatch(/seen-items ledger NOT updated/);
-    expect(fs.existsSync(sb.itemsLedger)).toBe(false);
+  // Merge used to record what the report shows. A run that was never published
+  // then held its repos and urls back from later reports (ops-10).
+  it('records nothing as shown: that waits for the publish', () => {
+    expect(runMerge().status).toBe(0);
+    for (const file of ['seen-repos.json', 'seen-items.json']) {
+      expect(fs.existsSync(path.join(sb.root, 'data', file))).toBe(false);
+    }
   });
 
   // The prediction ledger: verdicts on due predictions are applied, an invented
   // id is dropped (not fatal), today's predictions are appended — all staged
   // under staging/ while the published ledger stays byte-identical, so a
-  // rehearsal cannot advance it. run.sh promotes the staged file at publish.
+  // rehearsal cannot advance it. The publish stage promotes the staged file.
   it('stages the prediction ledger and writes resolved items + scoreboard into the report', () => {
-    fs.writeFileSync(sb.ledger, '[]');
     const entry = (id, resolution_date) => ({
       id: `2025-12-01:${id}`,
       issued: '2025-12-01',
@@ -269,7 +221,6 @@ describe('merge-report.sh', () => {
   // The sandbox is not a git repo: with no local ledger the data branch is
   // unknowable, so nothing is staged and the report carries no prediction score.
   it('still writes the report when the prediction ledger state is unknowable', () => {
-    fs.writeFileSync(sb.ledger, '[]');
     const r = runMerge();
     expect(r.status).toBe(0);
     expect(r.stderr).toMatch(/prediction ledger NOT updated/);
@@ -303,7 +254,6 @@ describe('merge-report.sh', () => {
   // expected here — the theme does not exist — but it must be a clean failure,
   // not a bash parse error.
   it('survives a quote in a shell-derived value', () => {
-    fs.writeFileSync(sb.ledger, '[]');
     const r = runMerge({ ACTIVE_THEME: "ai'builder" });
     expect(r.stderr).not.toMatch(/syntax error|unexpected token/);
     expect(r.status).not.toBe(0);

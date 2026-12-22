@@ -319,7 +319,6 @@ export function loadPredictions(
 }
 
 const nextPath = (stagingDir) => join(stagingDir, 'predictions.next.json');
-const backupPath = (stagingDir) => join(stagingDir, 'predictions.prev.json');
 
 /**
  * Stage 4: apply the day's editorial and stage the resulting ledger for the
@@ -353,16 +352,14 @@ export function stagePredictionDay(signals, date, opts = {}) {
 }
 
 /**
- * Publish tail: make the ledger staged for `date` the ledger, keeping the old
- * content for rollbackPredictions. A staged file for another day is ignored.
+ * Stage 5: make the ledger staged for `date` the ledger. A staged file for
+ * another day is ignored.
  * @returns {{promoted: boolean, reason?: string}}
  */
 export function promotePredictions(
   date,
   { ledgerPath = DEFAULT_LEDGER_PATH, stagingDir = DEFAULT_STAGING_DIR } = {},
 ) {
-  // A backup describes one promotion; never let a rollback restore an older one.
-  rmSync(backupPath(stagingDir), { force: true });
   if (!existsSync(nextPath(stagingDir))) return { promoted: false, reason: 'nothing staged' };
   const after = readFileSync(nextPath(stagingDir), 'utf8');
   try {
@@ -373,21 +370,7 @@ export function promotePredictions(
   }
   const before = existsSync(ledgerPath) ? readFileSync(ledgerPath, 'utf8') : null;
   if (after === before) return { promoted: false, reason: 'unchanged' };
-  atomicWriteFileSync(backupPath(stagingDir), JSON.stringify({ ledger: before }));
   mkdirSync(dirname(ledgerPath), { recursive: true });
   atomicWriteFileSync(ledgerPath, after);
   return { promoted: true };
-}
-
-/** Undo the last promotion (its commit failed). No-op when there is none. */
-export function rollbackPredictions({
-  ledgerPath = DEFAULT_LEDGER_PATH,
-  stagingDir = DEFAULT_STAGING_DIR,
-} = {}) {
-  if (!existsSync(backupPath(stagingDir))) return { restored: false };
-  const { ledger } = JSON.parse(readFileSync(backupPath(stagingDir), 'utf8'));
-  if (ledger === null) rmSync(ledgerPath, { force: true });
-  else atomicWriteFileSync(ledgerPath, ledger);
-  rmSync(backupPath(stagingDir), { force: true });
-  return { restored: true };
 }

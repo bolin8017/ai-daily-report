@@ -8,7 +8,7 @@
 // "<YYYY-MM-DD last shown>" }. The title key catches an article its site serves
 // at several addresses (two SK hynix posts took seven slots in December 2026).
 // Lives on the `data`
-// branch (committed with the report), written by Stage 4 (merge),
+// branch (committed with the report), written by Stage 5 (publish),
 // read by Stage 2 (curators/_base.js) to filter the staging inputs.
 //
 // Read order: local file → the data branch via `git show` → cold start. A cold
@@ -144,7 +144,7 @@ export function collectShownKeys(report) {
 /**
  * Drop the items of one staging input (`{ items: [...] }`) that were shown on
  * an earlier day inside the retention window. An entry dated `reportDate`
- * itself filters nothing, so a same-day re-run still sees the picks Stage 4
+ * itself filters nothing, so a same-day re-run still sees the picks Stage 5
  * already recorded for today (the bug #129 fixed for seen-repos).
  * @param {unknown} data parsed staging file
  * @param {Record<string,string>} ledger

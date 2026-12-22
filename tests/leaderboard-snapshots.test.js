@@ -1,14 +1,9 @@
 // tests/leaderboard-snapshots.test.js
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  getPrev,
-  loadSnapshots,
-  promoteSnapshots,
-  rollbackSnapshots,
-} from '../src/lib/leaderboard-snapshots.js';
+import { getPrev, loadSnapshots, promoteSnapshots } from '../src/lib/leaderboard-snapshots.js';
 
 const A = [{ model_id: 'A', rank: 1, score: 90 }];
 const B = [{ model_id: 'B', rank: 1, score: 95 }];
@@ -16,14 +11,13 @@ const X = [{ model_id: 'X', rank: 1, score: 1 }];
 const json = (v) => `${JSON.stringify(v, null, 2)}\n`;
 
 describe('leaderboard-snapshots', () => {
-  let dir, ledgerPath, stagedPath, backupPath, paths;
+  let dir, ledgerPath, stagedPath, paths;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'lb-'));
     ledgerPath = join(dir, 'snap.json');
     stagedPath = join(dir, 'staging', 'next.json');
-    backupPath = join(dir, 'staging', 'prev.json');
     mkdirSync(join(dir, 'staging'));
-    paths = { ledgerPath, stagedPath, backupPath };
+    paths = { ledgerPath, stagedPath };
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -152,48 +146,6 @@ describe('leaderboard-snapshots', () => {
       writeFileSync(stagedPath, json({ bfcl: A }));
       expect(promoteSnapshots(paths).skipped).toMatch(/ledger unreadable/);
       expect(readFileSync(ledgerPath, 'utf8')).toBe('{ not valid json');
-    });
-  });
-
-  // The publish can still fail after promotion (push rejected, network). The
-  // baseline must then go back to the last published state, or the next run
-  // diffs against rankings no reader ever saw.
-  describe('rollbackSnapshots', () => {
-    it('restores the pre-promotion ledger byte for byte', () => {
-      const before = json({ bfcl: A, lmarena: X });
-      writeFileSync(ledgerPath, before);
-      writeFileSync(stagedPath, json({ bfcl: B }));
-      promoteSnapshots(paths);
-      expect(rollbackSnapshots(paths)).toEqual({ restored: true });
-      expect(readFileSync(ledgerPath, 'utf8')).toBe(before);
-    });
-
-    it('removes a ledger that did not exist before the promotion', () => {
-      writeFileSync(stagedPath, json({ bfcl: A }));
-      promoteSnapshots(paths);
-      rollbackSnapshots(paths);
-      expect(existsSync(ledgerPath)).toBe(false);
-    });
-
-    it('is a no-op without a preceding promotion, and after one rollback', () => {
-      writeFileSync(ledgerPath, json({ bfcl: A }));
-      expect(rollbackSnapshots(paths)).toEqual({ restored: false });
-      writeFileSync(stagedPath, json({ bfcl: B }));
-      promoteSnapshots(paths);
-      rollbackSnapshots(paths);
-      expect(rollbackSnapshots(paths)).toEqual({ restored: false });
-      expect(loadSnapshots(ledgerPath)).toEqual({ bfcl: A });
-    });
-
-    // Yesterday's backup must never be what a failed publish restores today.
-    it('does not restore a stale backup when the promotion itself was skipped', () => {
-      writeFileSync(ledgerPath, json({ bfcl: A }));
-      writeFileSync(stagedPath, json({ bfcl: B }));
-      promoteSnapshots(paths); // day N, published: ledger = B
-      rmSync(stagedPath); // day N+1: nothing staged
-      promoteSnapshots(paths);
-      expect(rollbackSnapshots(paths)).toEqual({ restored: false });
-      expect(loadSnapshots(ledgerPath)).toEqual({ bfcl: B });
     });
   });
 });

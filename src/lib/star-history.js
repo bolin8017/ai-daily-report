@@ -1,5 +1,5 @@
 // Per-repo daily star/fork snapshot ledger — the velocity backbone for the
-// 新發現 tab. Lives on the `data` branch (committed by Stage 4 / run.sh),
+// 新發現 tab. Lives on the `data` branch (committed by Stage 5),
 // written by Stage 1 from numbers already in the fetched payloads (zero extra
 // API). Phase 1 only accrues the series; Phase 2 computes velocity from it.
 //
@@ -129,7 +129,7 @@ export function recordSnapshot(
   }
   const { history, provenance } = loadStarHistoryWithProvenance(historyPath, branchRead);
   if (provenance === 'unavailable') {
-    // Writing a today-only ledger here would get committed by Stage 4 and
+    // Writing a today-only ledger here would get committed by Stage 5 and
     // destroy up to RETENTION_DAYS of accrued velocity series. Skipping loses
     // one day of snapshots — the far cheaper side of the asymmetry.
     console.error(

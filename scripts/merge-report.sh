@@ -62,10 +62,7 @@ node --input-type=module -e '
 import {readFileSync, writeFileSync, existsSync, readdirSync} from "node:fs";
 import {composeReport} from "./src/lib/merge.js";
 import {aggregateMeta} from "./src/lib/report-meta.js";
-import {appendSeen} from "./src/lib/seen-repos.js";
-import {recordShown} from "./src/lib/seen-items.js";
 import {stagePredictionDay} from "./src/lib/predictions.js";
-import {canonicalRepoKey} from "./src/lib/repo-key.js";
 
 const EDITORIAL_FILE = process.env.MERGE_EDITORIAL_FILE;
 const CURATED_DIR = process.env.MERGE_CURATED_DIR;
@@ -114,8 +111,8 @@ const meta = aggregateMeta({
 
 // Prediction ledger: apply the verdicts on past predictions + append the new
 // ones, staged under STAGING_DIR for the publish stage to promote (a rehearsal
-// never advances data/predictions.json). Best-effort like the ledgers below:
-// on any failure the report is composed without resolved items or scoreboard.
+// never advances data/predictions.json). Best-effort: on any failure the report
+// is composed without resolved items or scoreboard.
 let predictionDay = null;
 try {
   predictionDay = stagePredictionDay(editorial.signals, DATE, {stagingDir: STAGING_DIR});
@@ -137,35 +134,6 @@ try {
   const report = await composeReport({editorial, date: DATE, curated, themeName: THEME, meta, discoveriesStaging, predictionDay});
   writeFileSync(REPORT_FILE, JSON.stringify(report, null, 2) + "\n");
   console.log("[merge-report] wrote " + REPORT_FILE + " schema_version=" + report.schema_version + (meta ? " meta=yes stages=" + Object.keys(meta.stages || {}).length : " meta=no"));
-  try {
-    const shown = [
-      ...(report.discoveries?.rising ?? []),
-      ...(report.discoveries?.dev_watch ?? []),
-    ].map((p) => ({ repo: canonicalRepoKey(p), stars: p.stars ?? 0 })).filter((p) => p.repo);
-    if (shown.length) {
-      const { added, total, skipped } = appendSeen(shown, DATE);
-      if (skipped) {
-        console.error("[merge-report] WARN: seen-repos ledger NOT updated (prior state unreadable) — report still written; the picks shown today may re-surface tomorrow");
-      } else {
-        console.log("[merge-report] seen-repos +" + added + " (total " + total + ")");
-      }
-    }
-  } catch (e) {
-    console.error("[merge-report] WARN: seen-repos ledger update failed (report still written): " + e.message);
-  }
-  // Cross-day url ledger for pulse / market / tech (rpt-1): record what this
-  // report showed so Stage 2 stops offering it for 30 days. Same contract as
-  // seen-repos above: best-effort, never fails the merge, idempotent on re-merge.
-  try {
-    const { added, total, skipped } = recordShown(report, DATE);
-    if (skipped) {
-      console.error("[merge-report] WARN: seen-items ledger NOT updated (prior state unreadable) — report still written; the urls shown today may be offered again tomorrow");
-    } else {
-      console.log("[merge-report] seen-items +" + added + " (total " + total + ")");
-    }
-  } catch (e) {
-    console.error("[merge-report] WARN: seen-items ledger update failed (report still written): " + e.message);
-  }
 } catch (e) {
   const invalid = e.name === "ZodError";
   const cause = invalid
