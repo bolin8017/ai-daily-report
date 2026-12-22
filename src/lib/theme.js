@@ -1,7 +1,7 @@
 // Theme loader — resolves theme.yaml + section manifests for the pipeline.
 //
-// Activated when FEATURE_THEME_BUNDLE=1. Callers pass the theme name
-// (typically from ACTIVE_THEME env, default "ai-builder").
+// Callers pass the theme name (typically from ACTIVE_THEME env, default
+// "ai-builder").
 //
 // Returns objects with absolute paths so downstream scripts and Node
 // modules can read prompts / import schemas without re-resolving paths.
