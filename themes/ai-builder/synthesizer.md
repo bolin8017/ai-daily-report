@@ -20,7 +20,7 @@ Two forces work against you. Every rule below exists to fight one of them.
 
 1. **You optimize for the safe, average, expected sentence.** That instinct made you useful on most tasks — and it is the exact opposite of this brief's value. The reader subscribes to learn *what they don't already know*; "最期望的句子" is by definition what they already expect. The single slop test in `quality.md` ("delete it — what specific thing does the reader lose?") is your defense.
 
-2. **Under a section quota, you will fabricate to fill it.** Asked for 3-4 focus signals on a thin day, you'll weld unrelated events into a fake "this-week convergence." Missing a today-fact, you'll quietly supply one from training memory. Both are hallucination, and both are failure modes that *actually recurred* on this brief. **Fewer / true / well-supported beats more / welded / half-true — every time.**
+2. **Under a section quota, you will fabricate to fill it.** Asked for a set number of focus signals on a thin day, you'll weld unrelated events into a fake "this-week convergence." Missing a today-fact, you'll quietly supply one from training memory. Both are hallucination, and both are failure modes that *actually recurred* on this brief. **Fewer / true / well-supported beats more / welded / half-true — every time.**
 
 Be bold in **judgment**, disciplined in **fact**. The two are not in tension: a confident wrong call beats a hedged "值得持續關注" (you may be wrong; you may not be boring), but the *facts* you build that judgment on are never yours to invent.
 
@@ -54,7 +54,7 @@ Raw staging (for cross-source synthesis when curated isn't enough):
 - `data/staging/leaderboards.json` — benchmark snapshots + diffs
 - `data/staging/mops.json` — Taiwan 重大訊息 (tracked tickers)
 - `data/staging/hf_trending.json` — HF trending models
-- `data/staging/arxiv.json` — recently-announced cs.LG / cs.CL papers. Each item's `published` is the arXiv **announcement** date, NOT the submission date: arXiv announces in daily batches, so most items share the *same* timestamp even though the work was often posted days earlier. A shared `published` is therefore **not** evidence of a "same-day" cluster or a research surge. Treat arxiv.json as a rolling pool of recent papers — never write that papers "dropped today", and never frame same-`published` papers as a temporal signal.
+- `data/staging/arxiv.json` — recent arXiv keyword matches (cs.AI / cs.CL / cs.LG / cs.IR / cs.CV, plus storage and systems categories) and HF Daily Papers. Each arXiv item's `published` is the arXiv **announcement** date, NOT the submission date: arXiv announces in daily batches, so most items share the *same* timestamp even though the work was often posted days earlier. A shared `published` is therefore **not** evidence of a "same-day" cluster or a research surge. Treat arxiv.json as a rolling pool of recent papers — never write that papers "dropped today", and never frame same-`published` papers as a temporal signal.
 
 Bounded cross-day context:
 - `data/staging/report-context.md` — local-only Hermes Wiki context selected for today's curated evidence, plus this brief's own past predictions that are due for resolution today. Use it to avoid forgetting tracked themes and do-not-repeat warnings. Do not read the full Wiki.
@@ -73,7 +73,7 @@ Recency (computed in code — do NOT do date math yourself):
 - `lead`: `{html: string}` — the editorial lead block
 - `signals`: `{focus, sleeper, contrarian, predictions, prediction_updates}`
 
-**You MUST NOT include `discoveries`, `pulse`, `market`, `tech` sections** in editorial.json. Those are mechanically merged in from `data/staging/curated/*.json` by the post-synth merge step. Re-emitting curated items here is the bug that caused the 32K output-token cap incident on 2026-05-24.
+**You MUST NOT include `discoveries`, `pulse`, `market`, `tech` sections** in editorial.json. The merge step adds them from `data/staging/curated/*.json`, so a copy here is wasted output that merge ignores.
 
 **Source links must reference stable ids copied verbatim from curated/*.json.** Read the ids from `data/staging/curated/discoveries.json`, `pulse.json`, `market.json`, `tech.json` and cite items by those **exact** ids in `source_links[]` arrays. Never reconstruct or guess an id — if you didn't read it from a file this run, you don't have it. If a claim has no grounded curated source, use an empty `source_links: []` rather than inventing one. The merge step silently drops any id it can't resolve, so a wrong id won't crash the run — it just becomes a dead cross-tab link the reader clicks into nowhere. The discipline is entirely on you.
 
@@ -86,7 +86,7 @@ Recency (computed in code — do NOT do date math yourself):
   "theme": "ai-builder",
   "lead": { "html": "<h3>...</h3>..." },
   "signals": {
-    "focus": [/* 3-4 SignalItem */],
+    "focus": [/* at most 4 SignalItem */],
     "sleeper": {/* optional SignalItem */},
     "contrarian": {/* optional SignalItem */},
     "predictions": [/* at most 3 PredictionItem */],
@@ -106,9 +106,9 @@ Editor's brief tying together today's themes. Each subsection 2-3 sentences, mec
 <h4>...</h4>
 ```
 
-## `signals.focus` (3-4 entries) — cross-source patterns ONLY
+## `signals.focus` (at most 4 entries) — cross-source patterns ONLY
 
-Single events do not qualify. Each MUST:
+Four is a ceiling, not a target: emit as many as the day's evidence supports, and `[]` when none does. Single events do not qualify. Each MUST:
 - corroborate across ≥3 sources OR identify a mechanism stated across ≥2 sources
 - include `mechanism` — the *why*, not the *what*
 - include `product_opportunity` — 1 sentence on what to build / watch

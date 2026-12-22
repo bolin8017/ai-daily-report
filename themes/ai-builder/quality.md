@@ -34,23 +34,20 @@ Read the synthesizer prompt first (job, reader, grounding contract, per-section 
 
 6. **Kebab-case identifier 洩漏到 prose**。如果你的 prose 出現 `arc-something-something` / `topic-xxx-xxx` / `thread-xxx` / `pred-xxx-N` 這種 kebab-case slug，代表你把內部 id 系統的 slug 直接貼到讀者眼前，這是讀者 1 秒認出「這是 LLM 產出」的 red flag。
 
-**哪些欄位算 "prose"（禁止 kebab-case slug）**：任何 template 會 render 成人類可讀文字的欄位，包括但不限於：
-- `.lead.html`（整段 HTML prose）
-- `.signals[].title` / `.signals[].body` / `.signals[].evidence` / `.signals[].product_opportunity` ← **上一版 v2 iteration 在 `.signals[].body` 漏掉了這條規則**
-- `.contrarian.body` / `.contrarian.rationale` / `.contrarian.claim`
-- `.sleeper.description` / `.sleeper.body` / `.sleeper.why_asymmetric` / `.sleeper.commercial_path`
-- `.discoveries.rising[].name` / `.discoveries.rising[].relevance`
-- `.discoveries.dev_watch[].name` / `.discoveries.dev_watch[].relevance`
-- `.predictions[].text`
+**哪些欄位算 "prose"（禁止 kebab-case slug）**：你寫的、讀者看得到的每一段文字：
+- `lead.html`（整段 HTML prose）
+- `signals.focus[]` / `signals.sleeper` / `signals.contrarian` 的 `title`、`body`、`mechanism`、`evidence`、`product_opportunity`、`verification`
+- `signals.predictions[]` 的 `text`、`rationale`
+- `signals.prediction_updates[]` 的 `note`
 
 **哪些欄位算 "metadata"（允許 kebab-case slug）**：
-- `.predictions[].id` — 預測自己的 id
+- 各項目自己的 `id`
 - `source_links` 裡引用 curated 項目用的 stable id（如 `discoveries.rising.0:...`）— 只在 source_links 用，不進 prose
 
-**具體 v2 失敗案例**：上一版 iteration v2 的某個 signal body 寫了：
+**例子**。不要這樣寫：
 > 「昨天 arc-platform-deplatforming 剛 emerging，今天升到 episode 2...」
 
-這是錯的。正確寫法是用該 arc 在 report context 裡的人類可讀描述替代：
+要用該 arc 在 report context 裡的人類可讀描述替代：
 > 「昨天『OSS 供應鏈風險：從程式碼擴張到平台撤權』這條 pattern 剛 emerging，今天升到 episode 2...」
 
 **檢查紀律**：寫完每個 prose 欄位，mentally grep 一遍 `arc-` / `topic-` / `thread-` / `pred-` prefix。任何命中 = 用對應 arc / topic / prediction 的人類可讀 title 替換。不要偷懶用 `<arc title here>` 這類 placeholder，必須是讀者能直接讀懂的中文短語。
@@ -103,7 +100,7 @@ Read the synthesizer prompt first (job, reader, grounding contract, per-section 
 
 #### 中文翻譯腔的 anti-patterns（12 個具體 pattern，來自中文編輯的 v1 審稿）
 
-除了 Tier A / B 字彙，以下**句法 pattern** 是 Chinese-language LLM 輸出最容易暴露「被英文訓練」的 tell。掃稿時一個個檢查：
+以下**句法 pattern** 是 Chinese-language LLM 輸出最容易暴露「被英文訓練」的 tell。掃稿時一個個檢查：
 
 1. **濫用「被」字句**。❌「benchmark-driven 競爭**被** supply-chain-driven 競爭取代」→ ✅「競爭的主軸從 benchmark 轉向供應鏈」
 2. **英式長定語**。❌「繼承了每一個**期待政治一致性的客戶**」→ ✅「接下來要面對的每個客戶，都期待它在政治上保持一致」
@@ -118,7 +115,7 @@ Read the synthesizer prompt first (job, reader, grounding contract, per-section 
 11. **「的」字過密**。❌「Anthropic **的**垂直整合**的**第三根骨牌」→ ✅「垂直整合的第三根骨牌，這次是 Anthropic」
 12. **Cargo-cult 量化**。❌「跑到你前面**三週**」「窗口的**稀缺度極高**」「**結構性切換**」：specific-sounding 但 undefined reference frame。要不砍、要不換成具體的數字或事件。
 
-#### 中文套語擴充（除了英文 Tier A，這些中文半套語也要警覺）
+#### 中文套語
 
 ```
 值得關注 · 不容忽視 · 深入探討 · 全面提升 · 大勢所趨 · 持續發酵 · 
@@ -126,19 +123,19 @@ Read the synthesizer prompt first (job, reader, grounding contract, per-section 
 前景看好 · 時差狀態 · 稀缺度極高 · 時間窗口 · 密切關注
 ```
 
-這些的問題跟英文 Tier A 一樣：**聽起來很分析師但沒有 information payload**。用之前問「刪掉這個詞，讀者會失去什麼具體的東西？」。
+這些詞的問題是**聽起來很分析師但沒有 information payload**。用之前問「刪掉這個詞，讀者會失去什麼具體的東西？」。
 
 #### 英文混用的細化規則
 
-保留英文 vs 翻成中文的決策標準**不是「是不是技術詞」**，而是「**一個會讀 The Information 的非 AI PM 能不能 intuit 這個詞的意思**」（來自 v1 外審的具體 case：PM 懂 AUP 但不懂 carve-out）：
+保留英文或翻成中文，看**台灣的 AI 工程師平常怎麼寫這個詞**：
 
 - ✅ 保留：`repo` / `benchmark` / `fine-tune` / `token` / `embedding` / `skill` / `RAG` / `MCP` / `MLX` / `LoRA`：這些是通識 technical vocabulary
 - ❌ 該翻：`carve-out`（→「例外條款」）/ `leverage`（→「運用」或「借助」）/ `positioning`（→「定位」）/ `scalable`（→「可擴張的」）/ `deprecate`（→「廢棄」）/ `orthogonal`（→「正交於」）/ `converge`（→「收斂」）
-- 📏 Intuitability 測試：想像一個**不做 AI 但會讀 The Information 的 PM 或 CTO** 讀到這個詞，他看得懂嗎？看得懂就留英文，看不懂就翻中文。
+- 判斷方法：這個詞他們在 PR、技術文章裡直接寫英文，就留英文；商業或一般用語有自然的中文說法，就寫中文。
 
-#### 正向 patterns（v1 外審獨立讚揚的範例，下一版刻意嘗試 reproduce）
+#### 正向 patterns
 
-這三種 pattern 是 4 位外審 reviewer 獨立圈出「這段值得保留」的範例。下次寫作時刻意嘗試 reproduce 這些 pattern。
+這三種 pattern 是 4 位外審 reviewer 獨立圈出「這段值得保留」的範例。學的是寫法：例子裡的事件、數字、人物與引述來自舊報告，不是今天的事實，不可沿用。
 
 <example label="好的 HN 對比段 — 用 cross-source tension 找到 story seam">
 HN 今天的頭條是一篇 1887 分的〈Git commands I run before reading any code〉，接著 1375 分的 Mac OS X 移植到 Wii，然後 776 分的混凝土筆電架。DoW 三連發一篇都沒進前 50。能碰到邊的只有 311 分的〈I've been waiting over a month for Anthropic to respond to my billing issue〉，top comment 是冷冷的「This is what credit card chargebacks are for」。一邊 Dario 在寫給內閣官員的公開信，一邊開發者 invoice 卡一個月沒人回：這個對比本身就是故事的一部分。
@@ -146,7 +143,7 @@ HN 今天的頭條是一篇 1887 分的〈Git commands I run before reading any 
 
 這段 4 位外審獨立讚揚。Pattern：具體分數 → 具體分數 → 具體標題引用 → top comment 原文引用 → 收束成對仗 tension 的句子。下次找到類似的 cross-source seam，就這樣寫。
 
-<example label="好的具體數字密度 — use_case 怎麼寫">
+<example label="好的具體數字密度 — 使用情境怎麼寫">
 你是一家法律科技 startup 的 CTO，手上有 5000 份 NDA 合約 + 800 份勞動契約，想用 70B base model 微調出一個「條款風險標註」模型，但老闆不准上雲端（合約保密）、更不准花每月 $4k 租 8×H100。你手上有一台 M3 Ultra Mac Studio 192GB。
 </example>
 
