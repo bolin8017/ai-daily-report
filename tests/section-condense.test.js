@@ -39,6 +39,21 @@ describe('helpers', () => {
     expect(out).toHaveLength(1);
     expect(out[0].score).toBe(9);
   });
+  // Ask HN and link-less Show HN posts have no url but their discussion page.
+  it('dedupeByUrl keeps posts that differ only in a query param', () => {
+    const post = (id) => ({ url: `https://news.ycombinator.com/item?id=${id}`, score: id });
+    expect(dedupeByUrl([post(1), post(2), post(3)])).toHaveLength(3);
+  });
+
+  it('dedupeByUrl still merges tracking params, fragments and trailing slashes', () => {
+    const urls = [
+      'https://X.example/a',
+      'https://x.example/a/?utm_source=rss',
+      'https://x.example/a#top',
+    ];
+    expect(dedupeByUrl(urls.map((url) => ({ url })))).toHaveLength(1);
+  });
+
   it('dedupeByUrl keeps all urlless items (no key to dedupe on)', () => {
     const out = dedupeByUrl([{ title: 'a' }, { title: 'b' }]);
     expect(out).toHaveLength(2);

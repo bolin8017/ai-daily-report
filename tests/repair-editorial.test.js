@@ -10,6 +10,8 @@ import { describe, expect, it } from 'vitest';
 import { repairEditorial } from '../src/lib/repair-editorial.js';
 import { EditorialSchema } from '../src/schemas/editorial.js';
 
+const NOTHING = { statusCoerced: 0, dropped: 0, nullsRemoved: 0, idsAssigned: 0 };
+
 function baseEditorial(signalsOverride = {}) {
   return {
     schema_version: '2.1-editorial',
@@ -61,8 +63,36 @@ describe('repairEditorial — predictions', () => {
     const ed = baseEditorial();
     const before = structuredClone(ed);
     const stats = repairEditorial(ed);
-    expect(stats).toEqual({ statusCoerced: 0, dropped: 0 });
+    expect(stats).toEqual(NOTHING);
     expect(ed).toEqual(before);
+  });
+});
+
+// Each of these used to reject the whole editorial and cost another synthesis
+// (review 2026-12-22, rpt-21).
+describe('repairEditorial — small slips', () => {
+  it('reads null as absent, wherever it stands', () => {
+    const ed = baseEditorial({ sleeper: null, contrarian: { title: 'c', evidence: null } });
+    ed.signals.focus[0].mechanism = null;
+    ed.signals.focus[0].source_links = ['tech.models.0', null];
+    expect(repairEditorial(ed).nullsRemoved).toBe(4);
+    expect(ed.signals).not.toHaveProperty('sleeper');
+    expect(ed.signals.focus[0].source_links).toEqual(['tech.models.0']);
+    expect(EditorialSchema.safeParse(ed).success).toBe(true);
+  });
+
+  it('reads a null list of predictions as an empty one', () => {
+    const ed = baseEditorial({ predictions: null });
+    repairEditorial(ed);
+    expect(EditorialSchema.parse(ed).signals.predictions).toEqual([]);
+  });
+
+  it('numbers a prediction that has no id, without reusing one', () => {
+    const p = { text: 't', resolution_date: '2026-12-31' };
+    const ed = baseEditorial({ predictions: [{ ...p, id: 'pred-2' }, { ...p }, { ...p, id: '' }] });
+    expect(repairEditorial(ed).idsAssigned).toBe(2);
+    expect(ed.signals.predictions.map((e) => e.id)).toEqual(['pred-2', 'pred-1', 'pred-3']);
+    expect(EditorialSchema.safeParse(ed).success).toBe(true);
   });
 });
 
@@ -70,7 +100,7 @@ describe('repairEditorial — prediction_updates', () => {
   it('keeps a well-formed verdict as is', () => {
     const update = { id: '2026-03-01:pred-a', status: 'hit', note: '已發布' };
     const ed = baseEditorial({ prediction_updates: [update] });
-    expect(repairEditorial(ed)).toEqual({ statusCoerced: 0, dropped: 0 });
+    expect(repairEditorial(ed)).toEqual(NOTHING);
     expect(ed.signals.prediction_updates).toEqual([update]);
     expect(() => EditorialSchema.parse(ed)).not.toThrow();
   });
@@ -91,7 +121,7 @@ describe('repairEditorial — prediction_updates', () => {
     const ed = baseEditorial({
       prediction_updates: [{ id: 'a', status: 'miss' }, { status: 'hit', note: 'n' }, null],
     });
-    expect(repairEditorial(ed).dropped).toBe(2);
+    expect(repairEditorial(ed)).toMatchObject({ dropped: 1, nullsRemoved: 1 });
     expect(ed.signals.prediction_updates).toEqual([{ id: 'a', status: 'miss', note: '' }]);
     expect(() => EditorialSchema.parse(ed)).not.toThrow();
   });

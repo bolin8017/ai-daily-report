@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { jsonrepair } from 'jsonrepair';
 import { ACTIVE_THEME } from '../lib/config.js';
+import { dropNulls } from '../lib/drop-nulls.js';
 import * as discoveries from './discoveries.js';
 import { groundSection } from './ground-items.js';
 import * as market from './market.js';
@@ -82,9 +83,9 @@ export function assignIds(section, curated) {
 }
 
 /**
- * Parse (repairing if needed), validate against the section's schema, drop
- * blank items, take each item's url and source from its staging record, assign
- * the ids, and write the normalized JSON back in place.
+ * Parse (repairing if needed), read null as absent, validate against the
+ * section's schema, drop blank items, take each item's url and source from its
+ * staging record, assign the ids, and write the normalized JSON back in place.
  *
  * @param {string} section 'discoveries' | 'pulse' | 'market' | 'tech'
  * @param {string} filePath `<staging>/curated/<section>.json`
@@ -95,6 +96,8 @@ export async function validateOutputFile(section, filePath) {
   if (!mod) throw new Error(`unknown section: ${section}`);
   const raw = await readFile(filePath, 'utf8');
   const { data, repaired } = parseWithRepair(raw);
+  // All four paid curator repairs of December 2026 were one `url: null`.
+  dropNulls(data);
   const { curated, blank } = dropBlankItems(mod.validate(data));
   const grounded = await groundSection(section, curated, {
     stagingDir: join(dirname(filePath), '..'),

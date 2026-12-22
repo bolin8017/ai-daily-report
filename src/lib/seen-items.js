@@ -79,6 +79,17 @@ export function normalizeItemUrl(raw) {
   return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}${u.search}`;
 }
 
+/**
+ * normalizeItemUrl, or null when the url does not identify one item: every MOPS
+ * filing of a company shares that company's page.
+ * @param {unknown} raw
+ * @returns {string|null}
+ */
+export function itemIdentityUrl(raw) {
+  const url = normalizeItemUrl(raw);
+  return url && !EXEMPT_HOSTS.has(new URL(url).host) ? url : null;
+}
+
 /** Letters and digits only, lowercase: titles differ in quotes, dashes and spacing. */
 export function normalizeTitle(raw) {
   if (typeof raw !== 'string') return '';
@@ -122,8 +133,7 @@ export function collectShownKeys(report) {
     for (const [sub, items] of Object.entries(report?.[section] ?? {})) {
       if (!Array.isArray(items) || EXEMPT_SUBGROUPS.has(`${section}.${sub}`)) continue;
       for (const item of items) {
-        const url = normalizeItemUrl(item?.url);
-        if (!url || EXEMPT_HOSTS.has(new URL(url).host)) continue;
+        if (!itemIdentityUrl(item?.url)) continue;
         for (const key of itemKeys(item)) keys.add(key);
       }
     }

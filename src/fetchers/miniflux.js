@@ -9,13 +9,20 @@ import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadFeedList } from '../lib/feeds-opml.js';
 import { minifluxAuthHeaders, minifluxBaseUrl } from '../lib/miniflux-client.js';
+import { maxAgeFor, WIDEST_WINDOW_DAYS } from '../lib/section-condense.js';
 
 const TIMEOUT = 30_000;
-// Coarse upper bound on how far back to pull. Must be >= section-condense's
-// widest per-source recency window (14 days) so it never pre-starves a long-
-// window source (e.g. lilian-weng/eugene-yan at 14d); the precise per-source
-// windowing happens downstream in section-condense, not here.
-const DEFAULT_WINDOW_HOURS = 16 * 24; // 16 days
+// How far back to pull. The query reaches past section-condense's widest
+// per-source recency window, so that no source is starved before its own window
+// is applied there. Every source keeps BASE_DAYS (the discoveries funnel reads
+// repo mentions from all of it); only one with a longer window keeps more. A
+// 32-day pull is ~8,900 entries against ~4,700 for 16 days, nearly all of the
+// difference from a few news desks nobody needs a month of (2026-12-22).
+const BASE_DAYS = 16;
+const SLACK_DAYS = 2;
+const DEFAULT_WINDOW_HOURS = Math.max(BASE_DAYS, WIDEST_WINDOW_DAYS + SLACK_DAYS) * 24;
+const keepsSince = (source, nowMs) =>
+  nowMs - Math.max(BASE_DAYS, maxAgeFor(source) + SLACK_DAYS) * 86_400_000;
 const DESC_MAX = 500;
 const PAGE = 100;
 
@@ -78,10 +85,14 @@ export async function fetchMinifluxEntries(opts = {}) {
       offset += PAGE;
       if (batch.length < PAGE || offset >= (data.total ?? 0)) break;
     }
-    items.forEach((it, i) => {
+    const now = Date.now();
+    const kept = items.filter(
+      (it) => !(Date.parse(it.published ?? '') < keepsSince(it.source, now)),
+    );
+    kept.forEach((it, i) => {
       it.rank = i + 1;
     });
-    return { ok: true, items };
+    return { ok: true, items: kept };
   } catch (err) {
     return { ok: false, items: [], error: err.message };
   }

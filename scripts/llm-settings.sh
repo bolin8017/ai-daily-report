@@ -36,6 +36,20 @@ export CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1
 # (https://code.claude.com/docs/en/model-config.md).
 unset CLAUDE_CODE_EFFORT_LEVEL
 
+# Nor may it carry the operator's own context. A session under their config dir
+# adds this repo's auto-memory index and the account's email address to every
+# prompt (measured 2026-12-22 on a recorded request); those are not files the
+# model reads, so the deny-list below cannot stop them. A config dir of the
+# pipeline's own has neither. It holds no login, so it needs the setup-token.
+# The callers also pass `--setting-sources ""`: no user, project or local
+# settings file is loaded, only the JSON below.
+export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
+if [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]; then
+  export CLAUDE_CONFIG_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/ai-daily-report/claude"
+else
+  echo "[llm-settings.sh] WARN: no CLAUDE_CODE_OAUTH_TOKEN: using the stored login, so prompts carry the account's email address" >&2
+fi
+
 llm_settings_json() {
   local deny=(
     'Read(**/.env)' 'Read(**/.env.*)'

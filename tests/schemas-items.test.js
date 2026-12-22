@@ -67,7 +67,7 @@ describe('ItemSchemas registry', () => {
         basis: null,
         fact_date: null,
         detail: '',
-        url: 'https://mops.twse.com.tw/mops/web/t05st01?co_id=8299',
+        url: 'https://mops.twse.com.tw/mops/?companyId=8299#/web/t146sb05',
       }).success,
     ).toBe(true);
   });
