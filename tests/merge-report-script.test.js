@@ -132,6 +132,15 @@ describe('merge-report.sh', () => {
     ]);
   });
 
+  it('says so when the editorial carries another date, and uses the run date', () => {
+    const file = path.join(sb.root, 'data', 'staging', 'editorial.json');
+    fs.writeFileSync(file, JSON.stringify({ ...EDITORIAL, date: '2026-01-14' }));
+    const r = runMerge();
+    expect(r.status).toBe(0);
+    expect(r.stderr).toMatch(/editorial is dated 2026-01-14, report is for 2026-01-15/);
+    expect(readReport().date).toBe(DATE);
+  });
+
   // The branch that carried the apostrophe. #169 made appendSeen refuse to write
   // when the prior ledger cannot be read (an unreadable local file with no
   // readable data branch, e.g. a fresh host), and the report must still be
