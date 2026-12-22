@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { repairEditorial } from '../src/lib/repair-editorial.js';
 import { EditorialSchema } from '../src/schemas/editorial.js';
 
-const NOTHING = { statusCoerced: 0, dropped: 0, nullsRemoved: 0, idsAssigned: 0, countsFixed: 0 };
+const NOTHING = { statusCoerced: 0, dropped: 0, nullsRemoved: 0, idsAssigned: 0 };
 
 function baseEditorial(signalsOverride = {}) {
   return {
@@ -93,14 +93,6 @@ describe('repairEditorial — small slips', () => {
     expect(repairEditorial(ed).idsAssigned).toBe(2);
     expect(ed.signals.predictions.map((e) => e.id)).toEqual(['pred-2', 'pred-1', 'pred-3']);
     expect(EditorialSchema.safeParse(ed).success).toBe(true);
-  });
-
-  it('reads a cross_source count written as text, and drops one that is no number', () => {
-    const ed = baseEditorial({ sleeper: { title: 's', cross_source: 'several' } });
-    ed.signals.focus[0].cross_source = '4';
-    repairEditorial(ed);
-    expect(ed.signals.focus[0].cross_source).toBe(4);
-    expect(ed.signals.sleeper).toEqual({ title: 's' });
   });
 });
 

@@ -2,8 +2,7 @@
 // validation, so cosmetic synthesizer variance never aborts a full daily run.
 //
 // Handled everywhere in the document: null is read as absent, so an empty
-// `sleeper: null` costs nothing. In a signal card, a `cross_source` written as
-// text becomes a number, or is dropped when it is none. Then, per list:
+// `sleeper: null` costs nothing. Then, per list:
 //
 //   1. `signals.predictions` (new predictions): an entry missing the
 //      schema-required `text` / `resolution_date` is dropped (one entry, never
@@ -28,23 +27,15 @@ const VALID_VERDICT = new Set(['hit', 'miss', 'unclear']);
 /**
  * @param {object} editorial  parsed editorial.json (mutated in place)
  * @returns {{statusCoerced: number, dropped: number, nullsRemoved: number,
- *   idsAssigned: number, countsFixed: number}}
+ *   idsAssigned: number}}
  */
 export function repairEditorial(editorial) {
-  const stats = { statusCoerced: 0, dropped: 0, nullsRemoved: 0, idsAssigned: 0, countsFixed: 0 };
+  const stats = { statusCoerced: 0, dropped: 0, nullsRemoved: 0, idsAssigned: 0 };
 
   const signals = editorial?.signals;
   if (!signals || typeof signals !== 'object') return stats;
   if (signals.predictions === null) signals.predictions = [];
   stats.nullsRemoved = dropNulls(editorial);
-
-  for (const card of [signals.focus, signals.sleeper, signals.contrarian].flat()) {
-    if (typeof card?.cross_source !== 'string') continue;
-    const n = card.cross_source.trim() === '' ? Number.NaN : Number(card.cross_source);
-    if (Number.isFinite(n)) card.cross_source = n;
-    else delete card.cross_source;
-    stats.countsFixed++;
-  }
 
   if (Array.isArray(signals.predictions)) {
     const out = [];
