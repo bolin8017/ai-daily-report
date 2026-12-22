@@ -26,13 +26,13 @@ on:
     # The `repository_dispatch:` trigger below is how `data`-branch
     # artifacts get picked up instead (POSTed by the production pipeline after each run).
     #
-    # Paths mirror the `pull_request` set (src/tests/scripts/biome/config
+    # Paths cover everything the build reads (src/tests/scripts/biome/config
     # included), not just deploy-relevant ones. A narrower push filter let a
     # code/test commit touching only src/**, tests/**, or scripts/** land on
     # main WITHOUT firing this workflow, so a lint/test regression could sit on
     # main untested until the next data-committed dispatch surfaced it as a
     # *deploy* failure (see the broken Pages build from the 13af6b7 direct push).
-    # Validating the same paths on push as on PR closes that gap. Such pushes
+    # Validating those paths on push closes that gap. Such pushes
     # also redeploy Pages (the deploy job runs on every non-PR event), which is
     # harmless and idempotent: the build always hydrates the latest reports from
     # the data branch, so a code-only push republishes the current data.
@@ -54,22 +54,9 @@ on:
       - 'biome.json'
       - 'config.json'
       - '.github/workflows/deploy.yml'
+  # No path filter: `build` is meant to be a required check on main, and a
+  # filtered-out workflow never reports, which would block a docs-only PR forever.
   pull_request:
-    # Wider net than `push`: also include source/test/script paths so
-    # PR-only changes that don't affect deploy still get validated.
-    paths:
-      - 'data/**'
-      - 'site/**'
-      - 'src/**'
-      - 'tests/**'
-      - 'scripts/**'
-      - 'themes/**'
-      - 'eleventy.config.js'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'biome.json'
-      - 'config.json'
-      - '.github/workflows/deploy.yml'
   workflow_dispatch:
   repository_dispatch:
     # Primary auto-deploy path. The Hermes cron production pipeline (07:00
