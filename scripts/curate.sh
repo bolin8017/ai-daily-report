@@ -34,8 +34,8 @@ FALLBACK_MODEL="${CURATE_FALLBACK_MODEL:-sonnet}"
 # claudeMdExcludes drops this repo's CLAUDE.md from the model's context: it is
 # developer documentation (~18K tokens on every call) that no curator or
 # synthesizer prompt relies on. Paths resolve from the repo root, where run.sh
-# runs every stage; elsewhere the exclude simply matches nothing. User-level
-# instructions still load.
+# runs every stage; elsewhere the exclude simply matches nothing. The operator's
+# user-level CLAUDE.md is dropped too (see llm-settings.sh).
 # The settings JSON (claudeMdExcludes + the secrets deny-list) is shared by all
 # three LLM stage scripts: see llm-settings.sh.
 # shellcheck source=/dev/null

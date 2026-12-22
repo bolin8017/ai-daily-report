@@ -15,10 +15,11 @@
 #   the home directory.
 # - blockReads/WritesOutsideWorkingDirectories confine the file tools to cwd in
 #   every permission mode, so the home-directory rules are a second layer.
-# - claudeMdExcludes drops this repo's CLAUDE.md (developer docs, ~18K tokens)
-#   from the model's context; the user-level instructions still load. Paths
-#   resolve from the repo root, where run.sh runs every stage; elsewhere the
-#   exclude simply matches nothing.
+# - claudeMdExcludes drops two files from the model's context: this repo's
+#   CLAUDE.md (developer docs, ~18K tokens) and the operator's user-level
+#   CLAUDE.md (coding-agent rules; the theme owns the report's wording). The
+#   repo path resolves from the repo root, where run.sh runs every stage;
+#   elsewhere that exclude simply matches nothing.
 
 # The pipeline must not inherit the operator's interactive preferences from
 # ~/.claude/settings.json. Measured 2026-11-29: an `advisorModel` set there for
@@ -47,8 +48,8 @@ llm_settings_json() {
   for rule in "${deny[@]}"; do
     rules+="${rules:+,}\"$rule\""
   done
-  printf '{"claudeMdExcludes":["%s/CLAUDE.md"],"permissions":{"blockReadsOutsideWorkingDirectories":true,"blockWritesOutsideWorkingDirectories":true,"deny":[%s]}}' \
-    "$PWD" "$rules"
+  printf '{"claudeMdExcludes":["%s/CLAUDE.md","%s/CLAUDE.md"],"permissions":{"blockReadsOutsideWorkingDirectories":true,"blockWritesOutsideWorkingDirectories":true,"deny":[%s]}}' \
+    "$PWD" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}" "$rules"
 }
 
 # Allow rule that pre-approves edits under one directory only. The path

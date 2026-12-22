@@ -17,8 +17,8 @@ TOL="${FAITHFULNESS_TEMPORAL_TOLERANCE_DAYS:-1}"
 FALLBACK_MODEL="${FAITHFULNESS_FALLBACK_MODEL:-sonnet}"
 # Lean-context flags: see curate.sh (--bare drops auth in our env). The judge
 # needs no tools, so --strict-mcp-config is purely belt-and-braces here.
-# claudeMdExcludes drops this repo's CLAUDE.md (developer docs, ~18K tokens)
-# from the model's context; the user-level instructions still load. See curate.sh.
+# claudeMdExcludes drops this repo's CLAUDE.md and the operator's user-level one
+# from the model's context. See llm-settings.sh.
 # The settings JSON (claudeMdExcludes + the secrets deny-list) is shared by all
 # three LLM stage scripts: see llm-settings.sh.
 # shellcheck source=/dev/null
