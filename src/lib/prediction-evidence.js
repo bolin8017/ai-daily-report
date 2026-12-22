@@ -25,10 +25,26 @@ const MAX_COMMITS = 25;
 const MAX_DERIVED = 10;
 const BOARD_ROWS = 10;
 const MAX_LINE = 2_500;
+// What the entries of one line may take, leaving the rest to its header.
+const MAX_LIST = 1_900;
 
 const TZ = process.env.REPORT_TIMEZONE ?? 'Asia/Taipei';
 const localDay = (iso) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: TZ });
 const clean = (s, max) => stripControlChars(String(s)).replace(/\s+/g, ' ').trim().slice(0, max);
+
+// The first entries that fit in one line, joined. The header has to say how many
+// those are, so the choice is made before it is written: a list cut afterwards
+// would still call itself complete, and the judge reads absence from that.
+function fitLine(entries, separator) {
+  let length = 0;
+  const shown = [];
+  for (const e of entries) {
+    length += e.length + separator.length;
+    if (length > MAX_LIST) break;
+    shown.push(e);
+  }
+  return { list: shown.join(separator), count: shown.length };
+}
 
 // Words of the claim that say nothing about which commit it means.
 const COMMIT_STOPWORDS = new Set(
@@ -98,17 +114,25 @@ async function releasesLine(gh, repo, { issued, due }) {
     .filter((r) => r.day >= from && r.day <= due);
   const total = inWindow.length;
   const stable = inWindow.filter((r) => !r.pre && !/rc|nightly|alpha|beta|dev/i.test(r.tag));
-  const shown = (total > MAX_RELEASES ? stable : inWindow).slice(0, MAX_RELEASES);
+  const stableOnly = total > MAX_RELEASES;
+  const listed = stableOnly ? stable : inWindow;
+  const { list, count } = fitLine(
+    listed
+      .slice(0, MAX_RELEASES)
+      .map(
+        (r) =>
+          `${r.tag} (${r.day}${r.pre ? ', pre-release' : ''}${r.day < issued ? ', before the prediction was issued' : ''})`,
+      ),
+    ', ',
+  );
   const scope = [
-    complete ? 'complete list' : 'INCOMPLETE list, older ones not fetched',
-    ...(shown.length < total ? [`${shown.length} of ${total} shown, stable tags only`] : []),
+    ...(complete ? [] : ['INCOMPLETE list, older ones not fetched']),
+    ...(complete && count === listed.length ? ['complete list'] : []),
+    ...(count < listed.length
+      ? [`INCOMPLETE list, newest ${count} of ${listed.length} shown`]
+      : []),
+    ...(stableOnly ? [`stable tags only, ${total} releases in all`] : []),
   ].join('; ');
-  const list = shown
-    .map(
-      (r) =>
-        `${r.tag} (${r.day}${r.pre ? ', pre-release' : ''}${r.day < issued ? ', before the prediction was issued' : ''})`,
-    )
-    .join(', ');
   return `releases published ${from}..${due} (${scope}): ${list || 'none'}`;
 }
 
@@ -131,12 +155,15 @@ async function commitsLine(gh, repo, text, slugs, { issued, due }) {
     title: clean(c.commit.message.split('\n')[0], 140),
   }));
   const hits = titles.filter((t) => terms.some((w) => t.title.toLowerCase().includes(w)));
-  const list = hits.slice(0, MAX_COMMITS).map((t) => `"${t.title}" (${t.day})`);
+  const { list, count } = fitLine(
+    hits.slice(0, MAX_COMMITS).map((t) => `"${t.title}" (${t.day})`),
+    '; ',
+  );
   return (
     `default-branch commits ${issued}..${due}: ${hits.length} of ` +
     `${titles.length}${complete ? '' : ' newest (INCOMPLETE, older ones not fetched)'} titles contain ` +
-    `any of [${terms.join(', ')}]${hits.length > list.length ? `, newest ${list.length} shown` : ''}` +
-    `${list.length ? `: ${list.join('; ')}` : ''}`
+    `any of [${terms.join(', ')}]${hits.length > count ? `, newest ${count} shown` : ''}` +
+    `${list ? `: ${list}` : ''}`
   );
 }
 
@@ -185,8 +212,9 @@ async function huggingFaceLines(hf, slug) {
       `models?filter=base_model:${encodeURIComponent(slug)}&sort=downloads&direction=-1&limit=${MAX_DERIVED}&${HF_FIELDS}`,
     );
     if (derived.length) {
+      const { list, count } = fitLine(derived.map(model), ', ');
       lines.push(
-        `Hugging Face today: top ${derived.length} models by 30-day downloads with base_model ${slug}: ${derived.map(model).join(', ')}`,
+        `Hugging Face today: top ${count} models by 30-day downloads with base_model ${slug}: ${list}`,
       );
     }
   } catch {}
