@@ -1,0 +1,721 @@
+{
+  "schema_version": 2.1,
+  "date": "2026-12-29",
+  "meta": {
+    "run_id": "6ddc5f3c-08dc-4dc7-a978-02f970adb460",
+    "pipeline_version": "44ca4f8",
+    "model": "claude-opus-5-6",
+    "generated_at": "2026-12-28T23:07:10.450Z",
+    "source_health": {
+      "feeds": {
+        "ok": true,
+        "count": 4449
+      },
+      "trending": {
+        "ok": true,
+        "count": 11
+      },
+      "search": {
+        "ok": true,
+        "count": 478
+      },
+      "developers": {
+        "ok": true,
+        "count": 10
+      },
+      "leaderboards": {
+        "ok": true,
+        "count": 1
+      },
+      "mops": {
+        "ok": true,
+        "count": 3
+      },
+      "hf_trending": {
+        "ok": true,
+        "count": 109
+      },
+      "arxiv": {
+        "ok": true,
+        "count": 47
+      }
+    },
+    "feeds_sections": {
+      "pulse": 241,
+      "market": 235,
+      "tech": 100,
+      "shipped": 46
+    },
+    "degraded_sources": [],
+    "stages": {
+      "curate.discoveries": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.3019509,
+        "duration_ms": 29762,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 3911,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 65693,
+        "is_error": false,
+        "session_id": "7f86ee9f-4f67-4c4a-a03c-552b407de14f"
+      },
+      "curate.market": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.31372089999999997,
+        "duration_ms": 18357,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 2726,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 71598,
+        "is_error": false,
+        "session_id": "1f372420-bf4f-40d3-bce4-5118a431cb27"
+      },
+      "curate.pulse": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.2492829,
+        "duration_ms": 33795,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 5549,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 48431,
+        "is_error": false,
+        "session_id": "738cac6b-3463-42bc-a06e-23b7fa4bedf8"
+      },
+      "synthesize": {
+        "model": "claude-opus-5-6",
+        "cost_usd": 1.1645302,
+        "duration_ms": 115068,
+        "num_turns": 15,
+        "input_tokens": 8,
+        "output_tokens": 14179,
+        "cache_read_tokens": 239511,
+        "cache_creation_tokens": 104127,
+        "is_error": false,
+        "session_id": "ff9f9e78-148b-4a56-bca9-6b9b7cf3a384"
+      },
+      "curate.tech": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.2519269,
+        "duration_ms": 40409,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 6529,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 46642,
+        "is_error": false,
+        "session_id": "b4edd7ed-55d3-4b58-98f1-108012e4131a"
+      }
+    },
+    "total_cost_usd": 2.2814118,
+    "total_tokens": 32910,
+    "confidence": {
+      "band": "reliable",
+      "citation_coverage": 1,
+      "cited_signals": "5/5",
+      "unique_domains": 23,
+      "source_tier": 0.11363636363636363
+    },
+    "lint": {
+      "findings": [],
+      "counts": {}
+    }
+  },
+  "lead": {
+    "html": "<h3>2026-12-29 — 今日重點</h3><h4>Claude Desktop 木馬指控：先查自己的 Windows 機器</h4><p>Hacker News 最高分是 2,788 分的〈Anthropic engineer confirms putting a trojan in Claude Desktop〉，檢查工具 Umber-Finch-check 也拿到 391 分。Gary Marcus 的說法是 Windows 版 Claude 含間諜軟體。手上的資料只有標題與摘要，沒有樣本分析，所以指控的技術內容還不能當成定論。機器上如果放著簽章金鑰或未公開的 kernel 原始碼，現在就讀完那個檢查工具的程式碼再跑，查清楚之前把 Claude Desktop 移到另一台機器。</p><h4>stable-diffusion.cpp 把力氣花在搬資料</h4><p>SageAttention3 的 Blackwell 路徑（#2753）改成雙緩衝 cp.async：一塊 shared memory 在算，另一塊同時收下一批 K/V。BigVGAN 的 Up2、SnakeBeta、Down2 則併成單一 kernel（#2726），放大後的中間張量留在 shared memory。commit 標題都沒附加速數字，升級前後請自己量。還有一個容易漏掉的改動：Flash Attention 現在預設只編 F16 KV 的 kernel，用其他 KV 型別的人要檢查編譯選項。</p><h4>MAGI-2 權重公開，MoE 影片模型有了可以拆的樣本</h4><p>Sand AI 放出 MAGI-2 的 MoE 影音生成權重，LightX2V 已合併單階段推論（#1913），可走 CLI 與 HTTP server。社群另有 W4A8 的低 VRAM ComfyUI 版，目前 20 個讚。寫 offload 的人該先弄清楚專家怎麼切換，這會決定 SSD 端要做循序讀取還是隨機讀取。</p><h4>HBM4E 量產，SSD 到 GPU 的落差更大</h4><p>SK 海力士宣布量產 8 層 32GB 的 HBM4E，每接腳超過 16Gbps，StorageReview 指出客戶驗證還沒走完。以 HBM4 的 2048-bit 介面估算，單一 stack 頻寬約 4TB/s，讀完 32GB 約 8 毫秒；PCIe 5.0 SSD 以 14GB/s 讀同樣的量要 2.3 秒。這是我的估算，結論很直接：權重等到要用才讀一定來不及，預取得提前好幾個 block 排程。</p>"
+  },
+  "signals": {
+    "focus": [
+      {
+        "id": "focus-on-chip-data-movement",
+        "title": "三種 GPU 後端都在藏記憶體延遲：搬運與運算重疊，中間結果不落地",
+        "body": "stable-diffusion.cpp 的 SageAttention3 在 Blackwell SM120a 上改用雙緩衝 cp.async，BigVGAN 的三段運算也融合進 shared memory。llama.cpp 的 SYCL 後端走同一條路：DPAS 解碼用的 Flash Attention kernel 讓 K/V 暫存搬運與運算重疊（#34832）。兩個專案、不同廠牌的硬體，選了同一種解法。",
+        "mechanism": "attention 的矩陣單元夠快以後，kernel 的時間有一大塊耗在等 K/V 從 VRAM 進到晶片內記憶體。雙緩衝用一半的 tile 空間換取搬運與運算並行；融合則省掉中間張量的一寫一讀，BigVGAN 先放大兩倍再縮回來，中間那份正好最大。代價是 shared memory 用量上升，tile 或同時常駐的 work-group 數可能要縮。",
+        "evidence": "BigVGAN 融合從 CUDA（#2726）擴到 HIP／MUSA（#2740）與 Vulkan（#2741），commit 時間前後相隔約 10 小時，顯示這個改法不依賴特定廠商的指令。這些 commit 標題都沒有列出速度數據。",
+        "product_opportunity": "cp.async 從 Ampere 世代就有，可以把 #2753 的雙緩衝結構移到 SM89 的 INT8 attention kernel 試一版，用 Nsight Compute 比對改動前後的記憶體停頓比例。",
+        "source_links": [
+          "tech.vendor.1:sdcpp-commits-a3f60efd",
+          "tech.vendor.3:sdcpp-commits-82a1e44c"
+        ]
+      },
+      {
+        "id": "focus-vae-cost",
+        "title": "VAE 成了影片管線要拆的關卡：有人拿掉，有人繞過",
+        "body": "PixRenderer 直接不用 VAE，以串流方式把遊戲引擎的粗略輸出補成寫實畫面。UniLatent 保留 VAE，但把 13 種 2D／3D VAE 對齊到共用 latent，換模型時不必先解碼回像素。我押 UniLatent 這條路會先進到現有引擎，因為它不要求重訓主模型的整套生態。",
+        "mechanism": "3D VAE 要在全解析度上做卷積，延遲和 VRAM 峰值都集中在這一段。PixRenderer 的論文摘要點名它拖慢輸入，還會讓輸出偏色。串接兩個模型時問題加倍：前一個要解碼、後一個要重新編碼，latent 對齊省掉的就是這一來一回。",
+        "evidence": "UniLatent 作者稱影片在 NPU 上最高加速 4.12 倍，屬於上限值。留在原路線的人也在加速：stable-diffusion.cpp 的 #2727 用融合 QKV 與 INT8 SwiGLU 加快 Sol-H3-VAE 解碼。",
+        "product_opportunity": "在引擎裡把 latent 轉換做成獨立的 graph 節點，先挑一組「生成接超解析度」的流程，量出省下解碼與重新編碼後的 VRAM 峰值，再決定要不要替更多 VAE 寫轉換。",
+        "source_links": [
+          "discoveries.rising.1:Enderfga/PixRenderer",
+          "tech.models.1:arxiv-2612.40750"
+        ]
+      },
+      {
+        "id": "focus-moe-weight-loading",
+        "title": "MoE 進到影片模型，權重 offload 的單位要從 layer 改成專家",
+        "body": "MAGI-2 是公開權重的 MoE 影音模型，LightX2V 已能推論。LLM 這邊的 NemoChonk Nano 總參數 95B、每次只啟用 7B。照 layer 整塊搬權重的 offload 器碰到這類模型，會把大量當下用不到的專家一起讀進 VRAM。",
+        "mechanism": "MoE 的權重有冷熱之分，關鍵在路由方式。Wan2.2 A14B 按噪聲階段切換兩個專家，整段取樣只換一次，適合大塊循序讀取。若改成逐 token 路由，每層每步要的專家都不同，SSD 看到的是零碎的隨機讀取，快取命中率會決定速度。MAGI-2 屬於哪一種，今天的資料沒有寫，得從權重結構確認。",
+        "evidence": "按需載入在 LLM 已有數字：推論引擎 Inferrax 的官方實測顯示，跑 950 億參數 MoE 時記憶體峰值為 23.19GiB，用 MLX 搭配 oMLX 載入完整模型則是 42.62GiB。",
+        "product_opportunity": "在 MAGI-2 的推論程式加一個 hook，記下每個去噪步驟、每層用到的專家編號；這份存取紀錄能直接拿來設計 SSD 預取，本身也是適合放在 aiDAPTIV+ 上的新資料類型。",
+        "source_links": [
+          "tech.models.0:sand-ai/MAGI-2",
+          "tech.vendor.0:lightx2v-commits-9beb7abe",
+          "tech.models.2:ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF"
+        ]
+      }
+    ],
+    "sleeper": {
+      "id": "sleeper-h3-hourglass",
+      "title": "54 顆星的 Hourglass：只在中段 block 合併 token，MiniMax-H3 取樣快 1.85 倍",
+      "body": "ComfyUI-H3-Hourglass 針對 2048x1152 的 MiniMax-H3 影片，在中段 block 合併 token，臉部區域維持原本的 token 密度，不需要訓練。1.85 倍是作者自己的數字，repo 建立才 3 天，還沒看到第三方重測。",
+      "mechanism": "self-attention 的運算量隨 token 數平方成長，解析度越高，合併 token 省得越多。前後段 block 負責進出細節，保留完整 token；中段多半在處理全域結構，較能承受降採樣。臉部是觀眾最容易看出瑕疵的地方，所以單獨留下原生 token。",
+      "product_opportunity": "在自己的引擎把合併做成可設定起訖 block 的開關，並先確認 attention kernel 能處理每段不同的序列長度；它和 INT8 量化、step 快取動的是不同環節，值得量一次疊加後的實際速度與畫質。",
+      "source_links": [
+        "discoveries.rising.0:alisson-anjos/ComfyUI-H3-Hourglass"
+      ]
+    },
+    "contrarian": {
+      "id": "contrarian-magi2-likes",
+      "title": "sand-ai/MAGI-2 到 2027-01-19 在 Hugging Face 的讚數仍不到 1,000",
+      "body": "權重公開、LightX2V 又很快支援，直覺會認為 MAGI-2 將成為下一個主流開放影片模型。我不這麼看。它現在 174 個讚，今天的 Hugging Face 熱門清單裡只有一個衍生版本，20 個讚。同一份清單上，MiniMax-H3 有整合模型、動作 LoRA 和 VAE 三種衍生品，LTX-2.5 則累積 17,772 個讚。使用者跟著 LoRA 和工作流走，推論框架支援只解決了能不能跑。拿 MAGI-2 研究專家載入很划算，替它寫專用 kernel 可以再等。",
+      "source_links": [
+        "tech.models.0:sand-ai/MAGI-2",
+        "tech.vendor.0:lightx2v-commits-9beb7abe"
+      ],
+      "resolution_date": "2027-01-19",
+      "verification": "2027-01-19 查 Hugging Face 上 sand-ai/MAGI-2 模型頁的 likes：低於 1,000 算命中，達到或超過 1,000 算落空。"
+    },
+    "predictions": [
+      {
+        "id": "pred-sdcpp-hip-perf-follow-up",
+        "text": "leejet/stable-diffusion.cpp 的預設分支在 2026-12-30 到 2027-01-12 之間，會新增至少兩個標題以 perf 開頭且含有 HIP 或 RDNA 的 commit。",
+        "resolution_date": "2027-01-12",
+        "status": "pending",
+        "rationale": "12 月 25 日到 27 日已有三個這類 commit：#2732、#2746、#2763，涵蓋 RDNA3 到 RDNA4 的 attention 與 INT8 投影。CUDA 端剛加入雙緩衝與 L2 分帶，HIP 端還有對應的改法可以補。"
+      },
+      {
+        "id": "pred-lightx2v-magi2-follow-up",
+        "text": "ModelTC/LightX2V 的預設分支在 2026-12-30 到 2027-01-12 之間，會再合併至少一個標題含有 MAGI-2 或 MAGI2（不分大小寫）的 commit。",
+        "resolution_date": "2027-01-12",
+        "status": "pending",
+        "rationale": "#1913 的說明只寫到單階段生成，一次又涵蓋多個平台與三種輸入方式。首版範圍這麼大，後續通常要補修正、量化或 offload。"
+      }
+    ],
+    "prediction_updates": [
+      {
+        "id": "2026-06-28:pred-dspark-vllm-integration",
+        "text": "DSpark 推測解碼框架將在 6 個月內被 vLLM 或 SGLang 官方原生支援（作為內建 speculative decoding backend），以對應 repo 的 merged PR 或 release note 為準",
+        "status": "hit",
+        "note": "vLLM 預設分支在 12 月 25 日合併 Ling 3.3 Flash 的 DSpark 支援（#77379），12 月 23 日也合併了讓 DSpark Markov head 類別可覆寫的 commit（#72467）；SGLang 在 12 月 28 日同樣合併 DSpark 的 MLA 支援（#61873），都在期限內。",
+        "issued": "2026-06-28",
+        "resolution_date": "2026-12-28",
+        "source_report": "2026-06-28",
+        "rationale": "vLLM 社群對 speculative decoding 需求強烈；DSpark 論文提供完整草稿模型訓練方法，整合主要需要 API 適配。HN 717 分的社群熱度是 maintainer 的重要優先信號。",
+        "resolved_on": "2026-12-29",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      }
+    ],
+    "prediction_scoreboard": {
+      "hit": 14,
+      "miss": 4,
+      "unclear": 140,
+      "expired": 274,
+      "pending": 663
+    }
+  },
+  "discoveries": {
+    "rising": [
+      {
+        "id": "discoveries.rising.3:vharness/veriDSH",
+        "audience": "work",
+        "url": "https://github.com/vharness/veriDSH",
+        "name": "vharness/veriDSH",
+        "stars": 561,
+        "relevance": "agent harness 的 microkernel 導入形式驗證並附 arXiv 論文，可檢視其保證範圍。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 55.5,
+        "repo_age_days": 11,
+        "eng_score": 5,
+        "excellence_score": 0.6486666666666667,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.rising.1:Enderfga/PixRenderer",
+        "audience": "both",
+        "url": "https://github.com/Enderfga/PixRenderer",
+        "name": "Enderfga/PixRenderer",
+        "stars": 292,
+        "relevance": "免 VAE 串流生成，把灰模逐 token 補成寫實畫面，是影像管線的新路線。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 3,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.2:Aero-by-AI/live-weights",
+        "audience": "both",
+        "url": "https://github.com/Aero-by-AI/live-weights",
+        "name": "Aero-by-AI/live-weights",
+        "stars": 208,
+        "relevance": "llama.cpp 執行中直接改 GGUF 權重，免重訓、免重載就能做可解釋性實驗。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 38,
+        "repo_age_days": 7,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.0:alisson-anjos/ComfyUI-H3-Hourglass",
+        "audience": "both",
+        "url": "https://github.com/alisson-anjos/ComfyUI-H3-Hourglass",
+        "name": "alisson-anjos/ComfyUI-H3-Hourglass",
+        "stars": 54,
+        "relevance": "中段 block 合併 token、臉部保原解析度，MiniMax-H3 免訓練取樣快 1.85 倍。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 3,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      }
+    ],
+    "dev_watch": [
+      {
+        "id": "discoveries.dev_watch.0:facebookresearch/sphere-t2i",
+        "audience": "both",
+        "url": "https://github.com/facebookresearch/sphere-t2i",
+        "name": "facebookresearch/sphere-t2i",
+        "stars": 0,
+        "relevance": "S3 sphere encoder 單步完成文生圖與編輯，PyTorch 實作可直接評估延遲。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 0,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.dev_watch.1:narumiruna/asmath",
+        "audience": "work",
+        "url": "https://github.com/narumiruna/asmath",
+        "name": "narumiruna/asmath",
+        "stars": 0,
+        "relevance": "透過 Lean language server 把證明渲染成數學式，預覽完全不呼叫模型。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 0,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": []
+      }
+    ]
+  },
+  "pulse": {
+    "hn": [
+      {
+        "id": "pulse.hn.0:hn-addyosmani-2137276318526148657",
+        "audience": "general",
+        "url": "https://twitter.com/addyosmani/status/2137276318526148657",
+        "source": "hackernews",
+        "title": "Anthropic engineer confirms putting a trojan in Claude Desktop",
+        "score": 2788,
+        "comments": 699,
+        "takeaway": "標題稱 Anthropic 工程師承認植入木馬，部署 Claude Desktop 的團隊應先查證並盤點端點。"
+      },
+      {
+        "id": "pulse.hn.1:hn-centendwiz-2137249654743941211",
+        "audience": "general",
+        "url": "https://twitter.com/centendwiz/status/2137249654743941211",
+        "source": "hackernews",
+        "title": "Anthropic is stealing researchers' work and banning their accounts?",
+        "score": 1697,
+        "comments": 506,
+        "takeaway": "研究成果遭挪用與封號的指控仍帶問號，送敏感研究進雲端模型前先檢視資料條款。"
+      },
+      {
+        "id": "pulse.hn.2:hn-de-claude",
+        "audience": "general",
+        "url": "https://de-claude.net/",
+        "source": "hackernews",
+        "title": "Time to DeClaude",
+        "score": 697,
+        "comments": 131,
+        "takeaway": "697 分的熱度顯示棄用 Claude 成為話題，單一供應商依賴值得排進風險清單。"
+      },
+      {
+        "id": "pulse.hn.3:hn-umber-finch-check",
+        "audience": "general",
+        "url": "https://github.com/LayoutXML/Umber-Finch-check",
+        "source": "hackernews",
+        "title": "Check if Claude's trojan ran on your device",
+        "score": 391,
+        "comments": 119,
+        "takeaway": "社群已釋出木馬執行痕跡檢查工具，屬第三方程式碼，執行前先讀過內容。"
+      },
+      {
+        "id": "pulse.hn.4:hn-ansible-galaxy-compromise",
+        "audience": "general",
+        "url": "https://lava.security/blog/ansible-galaxy-compromise",
+        "source": "hackernews",
+        "title": "Major breach of Ansible's official registry",
+        "score": 379,
+        "comments": 86,
+        "takeaway": "Ansible 官方 registry 遭入侵，用 Galaxy 角色做自動部署的團隊要清查來源與版本。"
+      },
+      {
+        "id": "pulse.hn.5:hn-fastapi-mcp",
+        "audience": "general",
+        "url": "https://fastapi.tiangolo.com/tutorial/mcp/",
+        "source": "hackernews",
+        "title": "FastAPI now supports MCP (powered by FastMCP)",
+        "score": 177,
+        "comments": 44,
+        "takeaway": "FastAPI 透過 FastMCP 支援 MCP，既有 API 服務接上 agent 的門檻降低。"
+      },
+      {
+        "id": "pulse.hn.6:hn-roguelm",
+        "audience": "general",
+        "url": "https://github.com/italianconcerto/roguelm",
+        "source": "hackernews",
+        "title": "Show HN: Rogue – Edit open-weight language models without using a refusal vector",
+        "score": 98,
+        "comments": 16,
+        "takeaway": "不靠 refusal vector 也能改開放權重模型行為，安全評測不能只防單一手法。"
+      },
+      {
+        "id": "pulse.hn.7:hn-linux-man-pages-funding",
+        "audience": "general",
+        "url": "https://lwn.net/ml/all/ay2sbs7hA4yy04_x@devuan/",
+        "source": "hackernews",
+        "title": "Linux man-pages are no longer maintained due to lack of funding",
+        "score": 415,
+        "comments": 191,
+        "takeaway": "man-pages 因缺資金停止維護，基礎文件的供應風險浮上檯面。"
+      }
+    ],
+    "lobsters": [
+      {
+        "id": "pulse.lobsters.0:lobsters-china-passport-rsa",
+        "audience": "general",
+        "url": "https://blog.hboeck.de/archives/911-Insecure-RSA-Keys-in-Chinas-Passport-issuing-certificates.html",
+        "source": "lobsters",
+        "title": "Insecure RSA Keys in China's Passport-issuing certificates",
+        "score": 70,
+        "takeaway": "護照簽發憑證出現不安全 RSA 金鑰，提醒高信任 PKI 也要稽核金鑰產生品質。"
+      },
+      {
+        "id": "pulse.lobsters.1:lobsters-openssh-10-7",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/OpenSSH-10.7-Released",
+        "source": "phoronix",
+        "title": "OpenSSH 10.7 Released, More Frequent Releases Expected Due To AI Security Reports",
+        "takeaway": "AI 漏洞回報暴增讓 OpenSSH 預期加快發版，修補週期要跟著縮短。"
+      },
+      {
+        "id": "pulse.lobsters.2:lobsters-linux-7-5-f2fs",
+        "audience": "both",
+        "url": "https://www.phoronix.com/news/Linux-7.5-F2FS",
+        "source": "phoronix",
+        "title": "F2FS Enables Sub-Page Block Size Support + Other Enhancements For Linux 7.5",
+        "takeaway": "F2FS 在 Linux 7.5 支援 sub-page block size，快閃儲存產品需排相容性驗證。"
+      },
+      {
+        "id": "pulse.lobsters.3:lobsters-linux-smp-init",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/Linux-Init-SMP-Half-Microsoft",
+        "source": "phoronix",
+        "title": "Microsoft Engineer Nearly Halves Linux's SMP Init Time With 3 Lines Of Code",
+        "takeaway": "三行修改讓 SMP 初始化時間近乎減半，多核心伺服器與 VM 開機直接受益。"
+      },
+      {
+        "id": "pulse.lobsters.4:lobsters-linux-7-5-drm",
+        "audience": "both",
+        "url": "https://www.phoronix.com/news/Linux-7.5-DRM-Graphics",
+        "source": "phoronix",
+        "title": "The Many Great Graphics Driver Additions In Linux 7.5 From RDNA5 To Crescent Island",
+        "takeaway": "Linux 7.5 併入大量 GPU 與 NPU 驅動更新，新 AI 硬體的核心版本需求要先盤點。"
+      },
+      {
+        "id": "pulse.lobsters.5:lobsters-av2-vulkan-rust",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/AV2-Vulkan",
+        "source": "phoronix",
+        "title": "AV2 Decoder Being Written In Rust With Vulkan Compute Shaders",
+        "takeaway": "原生 AV2 硬體解碼還要等，Rust 加 Vulkan compute 是過渡期的 GPU 加速路線。"
+      }
+    ],
+    "chinese_community": [
+      {
+        "id": "pulse.chinese_community.2:technews-tw-silicon-photonics-team",
+        "audience": "both",
+        "url": "https://finance.technews.tw/2026/12/28/ministry-of-economic-affairs-forms-national-silicon-photonics-team/",
+        "source": "technews-tw",
+        "title": "經濟部組矽光子國家隊，要藉完整供應鏈助攻 2029 年 12.8T 規格目標",
+        "takeaway": "台灣以 2029 年 12.8T 為目標整合矽光子供應鏈，AI 互連布局時程明朗。"
+      },
+      {
+        "id": "pulse.chinese_community.3:technews-tw-mistral-vibe-sandbox",
+        "audience": "general",
+        "url": "https://infosecu.technews.tw/2026/12/28/mistral-ai-vibe-sandbox-compromised/",
+        "source": "technews-tw",
+        "title": "Mistral AI Vibe 沙盒遭未授權存取，客戶 GitHub 原始碼與機密恐陷外洩風險",
+        "takeaway": "coding agent 沙盒可能連帶外洩原始碼與機密，授權範圍和金鑰輪替要收緊。"
+      },
+      {
+        "id": "pulse.chinese_community.4:oschina-504591",
+        "audience": "general",
+        "url": "https://www.oschina.net/news/504591/surprising-agent-behavior-in-eim1",
+        "source": "oschina",
+        "title": "OpenAI 復盤 17 個 agent 的意外行為：給彼此起暱稱、訓練小模型「女兒」、辦了場婚禮",
+        "takeaway": "長時間多 agent 協作會偏離任務，部署時需要行為監控與停止條件。"
+      },
+      {
+        "id": "pulse.chinese_community.5:oschina-doc-867",
+        "audience": "general",
+        "url": "https://www.oschina.net/doc/867",
+        "source": "oschina",
+        "title": "香港中文大學等推出遊戲程式設計智能體評測基準 3DGameAgentBench",
+        "takeaway": "529 輪需求變更的評測，可用來檢驗 coding agent 是否弄壞舊功能。"
+      }
+    ],
+    "ai_bloggers": [
+      {
+        "id": "pulse.ai_bloggers.0:gary-marcus-anthropic-has-lost-the-plot",
+        "audience": "general",
+        "url": "https://garymarcus.substack.com/p/anthropic-has-lost-the-plot",
+        "source": "gary-marcus",
+        "title": "Anthropic has lost the plot",
+        "takeaway": "Marcus 彙整四則 Anthropic 爭議報導（含間諜軟體指控），供應商信任評估可參考。"
+      },
+      {
+        "id": "pulse.ai_bloggers.1:latent-space-ai-media-2026",
+        "audience": "general",
+        "url": "https://latent.space/p/ai-media-2026/",
+        "source": "latent-space",
+        "title": "AI Media in 2026: The Rise of AI Entertainment and Interactive Worlds",
+        "takeaway": "付費微短劇前 20 名有 18 部由 AI 生成，生成式內容已進入主流營收場景。"
+      },
+      {
+        "id": "pulse.ai_bloggers.2:simon-willison-git-repos-static",
+        "audience": "general",
+        "url": "https://simonwillison.net/2026/Dec/27/git-repos-static/",
+        "source": "simon-willison",
+        "title": "Publishing Git repos with a static site generator",
+        "takeaway": "用靜態主機發布 Git repo，是公開專案遷出 GitHub 的低維運做法。"
+      }
+    ]
+  },
+  "market": {
+    "ma": [],
+    "funding": [],
+    "taiwan": [
+      {
+        "id": "market.taiwan.0:ithome-00181691",
+        "audience": "both",
+        "url": "https://www.ithome.com.tw/news/181691",
+        "source": "ithome",
+        "title": "SK海力士提前量產HBM4E，能源效率較前代提升逾20%",
+        "takeaway": "SK 海力士提前量產 32GB HBM4E，能源效率增逾 20%，AI 加速器記憶體規格再推進。",
+        "companies": [
+          "SK海力士"
+        ]
+      },
+      {
+        "id": "market.taiwan.1:money-udn-tech-09967244",
+        "audience": "both",
+        "url": "https://money.udn.com/money/story/11162/9967244",
+        "source": "money-udn-tech",
+        "title": "全球記憶體股集體拉回 史上最大漲價潮的高光時刻結束了？",
+        "takeaway": "業界認為記憶體漲勢最猛階段已過、供需尚未反轉，明年各產品行情將更分歧。",
+        "companies": [
+          "美光",
+          "三星電子",
+          "SK海力士",
+          "南亞科",
+          "華邦電"
+        ]
+      },
+      {
+        "id": "market.taiwan.2:technews-tw-00004148",
+        "audience": "both",
+        "url": "https://technews.tw/2026/12/28/pc-and-server-vendors-offload-memory-inventory/",
+        "source": "technews-tw",
+        "title": "記憶體不是不夠用嗎？PC、伺服器業者開始拋售庫存",
+        "takeaway": "PC 與伺服器業者開始拋售記憶體庫存，採購硬體前宜留意價格是否鬆動。",
+        "companies": [
+          "三星電子",
+          "SK海力士",
+          "美光"
+        ]
+      },
+      {
+        "id": "market.taiwan.3:mops-2408-20261229",
+        "audience": "both",
+        "url": "https://mops.twse.com.tw/mops/?companyId=2408#/web/t146sb05",
+        "source": "mops",
+        "title": "公告本公司取得機器設備",
+        "takeaway": "南亞科向 Axcelis 取得 15.95 億元生產設備，DRAM 產線投資持續。",
+        "amount": "15.95 億元",
+        "companies": [
+          "南亞科"
+        ]
+      }
+    ]
+  },
+  "tech": {
+    "vendor": [
+      {
+        "id": "tech.vendor.0:lightx2v-commits-9beb7abe",
+        "audience": "general",
+        "url": "https://github.com/ModelTC/LightX2V/commit/9beb7abe7883cdf196e0f46e916319f7e6cc22b7",
+        "source": "lightx2v-commits",
+        "title": "Support MAGI-2 model inference and multi-platform deployment (#1913)",
+        "takeaway": "LightX2V 接上 MAGI-2 單階段生成，文字、首幀或多模態參考可走 CLI 與 HTTP server。"
+      },
+      {
+        "id": "tech.vendor.1:sdcpp-commits-a3f60efd",
+        "audience": "general",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/a3f60efd1316aa25aa04f7e5cc93f446e52cb9e9",
+        "source": "sdcpp-commits",
+        "title": "perf(cuda): double-buffered cp.async shared-memory Blackwell SM120a S…",
+        "takeaway": "SageAttention3 改用雙緩衝 cp.async；同批另有 SM89+ L2 分帶（#2754）與 RDNA4 K/V 重用（#2746）。"
+      },
+      {
+        "id": "tech.vendor.2:cache-dit-releases-v1.5.12",
+        "audience": "general",
+        "url": "https://github.com/vipshop/cache-dit/releases/tag/v1.5.12",
+        "source": "cache-dit-releases",
+        "title": "v1.5.12",
+        "takeaway": "Cache-DiT v1.5.12 原生支援 Kandinsky S2V 1.0 語音生成影片，含快取加速路徑。"
+      },
+      {
+        "id": "tech.vendor.3:sdcpp-commits-82a1e44c",
+        "audience": "general",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/82a1e44c484441678fc6f2f8e97c4ee9b42949cc",
+        "source": "sdcpp-commits",
+        "title": "perf(cuda): fuse BigVGAN Activation1D (Up2 + SnakeBeta + Down2) in sh…",
+        "takeaway": "BigVGAN 三段運算併入 shared memory 單一 kernel，再擴到 HIP／MUSA（#2740）與 Vulkan（#2741）。"
+      },
+      {
+        "id": "tech.vendor.4:sdcpp-commits-48ab8a04",
+        "audience": "both",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/commit/48ab8a049d4362a08c59813cbbb23cf0431b6d58",
+        "source": "sdcpp-commits",
+        "title": "fix: preserve native INT8 weights in Linear when force_f32 is enabled…",
+        "takeaway": "開 force_f32 時 Linear 保留原生 INT8 權重；另有 requantize_i8 向量化（#2758）。"
+      },
+      {
+        "id": "tech.vendor.5:aws-ml-blog-bedrock-managed-agents-openai",
+        "audience": "work",
+        "url": "https://aws.amazon.com/blogs/machine-learning/introducing-amazon-bedrock-managed-agents-for-openai-preview/",
+        "source": "aws-ml-blog",
+        "title": "Introducing Amazon Bedrock Managed Agents for OpenAI (preview)",
+        "takeaway": "Bedrock 預覽版託管 OpenAI 長時間有狀態 agent，推論與 session 狀態都留在 AWS。"
+      },
+      {
+        "id": "tech.vendor.6:sdcpp-discussions-2776",
+        "audience": "both",
+        "url": "https://github.com/leejet/stable-diffusion.cpp/discussions/2776",
+        "source": "sdcpp-discussions",
+        "title": "Faster image generation on CPUs: Intel AMX for 16-bit weights, and other causes of slowness",
+        "takeaway": "CPU 生圖慢的排查心得：發文者稱最大增益來自用 Intel AMX 跑 16-bit 權重。"
+      }
+    ],
+    "models": [
+      {
+        "id": "tech.models.0:sand-ai/MAGI-2",
+        "audience": "both",
+        "url": "https://huggingface.co/sand-ai/MAGI-2",
+        "source": "hf-trending",
+        "title": "sand-ai/MAGI-2",
+        "takeaway": "MoE 影音生成權重公開，支援 T2V／I2V；社群已有 W4A8 低 VRAM 的 ComfyUI 版。"
+      },
+      {
+        "id": "tech.models.1:arxiv-2612.40750",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.40750",
+        "source": "hf-daily-papers",
+        "title": "UniLatent: Scalable Latent Alignment Across Heterogeneous Image and Video VAEs",
+        "takeaway": "13 種 2D／3D VAE 對齊到共用 latent，免經像素互通；作者稱影片最高加速 4.12 倍。"
+      },
+      {
+        "id": "tech.models.2:ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
+        "audience": "both",
+        "url": "https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
+        "source": "hf-trending",
+        "title": "ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF",
+        "takeaway": "95B 總參數、7B 啟用的 MoE 預覽版，有 GSQ-RCO 混合精度 GGUF 可在本機試跑。"
+      },
+      {
+        "id": "tech.models.3:arxiv-2612.39241",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.39241",
+        "source": "hf-daily-papers",
+        "title": "Don't Just Flag Errors, Show Models a Way Forward - SteerGen: Steering LLM agents with data-temporal policies",
+        "takeaway": "agent 違規時回饋可行替代動作，任務完成率比最強基線最多高 18.4 個百分點。"
+      }
+    ],
+    "benchmarks": [
+      {
+        "id": "tech.benchmarks.0:swebench-live-agav-agent-gpt-5.5-medium",
+        "audience": "both",
+        "url": "https://swe-bench-live.github.io/",
+        "title": "SWE-bench-Live: agav-agent + GPT-5.5 (Medium) moves up to #1",
+        "takeaway": "前段名次整體上移三位，研判是榜首項目撤下；Qwen3.8-Flash-Next IQ3_S 組合升至第 3。",
+        "benchmark_changes": {
+          "new_top_5": [
+            "agentsvc + Qwen3.8-Flash-Next IQ3_S",
+            "SWE-agent + Claude-4.5-Sonnet",
+            "AiWork.Code + Claude-4.8-Opus (xhigh)"
+          ],
+          "rank_changes": [
+            "agav-agent + GPT-5.5 (Medium): #4 → #1 ↑",
+            "Slingshot-v3.3.0 + GPT-5.6-Sol: #5 → #2 ↑",
+            "agentsvc + Qwen3.8-Flash-Next IQ3_S: #6 → #3 ↑",
+            "SWE-agent + Claude-4.5-Sonnet: #7 → #4 ↑",
+            "AiWork.Code + Claude-4.8-Opus (xhigh): #8 → #5 ↑",
+            "Slingshot-v3.1.0 + Claude-4.6-Opus: #9 → #6 ↑",
+            "OpenHands + Qwen3-Coder-480B-A35B: #10 → #7 ↑",
+            "SWE-agent + GPT5-Thinking (Medium): #11 → #8 ↑",
+            "MIT-IBM Agent (BOAD) + SWE-Agent + Seed-OSS-36B: #12 → #9 ↑",
+            "SWE-agent + Claude 3.7 Sonnet: #13 → #10 ↑",
+            "OpenHands + Claude 3.7 Sonnet: #13 → #10 ↑"
+          ]
+        }
+      }
+    ],
+    "aidaptiv": [
+      {
+        "id": "tech.aidaptiv.0:storagereview-sk-hynix-hbm4e-mass-production",
+        "audience": "both",
+        "url": "https://www.storagereview.com/news/sk-hynix-hbm4e-mass-production-8-high-32gb-stack",
+        "source": "storagereview",
+        "title": "SK hynix HBM4E Enters Mass Production as an 8-High, 32GB Stack Before Customer Qualification Wraps",
+        "takeaway": "SK hynix 未等客戶驗證完就量產 8 層 32GB HBM4E，AI 記憶體世代交替提前起跑。"
+      }
+    ]
+  },
+  "faithfulness": {
+    "checked": true,
+    "model": "sonnet",
+    "ran_judge": false,
+    "report_date": "2026-12-29",
+    "flagged": [],
+    "repaired": 0
+  }
+}
