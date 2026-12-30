@@ -1,0 +1,807 @@
+{
+  "schema_version": 2.1,
+  "date": "2026-12-31",
+  "meta": {
+    "run_id": "903dc4ce-3996-470b-a008-12cb1897cfb3",
+    "pipeline_version": "44ca4f8",
+    "model": "claude-opus-5-6",
+    "generated_at": "2026-12-30T23:07:35.916Z",
+    "source_health": {
+      "feeds": {
+        "ok": true,
+        "count": 4660
+      },
+      "trending": {
+        "ok": true,
+        "count": 16
+      },
+      "search": {
+        "ok": true,
+        "count": 506
+      },
+      "developers": {
+        "ok": true,
+        "count": 17
+      },
+      "leaderboards": {
+        "ok": true,
+        "count": 0
+      },
+      "mops": {
+        "ok": true,
+        "count": 4
+      },
+      "hf_trending": {
+        "ok": true,
+        "count": 108
+      },
+      "arxiv": {
+        "ok": true,
+        "count": 47
+      }
+    },
+    "feeds_sections": {
+      "pulse": 239,
+      "market": 220,
+      "tech": 87,
+      "shipped": 54
+    },
+    "degraded_sources": [
+      "leaderboard-epoch-gpqa",
+      "leaderboard-lmarena",
+      "leaderboard-swebench-live",
+      "leaderboard-tau2",
+      "leaderboard-gaia",
+      "sk-hynix-news"
+    ],
+    "stages": {
+      "curate.discoveries": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.38246690000000005,
+        "duration_ms": 33646,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 5283,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 82392,
+        "is_error": false,
+        "session_id": "0185f6ad-421e-4126-98b4-b745ab53ce2e"
+      },
+      "curate.market": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.3143089,
+        "duration_ms": 17459,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 2482,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 72355,
+        "is_error": false,
+        "session_id": "a53f4ccf-92fa-4e0a-babb-915d24cf2a5a"
+      },
+      "curate.pulse": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.2382549,
+        "duration_ms": 30111,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 5151,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 46669,
+        "is_error": false,
+        "session_id": "e5fa8eba-8e9e-49df-8f54-099cdeccbc80"
+      },
+      "synthesize": {
+        "model": "claude-opus-5-6",
+        "cost_usd": 1.3080520000000002,
+        "duration_ms": 138168,
+        "num_turns": 36,
+        "input_tokens": 14,
+        "output_tokens": 16456,
+        "cache_read_tokens": 499900,
+        "cache_creation_tokens": 109862,
+        "is_error": false,
+        "session_id": "2ab9f3e7-ba02-466a-ae24-e8c8a49d1dda"
+      },
+      "curate.tech": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.2561549,
+        "duration_ms": 42824,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 6933,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 46689,
+        "is_error": false,
+        "session_id": "0b3ffa52-406a-4f7e-a193-74c4cf9004cd"
+      }
+    },
+    "total_cost_usd": 2.4992376000000003,
+    "total_tokens": 36327,
+    "confidence": {
+      "band": "reliable",
+      "citation_coverage": 1,
+      "cited_signals": "5/5",
+      "unique_domains": 20,
+      "source_tier": 0.11764705882352941
+    },
+    "lint": {
+      "findings": [
+        {
+          "check": "unhedged_forward",
+          "path": "market.taiwan[3].takeaway",
+          "snippet": "AWS 的 B200 算力預留方案 2027/1/7 起漲約 10%，租用預算需重估。"
+        }
+      ],
+      "counts": {
+        "unhedged_forward": 1
+      }
+    }
+  },
+  "lead": {
+    "html": "<h3>2026-12-31 — 今日重點</h3><h4>attention kernel 開始邊搬邊算</h4><p>stable-diffusion.cpp 在 12/27 合併 #2753，讓 Blackwell（SM120a）的 SageAttention3 用雙緩衝 cp.async 把資料搬進 shared memory。llama.cpp 的 #34832 在 Intel GPU 上做同一件事：DPAS decode attention 一邊搬 K/V，一邊運算。更新前先看兩個 commit：stable-diffusion.cpp 現在預設只編譯 F16 KV 的 Flash Attention kernel，用其他 KV 精度的人要檢查建置選項；LightX2V 的 fp8-triton 從 #1891 起在 ROCm 的第一個 FP8 線性層就會失敗，#1907 才修好，並恢復 RDNA4 的 Triton GEMM。</p><h4>MAGI-2 的量化版各走各的格式</h4><p>影音生成模型 MAGI-2 在 Hugging Face 趨勢榜上有三個社群版本：3-bit 權重配 8-bit activation 的 W3A8、NVFP4，以及標註 QTIP 的 ComfyUI 版。W3A8 標榜 12 GB VRAM 可跑。LightX2V 在 12/28 合併 MAGI-2 推論支援，隔天補上 Ascend NPU 的 W8A8 設定，也修了 Moore Threads S5000 上兩個 TurboVAE 解碼錯誤。12 GB 卡先試 W3A8，Blackwell 卡拿 NVFP4 當速度對照組。</p><h4>SSD 現貨在跌，原廠先踩 NAND 的煞車</h4><p>經濟日報報導，華強北的 1TB SSD 兩週跌逾兩成，金士頓 16GB DDR4 模組跌近三成。三星與 SK 海力士傳出收緊 2027 年擴產計畫，從跌勢較重的 NAND 下手，轉向製程升級。我的判斷是通路還在倒庫存，測 offload 要用的 SSD 不必急著這幾天買；擴產若真的放慢，低價也撐不久。</p><h4>Gemini 4 程式碼遭竊，權重下落沒有交代</h4><p>Google 在 12/29 證實，測試 Gemini 的雲端環境於耶誕節期間遭入侵，Gemini 4 Hydrogen 與 Carbon 的程式碼副本被取走。Helen Toner 要求 Google 立刻講清楚權重是否被偷，因為現有公告讀起來像是有可能。自架 LiteLLM 的人有更急的事：針對 AI 閘道的攻擊已從盜用算力轉向入侵內網，先確認管理介面沒有對外開放，再輪替閘道裡存的所有 API key。</p>"
+  },
+  "signals": {
+    "focus": [
+      {
+        "id": "focus-overlapped-staging",
+        "title": "三個 GPU kernel 用同一招提速：搬資料的時候不讓運算單元空等",
+        "body": "llama.cpp 的 SYCL 後端讓 K/V staging 與 DPAS 運算重疊（#34832），CUDA 後端把量化 MoE 的矩陣乘法改成 pipeline（#34310）。stable-diffusion.cpp 的 #2753 則替 Blackwell 的 SageAttention3 加上雙緩衝 cp.async。三個改動分屬 Intel 與 NVIDIA 硬體，瓶頸卻一樣：矩陣單元算得比資料搬進本地記憶體還快。",
+        "mechanism": "tile 化的 kernel 若先搬完再算，每一輪都要付一次完整的搬運延遲。雙緩衝讓第 N 塊運算時，第 N+1 塊已經在路上，單輪時間從「搬運加運算」降到接近兩者中較長的那個。代價是 shared memory 用量加倍，tile 太大時會壓低每個 SM 能同時駐留的 block 數，所以 tile 尺寸要跟著重調。這段是我依 kernel 原理的推論，commit 標題沒有附加速數字。",
+        "evidence": "llama.cpp #34832 與 #34310，stable-diffusion.cpp #2753。",
+        "product_opportunity": "拿自己的 attention kernel 用 Nsight Compute 看 stall 原因，如果記憶體等待排第一，先把單緩衝改成雙緩衝，再考慮換量化格式。",
+        "source_links": [
+          "tech.vendor.4:ggml-sycl-commits-b9ecced5",
+          "tech.vendor.3:ggml-cuda-commits-5f739719"
+        ]
+      },
+      {
+        "id": "focus-moe-offload-bytes",
+        "title": "消費級顯示卡跑大型 MoE，下一個瓶頸在 expert 以外的位元組",
+        "body": "strata-relic 把 Qwen4 35B-A3B 攤在 12 GB 的 RTX 3060、系統記憶體和一顆 SATA SSD 上，自測 160.8 tok/s，比原版 Strata 快 57.2%。另一個 patch 讓同一套引擎在 8 GB 的 RX 580 上跑起來。nimblechonk 用原生 MXFP4 跑 95B 的 Mistral 5 Nano，自稱在 16 GB VRAM 上最高 202 tok/s。ZeroLattice 論文量的也是 Mistral 5 Nano，結論卻潑了冷水：每個 token 讀取的位元組有 87.7% 不屬於 MoE 權重。",
+        "mechanism": "MoE 每個 token 只啟用少數 expert，常用的留在 VRAM，冷門的放到記憶體或 SSD，容量問題就解掉大半。容量解決後，每個 token 都必讀的部分（attention 權重、KV cache、recurrent state）變成頻寬大戶，再壓 expert 的收益很快見底。",
+        "evidence": "strata-relic 97 星，strata-gfx803 46 星，nimblechonk 53 星，速度都是作者自測；87.7% 出自 ZeroLattice 論文摘要。",
+        "product_opportunity": "替 offload 載入器加一個計數器，按張量類別統計每個 token 讀了多少位元組，先看 expert 占幾成，再決定要不要寫 expert 快取。",
+        "source_links": [
+          "discoveries.rising.2:KyokoTanaami/strata-relic",
+          "discoveries.rising.6:vramcalculator/strata-gfx803",
+          "discoveries.rising.5:hamb1y/nimblechonk"
+        ]
+      },
+      {
+        "id": "focus-kv-on-ssd-mutable",
+        "title": "KV cache 要放上 SSD，格式得先留好改寫的空間",
+        "body": "LMCache v0.6.0 擴大 direct-storage 支援，zllm 把文件快取放在 SSD，自稱重複查詢快 15 至 21 倍。AMD 的 Octave KV 把每個值壓到 3-bit，主張準確度接近原版。三者都假設 KV 寫一次就不再變動。〈Think Long, Read Once〉測了四個推理模型，發現凍結的輸入快取會拖累多跳推理：只刷新 0.23% 的列，就能修復 86.6% 的誤讀。",
+        "mechanism": "prefill 算出的 K/V 沒看過後面的推理過程，候選事實一多，注意力就被大量普通干擾項稀釋。論文也量到原地覆寫的極限：不重播後續 token，只能修復 3.1%。所以 SSD 上那份適合當唯讀底稿，刷新過的列另外放在 VRAM 疊上去。3-bit 打包會讓單列改寫更麻煩，這是我的推論，AMD 文章的摘要沒有提到。",
+        "evidence": "修復率 86.6% 對 3.1%，刷新比例 0.23%，均出自論文摘要。",
+        "product_opportunity": "設計 SSD 上的 KV 格式時，以列為單位建索引並保留版本欄位，讓 VRAM 裡的刷新列可以蓋過磁碟版本，不必重寫整個區塊。",
+        "source_links": [
+          "tech.aidaptiv.0:lmcache-releases-v0.6.0",
+          "discoveries.rising.3:MuhammadSadiyev/zllm",
+          "tech.vendor.5:rocm-blog-octave-kv-mi355x",
+          "tech.models.5:arxiv-2612.46915"
+        ]
+      }
+    ],
+    "sleeper": {
+      "id": "sleeper-magi2-w3a8",
+      "title": "3-bit 權重的 MAGI-2 只有 42 次下載，卻是影片模型 offload 的好試驗品",
+      "body": "AtomicChat 的 MAGI-2 W3A8 把權重壓到 3-bit，activation 留在 8-bit，標榜 12 GB VRAM 的顯示卡可在本機生成影音。MAGI-2 本身是 MoE，LLM 圈用在 expert 上的冷熱分層，有機會直接搬到影片生成。",
+      "mechanism": "GPU 沒有原生的 3-bit 矩陣乘法，權重要先解包成 INT8 才能算，省下的是 VRAM 容量和從 SSD 搬運的位元組，運算量並沒有減少。擴散模型每一步都重讀同一批權重，搬運量會乘上步數，因此 3-bit 對 offload 的幫助比對純 VRAM 推論更大。這是我的推論，還需要實測。",
+      "evidence": "Hugging Face 上 42 次下載、83 個 likes，標籤列出 RTX 5070 與 12 GB VRAM。",
+      "product_opportunity": "記錄 MAGI-2 每個去噪步驟啟用了哪些 expert，如果相鄰步驟重複率高，就值得替影片模型寫一套 expert 預取。",
+      "source_links": [
+        "tech.models.1:AtomicChat/MAGI-2-W3A8"
+      ]
+    },
+    "contrarian": {
+      "id": "contrarian-w3a8-over-nvfp4",
+      "title": "到 2027-01-14，mesmertech/MAGI-2-NVFP4 的 Hugging Face likes 仍不到 AtomicChat/MAGI-2-W3A8 的一半",
+      "body": "一般的看法是 Blackwell 有原生 FP4 硬體，NVFP4 會自然成為影片模型的預設量化格式。我押相反方向：自己在家跑影音模型的人先卡在裝不裝得下，之後才在乎快不快。3-bit 權重直接瞄準 12 GB 卡，NVFP4 的速度優勢只有 Blackwell 使用者拿得到。目前的 likes 是 19 對 83，我認為差距不會收斂到一半以內。",
+      "source_links": [
+        "tech.models.1:AtomicChat/MAGI-2-W3A8"
+      ],
+      "resolution_date": "2027-01-14",
+      "verification": "2027-01-14 查 Hugging Face 兩個模型頁的 likes。NVFP4 版的數字低於 W3A8 版的 50% 算對，達到或超過 50% 算錯。"
+    },
+    "predictions": [
+      {
+        "id": "pred-2026-12-31-cache-dit-v1517",
+        "text": "vipshop/cache-dit 會在 2027-01-14 前發布 v1.5.17 或版本號更高的 GitHub release。",
+        "resolution_date": "2027-01-14",
+        "status": "pending",
+        "rationale": "v1.5.12、v1.5.13、v1.5.14 分別在 12/28、12/29、12/30 發布，內容從新模型支援、FP8 fused MLP 一路做到 SM120 低精度推論。兩週內再推三版，等於容許節奏放慢到目前的四分之一左右。"
+      },
+      {
+        "id": "pred-2026-12-31-lightx2v-magi2",
+        "text": "ModelTC/LightX2V 的預設分支在 2026-12-31 至 2027-01-14 之間，會合併至少三個標題含「magi」（不分大小寫）的 commit。",
+        "resolution_date": "2027-01-14",
+        "status": "pending",
+        "rationale": "12/28 至 12/30 已有四個這類 commit，涵蓋推論支援、VAE 修正、Ascend 量化設定與 HTTP 輸入。新模型剛接上多個硬體平台，後續修正通常集中在頭兩週。"
+      }
+    ],
+    "prediction_updates": [
+      {
+        "id": "2026-12-16:pred-2026-12-16-sdcpp-ideogram",
+        "text": "stable-diffusion.cpp 在 2026-12-30 前合併至少一個標題含 Ideogram 的 commit。",
+        "status": "miss",
+        "note": "stable-diffusion.cpp 預設分支在 12/16 至 12/30 之間的 105 個 commit 標題，沒有一個含 Ideogram。",
+        "issued": "2026-12-16",
+        "resolution_date": "2026-12-30",
+        "source_report": "2026-12-16",
+        "rationale": "sd.cpp 光是 12 月 12、13 日兩天就合併了十多個 commit，涵蓋 Krea2、MiniMax H3、LTX-2.5，新模型支援跟得很快；Ideogram 4.6 已經有 diffusers pipeline 和社群 GGUF 量化版。",
+        "resolved_on": "2026-12-31",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      }
+    ],
+    "prediction_scoreboard": {
+      "hit": 14,
+      "miss": 5,
+      "unclear": 140,
+      "expired": 274,
+      "pending": 668
+    }
+  },
+  "discoveries": {
+    "rising": [
+      {
+        "id": "discoveries.rising.0:Aero-by-AI/demiurge",
+        "audience": "both",
+        "url": "https://github.com/Aero-by-AI/demiurge",
+        "name": "Aero-by-AI/demiurge",
+        "stars": 82,
+        "relevance": "agent 經 MCP 拆查 Qwen4 35B 的 attention head，免 GPU。",
+        "novelty_strength": 3,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 1,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.1:SihanXU/let",
+        "audience": "general",
+        "url": "https://github.com/SihanXU/let",
+        "name": "SihanXU/let",
+        "stars": 41,
+        "relevance": "單一 Transformer 改預測下一個 embedding，統一讀寫圖文。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 8,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.7:eisbaw/rustc-brr",
+        "audience": "work",
+        "url": "https://github.com/eisbaw/rustc-brr",
+        "name": "eisbaw/rustc-brr",
+        "stars": 18,
+        "relevance": "Rust 完整建置快 2.3 至 3.9 倍，代價是預設後端的執行速度變慢。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 6,
+        "eng_score": 2,
+        "excellence_score": 0.20666666666666667,
+        "validation_refs": [
+          "hackernews"
+        ]
+      },
+      {
+        "id": "discoveries.rising.2:KyokoTanaami/strata-relic",
+        "audience": "both",
+        "url": "https://github.com/KyokoTanaami/strata-relic",
+        "name": "KyokoTanaami/strata-relic",
+        "stars": 97,
+        "relevance": "CUDA patch 讓 RTX 3060 跨 SSD 跑 35B MoE，自測快 57.2%。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 12.5,
+        "repo_age_days": 4,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.4:ZackO2o/Hy4.1-Flash-4x2080Ti",
+        "audience": "both",
+        "url": "https://github.com/ZackO2o/Hy4.1-Flash-4x2080Ti",
+        "name": "ZackO2o/Hy4.1-Flash-4x2080Ti",
+        "stars": 55,
+        "relevance": "4 張 2080 Ti 搭 DDR4 跑 63.5B MoE，舊卡推論的 CUDA 參考。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 3,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.5:hamb1y/nimblechonk",
+        "audience": "both",
+        "url": "https://github.com/hamb1y/nimblechonk",
+        "name": "hamb1y/nimblechonk",
+        "stars": 53,
+        "relevance": "原生 MXFP4 讓 95B-A7B 在 16 GB VRAM 上最高跑到 202 tok/s。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 3,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.3:MuhammadSadiyev/zllm",
+        "audience": "both",
+        "url": "https://github.com/MuhammadSadiyev/zllm",
+        "name": "MuhammadSadiyev/zllm",
+        "stars": 44,
+        "relevance": "文件快取放 SSD，自稱重複查詢快 15 至 21 倍，6 GB VRAM 可跑 7B。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 4,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.6:vramcalculator/strata-gfx803",
+        "audience": "both",
+        "url": "https://github.com/vramcalculator/strata-gfx803",
+        "name": "vramcalculator/strata-gfx803",
+        "stars": 46,
+        "relevance": "patch 讓 ROCm 7.1 拒收的 RX 580 8 GB 跑起 Qwen 4 35B-A3B。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 24,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      }
+    ],
+    "dev_watch": [
+      {
+        "id": "discoveries.dev_watch.0:microsoft/MoGe-4D",
+        "audience": "general",
+        "url": "https://github.com/microsoft/MoGe-4D",
+        "name": "microsoft/MoGe-4D",
+        "stars": 4,
+        "relevance": "稠密 4D 重建與追蹤合一，附論文與 Hugging Face 頁面。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 0,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": []
+      },
+      {
+        "id": "discoveries.dev_watch.1:lucidrains/differentiable-exact-learning",
+        "audience": "general",
+        "url": "https://github.com/lucidrains/differentiable-exact-learning",
+        "name": "lucidrains/differentiable-exact-learning",
+        "stars": 1,
+        "relevance": "lucidrains 開始實作 EPFL 的可微分精確學習，仍是 WIP。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 0,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": []
+      }
+    ]
+  },
+  "pulse": {
+    "hn": [
+      {
+        "id": "pulse.hn.0:hn-mesmer-1mb-ai-models",
+        "audience": "both",
+        "url": "https://mesmer.tools/blog/1mb-ai-models",
+        "source": "hackernews",
+        "title": "Show HN: 1200x TTS guy back with some more Neon hillclimbs",
+        "score": 5,
+        "comments": 0,
+        "takeaway": "1MB 級模型搭配 Neon 調校，是端側 TTS 壓縮體積的實作參考。"
+      },
+      {
+        "id": "pulse.hn.1:hn-openloss",
+        "audience": "general",
+        "url": "https://openloss.com/",
+        "source": "hackernews",
+        "title": "Show HN: Openloss – Benchmarking 172 open-weight base LLMs by compression",
+        "score": 3,
+        "comments": 0,
+        "takeaway": "用壓縮率橫比 172 個 open-weight base 模型，選型多一個評估角度。"
+      },
+      {
+        "id": "pulse.hn.2:hn-agent-gym",
+        "audience": "general",
+        "url": "https://agent-gym.olib.dev/",
+        "source": "hackernews",
+        "title": "Show HN: A fake company network for your AI agent to break into",
+        "score": 3,
+        "comments": 0,
+        "takeaway": "AI 代理攻擊頻傳，模擬企業網路可用來實測 agent 的滲透能力。"
+      },
+      {
+        "id": "pulse.hn.3:hn-prereasoner-interpretable",
+        "audience": "general",
+        "url": "https://prereasoner.com/interpretable/",
+        "source": "hackernews",
+        "title": "Show HN: Open-source, interpretable AI model for databases and spreadsheets",
+        "score": 4,
+        "comments": 1,
+        "takeaway": "表格資料場景若要求可解釋性，這是可試的開源選項。"
+      },
+      {
+        "id": "pulse.hn.4:hn-vg-api",
+        "audience": "general",
+        "url": "https://github.com/Kaiyao-Ge/vg-api",
+        "source": "hackernews",
+        "title": "Show HN: VG – A heterogeneous parallel language for CPUs and GPUs",
+        "score": 17,
+        "comments": 0,
+        "takeaway": "想用同一語言寫 CPU 與 GPU 並行程式，可追蹤這個早期專案。"
+      }
+    ],
+    "lobsters": [
+      {
+        "id": "pulse.lobsters.0:phoronix-linux-7.5-ceph",
+        "audience": "both",
+        "url": "https://www.phoronix.com/news/Linux-7.5-Ceph",
+        "source": "phoronix",
+        "title": "Ceph Seeing As Much As 5x Read Bandwidth Improvement In Linux 7.5",
+        "takeaway": "Ceph 讀取頻寬最高增 5 倍，儲存端瓶頸評估要納入 7.5 核心。"
+      },
+      {
+        "id": "pulse.lobsters.1:phoronix-linux-7.5-dentry-refcounts",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/Linux-7.5-Dentry-Refcounts",
+        "source": "phoronix",
+        "title": "Linux 7.5 Shows Up To 4.2x Improvement From Scalability Enhancements For Dentry Refcounts",
+        "takeaway": "dentry refcount 擴充性最高提升 4.2 倍，多核心檔案密集負載受惠。"
+      },
+      {
+        "id": "pulse.lobsters.2:lwn-confidential-vm-memory-conversion",
+        "audience": "general",
+        "url": "https://lwn.net/Articles/1113887/",
+        "source": "lwn",
+        "title": "[$] In-place memory conversion for confidential VMs",
+        "takeaway": "機密運算占 KVM Forum 約五分之一議程，VM 記憶體轉換是焦點。"
+      },
+      {
+        "id": "pulse.lobsters.3:phoronix-intel-jay-linux",
+        "audience": "general",
+        "url": "https://www.phoronix.com/review/intel-jay-linux",
+        "source": "phoronix",
+        "title": "Intel's Jay Compiler Providing Nice Performance Gains For Intel Gaming / AI / Graphics On Linux",
+        "takeaway": "Mesa 的 Jay 編譯器取代 BRW，Intel GPU 跑 AI 與繪圖的效能提升。"
+      },
+      {
+        "id": "pulse.lobsters.4:lwn-man-pages-pause",
+        "audience": "general",
+        "url": "https://lwn.net/Articles/1116771/",
+        "source": "lwn",
+        "title": "A pause for man-pages maintenance",
+        "takeaway": "Linux man pages 維護者失去經費支持，基礎文件的供養缺口浮現。"
+      },
+      {
+        "id": "pulse.lobsters.5:lobsters-upgrading-ssh-keys",
+        "audience": "general",
+        "url": "https://hugovk.dev/blog/2026/upgrading-ssh-keys/",
+        "source": "lobsters",
+        "title": "Upgrading SSH keys",
+        "score": 25,
+        "takeaway": "OpenSSH 10.7 剛改預設金鑰演算法，正好盤點手上的舊 SSH 金鑰。"
+      }
+    ],
+    "chinese_community": [
+      {
+        "id": "pulse.chinese_community.0:technews-tw-litellm-gateway-attacks",
+        "audience": "general",
+        "url": "https://infosecu.technews.tw/2026/12/30/attacker-targets-ai-gateways-for-cloud-takeover-and-credential-theft/",
+        "source": "technews-tw",
+        "title": "企業 AI 閘道成駭客新跳板！開源 LiteLLM 爆多起攻擊，目標從盜算力轉向入侵內網",
+        "takeaway": "自架 LiteLLM 要立刻檢查曝險與憑證，攻擊目標已延伸到內網。"
+      },
+      {
+        "id": "pulse.chinese_community.1:ithome-pytorch-amd-gradient",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181811",
+        "source": "ithome",
+        "title": "Meta與AMD改良PyTorch梯度運算，部分模型單步訓練時間縮短近一成",
+        "takeaway": "減少 GPU 執行緒寫入衝突，推薦模型單步訓練時間省 5% 至 8%。"
+      },
+      {
+        "id": "pulse.chinese_community.2:technews-tw-sk-hynix-shbm",
+        "audience": "both",
+        "url": "https://finance.technews.tw/2026/12/30/sk-hynix-prepares-stacked-shbm-memory-and-explores-intel-processor-tie-up/",
+        "source": "technews-tw",
+        "title": "SK 海力士徵才點名英特爾，3D 堆疊 DRAM「sHBM」應用可能擴及伺服器 CPU",
+        "takeaway": "職缺透露 sHBM 客戶含英特爾與台積電，堆疊記憶體可能進入 CPU。"
+      },
+      {
+        "id": "pulse.chinese_community.3:oschina-qwen-weight-editing",
+        "audience": "general",
+        "url": "https://www.oschina.net/doc/879",
+        "source": "oschina",
+        "title": "只改約 1000 個參數，浙大等將 Qwen3.5 重複作答率從 86.6% 降至 2.1%",
+        "takeaway": "不回退 checkpoint、直接改權重，提供修正模型行為缺陷的新做法。"
+      },
+      {
+        "id": "pulse.chinese_community.4:oschina-easysearch-3-0",
+        "audience": "both",
+        "url": "https://www.oschina.net/news/504664/easysearch-3-0-0-release",
+        "source": "oschina",
+        "title": "Easysearch 3.0.0 正式發布：全面升級 Lucene 10，AI 搜索與向量檢索能力再進階",
+        "takeaway": "新增 OSQ HNSW 與 OSQ Disk 量化索引，RAG 可權衡記憶體與磁碟。"
+      },
+      {
+        "id": "pulse.chinese_community.5:ithome-glibc-ai-agent-vuln",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181796",
+        "source": "ithome",
+        "title": "AI代理人發現glibc潛藏26年的漏洞，可免密碼取得Linux最高權限",
+        "takeaway": "AI 代理挖出可提權至 root 的老漏洞，Linux 主機要盯緊修補。"
+      }
+    ],
+    "ai_bloggers": [
+      {
+        "id": "pulse.ai_bloggers.0:simon-willison-quoting-helen-toner",
+        "audience": "general",
+        "url": "https://simonwillison.net/2026/Dec/30/helen-toner/",
+        "source": "simon-willison",
+        "title": "Quoting Helen Toner",
+        "takeaway": "Toner 要求 Google 講清楚 Gemini 權重是否外流，公告留有疑點。"
+      },
+      {
+        "id": "pulse.ai_bloggers.1:latent-space-deepgram-voice",
+        "audience": "general",
+        "url": "https://latent.space/p/dailygram/",
+        "source": "latent-space",
+        "title": "The Future of Computing Is a Conversation — Kwindla Hultman Kramer, Deepgram",
+        "takeaway": "語音 agent 的空白等待直接傷體驗，延遲設計是產品成敗關鍵。"
+      },
+      {
+        "id": "pulse.ai_bloggers.2:latent-space-ainews-themes-2027",
+        "audience": "general",
+        "url": "https://latent.space/p/ainews-gemini-4-breach/",
+        "source": "latent-space",
+        "title": "[AINews] AI Engineer Europe: the Major Themes of 2027",
+        "takeaway": "彙整近幾個月的主要趨勢，適合用來校準 2027 年技術規劃。"
+      },
+      {
+        "id": "pulse.ai_bloggers.3:gary-marcus-power-irresponsibility",
+        "audience": "general",
+        "url": "https://garymarcus.substack.com/p/power-and-irresponsibility-versus",
+        "source": "gary-marcus",
+        "title": "Power and (ir)responsibility, versus results",
+        "takeaway": "Marcus 批 Anthropic 裝置掃描與矽谷言論，監管壓力正在升高。"
+      },
+      {
+        "id": "pulse.ai_bloggers.4:simon-willison-jarvis",
+        "audience": "general",
+        "url": "https://simonwillison.net/2026/Dec/30/jarvis/",
+        "source": "simon-willison",
+        "title": "Jarvis",
+        "takeaway": "語音描述即可建模並送印，agent 操作桌面軟體已有具體案例。"
+      }
+    ]
+  },
+  "market": {
+    "ma": [],
+    "funding": [],
+    "taiwan": [
+      {
+        "id": "market.taiwan.0:money-udn-tech-09971918",
+        "audience": "both",
+        "url": "https://money.udn.com/money/story/5612/9971918",
+        "source": "money-udn-tech",
+        "title": "華強北記憶體報價跳水 南亞科、華邦電、威剛等後市承壓",
+        "takeaway": "華強北 16GB DDR4 模組兩週跌近三成、1TB SSD 跌逾兩成，通路正加速去庫存。",
+        "companies": [
+          "南亞科",
+          "華邦電",
+          "威剛",
+          "金士頓"
+        ]
+      },
+      {
+        "id": "market.taiwan.1:money-udn-tech-09971928",
+        "audience": "both",
+        "url": "https://money.udn.com/money/story/5612/9971928",
+        "source": "money-udn-tech",
+        "title": "韓兩巨頭 NAND 擴產減速 恐不利十銓、宇瞻等模組廠後市",
+        "takeaway": "三星、SK 海力士傳收緊 2027 年擴產，NAND 先轉向製程升級，模組廠後市恐承壓。",
+        "companies": [
+          "三星",
+          "SK 海力士",
+          "十銓",
+          "宇瞻",
+          "創見"
+        ]
+      },
+      {
+        "id": "market.taiwan.2:money-udn-tech-09971351",
+        "audience": "both",
+        "url": "https://money.udn.com/money/story/5612/9971351",
+        "source": "money-udn-tech",
+        "title": "南茂獲240億元聯貸超額認購 擴充記憶體封測產能、布局矽光子",
+        "takeaway": "南茂簽下 7 年期 240 億元聯貸擴產，AI 帶動的記憶體封測需求仍在推升投資。",
+        "amount": "新台幣 240 億元",
+        "companies": [
+          "南茂科技",
+          "合作金庫銀行"
+        ]
+      },
+      {
+        "id": "market.taiwan.3:money-udn-tech-09971915",
+        "audience": "general",
+        "url": "https://money.udn.com/money/story/5612/9971915",
+        "source": "money-udn-tech",
+        "title": "高階 AI 需求強勁！亞馬遜算力漲價約10% 台達電、良維等協力廠威風",
+        "takeaway": "AWS 的 B200 算力預留方案 2027/1/7 起漲約 10%，租用預算需重估。",
+        "companies": [
+          "AWS",
+          "台達電",
+          "良維",
+          "jpp-KY"
+        ]
+      }
+    ]
+  },
+  "tech": {
+    "vendor": [
+      {
+        "id": "tech.vendor.0:cache-dit-releases-v1.5.14",
+        "audience": "both",
+        "url": "https://github.com/vipshop/cache-dit/releases/tag/v1.5.14",
+        "source": "cache-dit-releases",
+        "title": "v1.5.14",
+        "takeaway": "Cache-DiT 補上 SM120 GPU 的 tensor-parallel 低精度推論，多卡 RTX 50 系列跑 DiT 多一條路。"
+      },
+      {
+        "id": "tech.vendor.1:lightx2v-commits-13b6c30b",
+        "audience": "both",
+        "url": "https://github.com/ModelTC/LightX2V/commit/13b6c30bb0b7c61ba101416807a4db6ef73c89f0",
+        "source": "lightx2v-commits",
+        "title": "Reduce peak VRAM usage for single-GPU TBDub inference (#1887)",
+        "takeaway": "單卡配音對嘴用共享的 DUB_VRAM_LOCK 壓低峰值 VRAM，後續 #1931 加上忙碌鎖重試。"
+      },
+      {
+        "id": "tech.vendor.2:lightx2v-commits-5b5d8f83",
+        "audience": "general",
+        "url": "https://github.com/ModelTC/LightX2V/commit/5b5d8f83f60f6d1237dcc2dd058d7a6e40b74627",
+        "source": "lightx2v-commits",
+        "title": "Enable fused SiLU-Mul and AdaLN modulation Triton kernels on XPU (#1857)",
+        "takeaway": "Intel XPU 啟用融合版 SiLU-Mul 與 AdaLN Triton kernel，影片模型不必只靠 CUDA 走這條路徑。"
+      },
+      {
+        "id": "tech.vendor.3:ggml-cuda-commits-5f739719",
+        "audience": "both",
+        "url": "https://github.com/ggml-org/llama.cpp/commit/5f73971935fcf0c8a5fbd422d6423b9213c26948",
+        "source": "ggml-cuda-commits",
+        "title": "CUDA: pipeline quantized MoE MMQ (#34310)",
+        "takeaway": "量化 MoE 的 MMQ 改為 pipeline 執行，另有 #36189 用 counting sort 取代 expert 掃描。"
+      },
+      {
+        "id": "tech.vendor.4:ggml-sycl-commits-b9ecced5",
+        "audience": "both",
+        "url": "https://github.com/ggml-org/llama.cpp/commit/b9ecced53a90bd349b6769a10e58b0aaeb853ca3",
+        "source": "ggml-sycl-commits",
+        "title": "sycl: overlap K/V staging with compute in the DPAS decode FA kernel (#34832)",
+        "takeaway": "SYCL 的 DPAS decode attention 讓 K/V staging 與運算重疊，直接改到 Intel GPU 解碼熱路徑。"
+      },
+      {
+        "id": "tech.vendor.5:rocm-blog-octave-kv-mi355x",
+        "audience": "both",
+        "url": "https://rocm.blogs.amd.com/software-tools-optimization/di-octavekv-mi355x/README.html",
+        "source": "rocm-blog",
+        "title": "DI Series: Serve More Long-Context Users on AMD Instinct™ MI355X GPUs with Octave KV, a 3-bit KV Cache with Near-Stock Accuracy",
+        "takeaway": "AMD 主張 3-bit KV cache 準確度接近原版，MI355X 可服務更多長 context 使用者。"
+      },
+      {
+        "id": "tech.vendor.6:aws-ml-blog-bedrock-model-eol",
+        "audience": "general",
+        "url": "https://aws.amazon.com/blogs/machine-learning/design-for-fast-changing-models-managing-foundation-model-end-of-life-on-amazon-bedrock/",
+        "source": "aws-ml-blog",
+        "title": "Design for fast-changing models: Managing foundation model end-of-life on Amazon Bedrock",
+        "takeaway": "基礎模型汰換快，綁定 Bedrock 特定版本的服務需要事先設計下架後的切換路徑。"
+      },
+      {
+        "id": "tech.vendor.7:aws-ml-blog-wex-mcp-gateway",
+        "audience": "general",
+        "url": "https://aws.amazon.com/blogs/machine-learning/how-wex-built-a-shared-identity-aware-mcp-gateway-for-people-and-agents-with-amazon-bedrock-agentcore/",
+        "source": "aws-ml-blog",
+        "title": "How WEX built a shared, identity-aware MCP Gateway for people and agents with Amazon Bedrock AgentCore",
+        "takeaway": "agent 開工單、查資料時用誰的身分，WEX 以共用的 identity-aware MCP Gateway 處理。"
+      }
+    ],
+    "models": [
+      {
+        "id": "tech.models.0:arxiv-2612.45409",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2612.45409",
+        "source": "hf-daily-papers",
+        "title": "YiMu: Direct Your Avatar in Real Time with Versatile Control",
+        "takeaway": "因果 ODE 蒸餾搭配低精度推論，虛擬人影音串流達 768p、24 fps、TTFT 900 ms。"
+      },
+      {
+        "id": "tech.models.1:AtomicChat/MAGI-2-W3A8",
+        "audience": "both",
+        "url": "https://huggingface.co/AtomicChat/MAGI-2-W3A8",
+        "source": "hf-trending",
+        "title": "AtomicChat/MAGI-2-W3A8",
+        "takeaway": "MAGI-2 影音生成推出 3-bit 權重量化版，標榜 12 GB VRAM 顯示卡可本機執行。"
+      },
+      {
+        "id": "tech.models.2:openbmb/MiniCPM-o-5_5",
+        "audience": "both",
+        "url": "https://huggingface.co/openbmb/MiniCPM-o-5_5",
+        "source": "hf-trending",
+        "title": "openbmb/MiniCPM-o-5_5",
+        "takeaway": "Apache-2.0 授權的全雙工 any-to-any 模型，附 ONNX 權重，可評估做即時語音視覺 agent。"
+      },
+      {
+        "id": "tech.models.3:Lightricks/LTX-2.5",
+        "audience": "general",
+        "url": "https://huggingface.co/Lightricks/LTX-2.5",
+        "source": "hf-trending",
+        "title": "Lightricks/LTX-2.5",
+        "takeaway": "開放權重影音模型涵蓋圖、文、音訊轉影片並支援 ComfyUI，下載數逾 390 萬。"
+      },
+      {
+        "id": "tech.models.4:arxiv-2612.46632",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.46632",
+        "source": "hf-daily-papers",
+        "title": "FlashLVSM: A Constant-Time View-Synthesis Transformer",
+        "takeaway": "依目標挑選來源視角並剪枝 token，單張消費級 GPU 以 188 FPS 算繪 256×256 新視角。"
+      },
+      {
+        "id": "tech.models.5:arxiv-2612.46915",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2612.46915",
+        "source": "hf-daily-papers",
+        "title": "Think Long, Read Once: Reasoning Models Still Pay for the Size of Their Input",
+        "takeaway": "輸入 KV cache 凍結會拖累多跳推理，只刷新 0.23% 的列即可修復 86.6% 誤讀。"
+      }
+    ],
+    "benchmarks": [],
+    "aidaptiv": [
+      {
+        "id": "tech.aidaptiv.0:lmcache-releases-v0.6.0",
+        "audience": "both",
+        "url": "https://github.com/LMCache/LMCache/releases/tag/v0.6.0",
+        "source": "lmcache-releases",
+        "title": "v0.6.0",
+        "takeaway": "LMCache 擴大 direct-storage 與硬體支援，MP 傳輸只剩 gRPC，ZMQ 使用者升級前須改設定。"
+      }
+    ]
+  },
+  "faithfulness": {
+    "checked": true,
+    "model": "sonnet",
+    "ran_judge": false,
+    "report_date": "2026-12-31",
+    "flagged": [],
+    "repaired": 0
+  }
+}
