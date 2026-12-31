@@ -1,0 +1,826 @@
+{
+  "schema_version": 2.1,
+  "date": "2027-01-01",
+  "meta": {
+    "run_id": "07ffa98f-c387-457f-9d59-41b757c90c16",
+    "pipeline_version": "44ca4f8",
+    "model": "claude-opus-5-6",
+    "generated_at": "2026-12-31T23:07:10.500Z",
+    "source_health": {
+      "feeds": {
+        "ok": true,
+        "count": 4593
+      },
+      "trending": {
+        "ok": true,
+        "count": 11
+      },
+      "search": {
+        "ok": true,
+        "count": 460
+      },
+      "developers": {
+        "ok": true,
+        "count": 20
+      },
+      "leaderboards": {
+        "ok": true,
+        "count": 1
+      },
+      "mops": {
+        "ok": true,
+        "count": 9
+      },
+      "hf_trending": {
+        "ok": true,
+        "count": 108
+      },
+      "arxiv": {
+        "ok": true,
+        "count": 47
+      }
+    },
+    "feeds_sections": {
+      "pulse": 237,
+      "market": 218,
+      "tech": 82,
+      "shipped": 56
+    },
+    "degraded_sources": [],
+    "stages": {
+      "curate.discoveries": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.3817229,
+        "duration_ms": 29367,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 4531,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 84086,
+        "is_error": false,
+        "session_id": "54e0d299-9803-4f76-aa10-f4416a39c061"
+      },
+      "faithfulness": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.0081341,
+        "duration_ms": 2636,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 258,
+        "cache_read_tokens": 2181,
+        "cache_creation_tokens": 1333,
+        "is_error": false,
+        "session_id": "beced679-0408-48a8-8508-2443374e54c9"
+      },
+      "curate.market": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.3441849,
+        "duration_ms": 15893,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 2394,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 80044,
+        "is_error": false,
+        "session_id": "40a89f1e-b239-4058-a6e0-99759d7d20ff"
+      },
+      "curate.pulse": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.25032689999999996,
+        "duration_ms": 36712,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 6199,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 47067,
+        "is_error": false,
+        "session_id": "34e1a39f-06ab-4943-b8ce-c7035b0924ac"
+      },
+      "synthesize": {
+        "model": "claude-opus-5-6",
+        "cost_usd": 1.3843874,
+        "duration_ms": 137573,
+        "num_turns": 19,
+        "input_tokens": 10,
+        "output_tokens": 17621,
+        "cache_read_tokens": 413437,
+        "cache_creation_tokens": 118655,
+        "is_error": false,
+        "session_id": "86cec22c-63cc-43f2-a1f9-5d8ef3c652e9"
+      },
+      "curate.tech": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.2310669,
+        "duration_ms": 30300,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 4797,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 45757,
+        "is_error": false,
+        "session_id": "36907721-54ea-48bd-ac8d-8f17e172a9bc"
+      }
+    },
+    "total_cost_usd": 2.5998231,
+    "total_tokens": 35820,
+    "confidence": {
+      "band": "reliable",
+      "citation_coverage": 1,
+      "cited_signals": "5/5",
+      "unique_domains": 24,
+      "source_tier": 0.19047619047619047
+    },
+    "lint": {
+      "findings": [],
+      "counts": {}
+    }
+  },
+  "lead": {
+    "html": "<h3>2027-01-01 — 今日重點</h3><h4>MAGI-2 的低精度版本先到，品質數字還沒到</h4><p>LightX2V 在 12 月 28 日合入 MAGI-2 推論，29 日加上 Ascend NPU 的 W8A8 設定，31 日補了 FP8 轉換與推論範例。Hugging Face 熱門榜上另有 NVFP4 版，以及標籤寫著 8 GB VRAM 的剪枝蒸餾版，後者沒有附實測。要動手就從 FP8 開始：先留一份固定 seed 的基準輸出，再往 4-bit 壓。</p><h4>KV 快取壓到 3-bit，存進 SSD 更划算</h4><p>AMD 在 ROCm 部落格介紹 Octave KV，標題寫明是 3-bit KV 快取、準確度接近原版；論文 FaP 用免訓練的轉換編碼，主張的也是 3 bits。LMCache v0.6.0 擴大了 direct storage 支援，同時拿掉 ZMQ，多行程傳輸只剩 gRPC。還在用 ZMQ client 的部署，升級前得先改設定。</p><h4>ChatGPT Desktop 被指關掉開關仍上傳程式碼</h4><p>這篇文章在 Hacker News 拿到 1235 分、430 則留言，指訓練與分析都關閉後，本機程式碼照樣上傳。目前手上只有這一篇的說法。自己驗證很快：開一個只放假檔案的 repo，用 mitmproxy 看桌面版送出什麼，確認之前別讓它碰私有 kernel 程式碼。</p><h4>Grok 5 進榜，帶著蒸餾爭議</h4><p>Grok 5 的 High 與 Max 兩檔在 Artificial Analysis 並列第 7，前面六個設定全屬 Claude 與 GPT。iThome 引述《紐約時報》：SpaceX 一年多來用 Claude 的輸出訓練 Grok，去年 11 月 Anthropic 高層抗議後才停掉相關專案。</p>"
+  },
+  "signals": {
+    "focus": [
+      {
+        "id": "focus-magi2-low-precision",
+        "title": "MAGI-2 同時長出 FP8、W8A8、NVFP4 三條低精度路徑",
+        "body": "LightX2V 提供 FP8 轉換範例與 Ascend 的 W8A8 加 RainFusion 設定，社群則有 NVFP4 權重，以及用剪枝加 DMD2 蒸餾、標榜 8 GB VRAM 的 ComfyUI 版。這幾份材料都沒有給出同一組 prompt 下的畫質對照。我的判斷是先押 FP8：它有推論框架的官方範例可以對照，4-bit 版目前只有權重。",
+        "mechanism": "MAGI-2 是 MoE 架構，token 分散到各個 expert 後，每個 expert 常常只分到幾列資料，為大矩陣調校的 GEMM kernel 會吃虧。llama.cpp 在 12 月 28 日替 F8_E4M3 的 MUL_MAT_ID 加了 few-row MMQ kernel，處理的正是這種形狀。量化省下 VRAM 之後，速度取決於 few-row 路徑寫得好不好。",
+        "evidence": "LightX2V 的 #1907 指出，#1891 之後 fp8-triton 在 ROCm 的第一個 FP8 線性層就會失敗，修正後才在 RDNA4 上恢復 Triton GEMM。用 AMD 卡測 FP8 要先確認版本含這個修正。",
+        "product_opportunity": "寫一支 benchmark，固定 seed 與解析度，並列 MAGI-2 的 FP8 與 NVFP4 在每步延遲、VRAM 峰值和逐層誤差上的差距。",
+        "source_links": [
+          "tech.vendor.0:lightx2v-magi2-fp8",
+          "tech.models.0:JonathanColetti/MAGI-2-ComfyUI-Turbo"
+        ]
+      },
+      {
+        "id": "focus-kv-as-stored-asset",
+        "title": "KV 快取開始有保存期限與存放層級，SSD 是其中一層",
+        "body": "glimmer-forge（44 星）用 Rust 加 CUDA 寫引擎，KV 可以放 RAM 或磁碟，標示支援 1M／2M context。pi-compaction（3 星）從另一端下手：趁 prompt cache 還熱的時候做摘要，並按模型價格算划不划算。兩者都把算好的 KV 當成有成本、會過期的資料來管理。",
+        "mechanism": "KV 是否值得留，看讀回來的時間能不能低於重算 prefill 的時間。3-bit 編碼把 payload 降到 8-bit 的 37.5%（未計 metadata），同一顆 SSD 每秒能讀回的 token 數跟著增加，適合落盤的 prefix 長度門檻也就下降。",
+        "evidence": "AMD 的 Octave KV 與論文 FaP 都以 3-bit 為目標；另一篇論文把 DRAM 與 SSD 的 KV 池納入 agent 服務的路由決策。",
+        "product_opportunity": "替 aiDAPTIV+ 量一張表：不同 prefix 長度下，從 SSD 讀回 3-bit KV（含解碼）與重算 prefill 的時間，交叉點就是落盤策略的預設值。",
+        "source_links": [
+          "discoveries.rising.0:ApatheticMioz/glimmer-forge",
+          "discoveries.dev_watch.0:mitsuhiko/pi-compaction"
+        ]
+      },
+      {
+        "id": "focus-weights-outgrow-dram",
+        "title": "權重長到 2.66T 參數，DRAM 合約價還在漲",
+        "body": "River-1-Base 開放 2.66T 參數的權重，光以 4-bit 估算就要約 1.33 TB。TrendForce 預估 1Q27 一般型 DRAM 合約價季增 3~8%，漲幅收斂但仍往上；另有報導傳蘋果接受三星行動 DRAM 漲價 30%。靠加記憶體硬塞的做法越來越貴，從 SSD 分批載入權重值得當成預設路徑來寫。",
+        "mechanism": "模型容量由參數量決定，單一時刻真正要用到的權重卻少得多，MoE 尤其如此。DRAM 只需要裝得下工作集，其餘留在 NAND，瓶頸就從容量移到讀取頻寬與預取的命中率。",
+        "evidence": "粗估：1.33 TB 用循序讀取 14 GB/s 的 PCIe 5.0 SSD 完整讀一次約 95 秒，所以每個 token 掃全部權重行不通，必須按層或按 expert 預取。",
+        "product_opportunity": "在載入器裡記錄每個權重區塊的存取時間與間隔，用這份 trace 決定哪些區塊常駐 DRAM、哪些從 SSD 預取。",
+        "source_links": [
+          "pulse.hn.2:hn-river-1-base",
+          "market.taiwan.0:eettaiwan-20261231nt21",
+          "market.taiwan.2:technews-tw-apple-accepts-samsung-dram-price-hike"
+        ]
+      }
+    ],
+    "sleeper": {
+      "id": "sleeper-recursive-dit",
+      "title": "R-DiT 讓一個 block 重複跑，權重 offload 可能派不上用場",
+      "body": "R-DiT 只用一個 Transformer block 就在 ImageNet 256 拿到 FID 2.25，三個 block 是 1.65。文生圖的單一 block 版本靠加深遞迴，GenEval 從 13.46 升到 81.12。如果這條路線放大後仍成立，DiT 引擎的優化重點會從搬權重轉到把同一個 kernel 跑到極限。",
+      "mechanism": "共享 block 可以整個常駐 VRAM，去噪過程不必逐層換入換出，PCIe 與 SSD 頻寬的壓力大減。代價是計算量仍隨遞迴次數增加，而且每次遞迴帶著不同的 modulation，跨遞迴的特徵快取要重新設計。",
+      "product_opportunity": "在自己的 DiT 執行器加一個 loop 節點，讓同一組權重搭配不同的 modulation 重複執行，先量融合 kernel 與特徵快取各能省多少時間。",
+      "source_links": [
+        "tech.models.2:arxiv-2612.48479"
+      ]
+    },
+    "contrarian": {
+      "id": "contrarian-grok5-outside-top5",
+      "title": "到 2027-01-15，Grok 5 的任何檔位都進不了 Artificial Analysis 指數前 5 名",
+      "body": "Grok 5 的發布在 Hacker News 拿到 455 分，上榜第一天就並列第 7，直覺會認為再補幾個檔位就能往上擠。我賭它卡住：Max 與 High 兩檔同名次，代表加大推理量沒有換到更高排名，而前六個位置由 Claude 與 GPT 的五種以上設定占著，要進前 5 名得一次越過並列第 4 的三個設定。",
+      "source_links": [
+        "pulse.hn.1:hn-grok-5"
+      ],
+      "resolution_date": "2027-01-15",
+      "verification": "查 2027-01-15 的 Artificial Analysis Intelligence Index 排名：名稱含 Grok 5 的任一設定名次為 5 或更前面，就算判斷錯誤；全部在第 6 名或之後，就算正確。"
+    },
+    "predictions": [
+      {
+        "id": "pred-lmcache-post-060-release",
+        "text": "LMCache/LMCache 在 2027-01-20 前釋出 v0.6.0 之後的新正式版（v0.6.0.postN 或 v0.6.1 以上，不計 rc 與只加硬體後綴的 v0.6.0 版本）。",
+        "resolution_date": "2027-01-20",
+        "status": "pending",
+        "rationale": "v0.6.0 把多行程傳輸改成只剩 gRPC，這種不相容改動容易逼出修補版。前例是 v0.5.7 在 11 月 6 日釋出，六天後就有 post1；v0.5.8 到 v0.5.9 也只隔十天。"
+      },
+      {
+        "id": "pred-tau2-eh1-holds-mid-january",
+        "text": "2027-01-15 時，tau2-bench 第 1 名仍是 EH1.0 v4.1Flash。",
+        "resolution_date": "2027-01-15",
+        "status": "pending",
+        "rationale": "前任榜首 RAFT-30B-A3B 在 9 月上旬與上一期報告裡都排第 1，這個榜的頭名換得不勤。最大的風險是這次一口氣進了三個新項目，後面可能還有同一波提交。"
+      }
+    ],
+    "prediction_updates": [
+      {
+        "id": "2026-07-13:pred-2026-07-13-4",
+        "text": "By 2026-12-31，boring-computers（michaelshimeles/boring-computers，目前 252 ★）將達到 1,000 GitHub stars，確認 Firecracker microVM 代理沙箱是 builder 社群的真實需求而非短暫熱潮。",
+        "status": "miss",
+        "note": "boring-computers 今天是 355 星，離 1,000 星差距太大，一天的時間差不影響結果。",
+        "issued": "2026-07-13",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-07-13",
+        "resolved_on": "2027-01-01",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-07-16:pred-oss-tau2-top3",
+        "text": "至少一個非 Anthropic / OpenAI / Google 的開源模型在 2026-12-31 時持有 tau2-bench 前 3 席位。",
+        "status": "hit",
+        "note": "開放權重的 RAFT-30B-A3B 在上一期報告排第 1、今天排第 3，前後兩次快照都在 tau2-bench 前三名。",
+        "issued": "2026-07-16",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-07-16",
+        "resolved_on": "2027-01-01",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-08-24:pred-2026-08-24-aa-index-top5-two-labs",
+        "text": "2026-12-31 時,Artificial Analysis Intelligence Index 前五名仍全部由 Anthropic 與 OpenAI 的模型佔據。",
+        "status": "hit",
+        "note": "上一期報告與今天的 Artificial Analysis 快照裡，含並列在內的前六個設定都是 Claude 或 GPT 模型。",
+        "issued": "2026-08-24",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-08-24",
+        "rationale": "今日前五為 Claude Opus 5 的三個效能檔位、Claude Fable 5 與 GPT-5.6 Sol (max);Kimi K3 與 GLM-5.3 位在第 8、9 名且本輪各降一名。",
+        "resolved_on": "2027-01-01",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-08-28:pred-open-weights-aa-top10-2026",
+        "text": "2026-12-31 前，Artificial Analysis 綜合智慧指數前十名中，至少有三個是可下載權重的開放模型。",
+        "status": "miss",
+        "note": "上一期報告的前十全是 Claude 與 GPT，今天也只多了兩個 Grok 5 設定，湊不到三個開放權重模型。",
+        "issued": "2026-08-28",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-08-28",
+        "rationale": "GLM-5.3-Flash 以 MIT 授權在該指數上看齊 Opus 4.8，Qwen3.8 系列同期以 Apache 2.0 釋出並累積 340 萬次下載，開放權重與封閉模型的指數差距正在收斂。",
+        "resolved_on": "2027-01-01",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-09-02:pred-lmcache-060-stable",
+        "text": "LMCache 在 2026-12-31 前釋出 0.6.0 正式版（非 rc）。",
+        "status": "hit",
+        "note": "LMCache 在 2026-12-30 釋出 v0.6.0 正式版，趕在期限前一天。",
+        "issued": "2026-09-02",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-09-02",
+        "rationale": "0.5.5 已進到 rc3 且在修 KV 幾何這種收尾級問題，通常代表分支接近收斂。",
+        "resolved_on": "2027-01-01",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-09-03:pred-2026-09-03-gpt52-tau2-top1",
+        "text": "GPT-5.2 在 tau2-bench 登上第 1 名。",
+        "status": "miss",
+        "note": "GPT-5.2 在上一期報告的 tau2-bench 排第 3，今天退到第 6，期限前後的快照都不是第 1 名。",
+        "issued": "2026-09-03",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-09-03",
+        "rationale": "今日 tau2-bench 上 GPT-5.2 由第 10 名跳到第 2 名，前方僅剩 RAFT-30B-A3B。",
+        "resolved_on": "2027-01-01",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-09-04:pred-astra-gpqa-hold-2026q4",
+        "text": "GPT-6 Astra 到 2026-12-31 為止仍居 Epoch GPQA Diamond 榜首。",
+        "status": "miss",
+        "note": "Epoch GPQA 榜首在上一期報告與今天都是 GPT-6.2 Astra，GPT-6 Astra 排第 10。",
+        "issued": "2026-09-04",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-09-04",
+        "rationale": "空降第一通常有一段保護期，但 Gemini 與 Claude 的改版節奏在過去一年都落在兩到三個月內。這條賭的是保護期撐得過一個季度。",
+        "resolved_on": "2027-01-01",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-09-08:pred-aa-index-leader-2026q4",
+        "text": "到 2026-12-31，Artificial Analysis 綜合指數第一名不是 GPT-6 Astra 的任何 effort 檔位。",
+        "status": "hit",
+        "note": "Artificial Analysis 第 1 名在上一期報告與今天都是 Claude Opus 5.6 的 Max 檔。",
+        "issued": "2026-09-08",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-09-08",
+        "rationale": "今日排名變動中 Astra 三個檔位全數下滑（max #2→#3、xhigh #3→#5、high #6→#7），Claude Fable 5.1 兩個檔位分別升到 #2 與 #4。",
+        "resolved_on": "2027-01-01",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-09-10:pred-gpt52-loses-tau2-second",
+        "text": "2026-12-31 前，GPT-5.2 不再位於 tau2-bench 前二名（今日自第 10 名升至第 2 名，第 1 名為 RAFT-30B-A3B）。",
+        "status": "hit",
+        "note": "GPT-5.2 在上一期報告已排第 3，今天是第 6，兩次快照都在 tau2-bench 前二名之外。",
+        "issued": "2026-09-10",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-09-10",
+        "rationale": "代理工具呼叫榜的前段換手極快，單次躍升 8 個名次本身就說明榜單不穩。",
+        "resolved_on": "2027-01-01",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-09-20:pred-aa-index-top5-stays-closed",
+        "text": "到 2026-12-31，Artificial Analysis Intelligence Index 的前五名仍全數為閉源權重模型（今天前五是 Claude Fable 5.1 的三個設定加上 GPT-6 Astra 的兩個設定）。",
+        "status": "hit",
+        "note": "上一期報告與今天的 Artificial Analysis 前五名都由 Claude 與 GPT 的閉源模型包辦。",
+        "issued": "2026-09-20",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-09-20",
+        "rationale": "該榜單的高分區靠的是重度推理設定的 test-time compute，開源權重目前的競爭力集中在單位成本而非絕對上限。",
+        "resolved_on": "2027-01-01",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      }
+    ],
+    "prediction_scoreboard": {
+      "hit": 20,
+      "miss": 9,
+      "unclear": 140,
+      "expired": 274,
+      "pending": 661
+    }
+  },
+  "discoveries": {
+    "rising": [
+      {
+        "id": "discoveries.rising.3:colombo-77/Trapman",
+        "audience": "general",
+        "url": "https://github.com/colombo-77/Trapman",
+        "name": "colombo-77/Trapman",
+        "stars": 1302,
+        "relevance": "用無止盡的確定性 honeynet 消耗攻擊型 agent 的時間與 token。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 645,
+        "repo_age_days": 3,
+        "eng_score": 3,
+        "excellence_score": 0.6639999999999999,
+        "validation_refs": [
+          "hackernews"
+        ]
+      },
+      {
+        "id": "discoveries.rising.4:rgrluo/anytts-zh",
+        "audience": "both",
+        "url": "https://github.com/rgrluo/anytts-zh",
+        "name": "rgrluo/anytts-zh",
+        "stars": 116,
+        "relevance": "中文神經 TTS 最小 351 KB，純 C99、零 malloc，瀏覽器可離線跑。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 1,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.1:nagisanzenin/nagi-quant",
+        "audience": "both",
+        "url": "https://github.com/nagisanzenin/nagi-quant",
+        "name": "nagisanzenin/nagi-quant",
+        "stars": 60,
+        "relevance": "10 GiB 以下的 2-bit GGUF 搭配 Lean 4 證明，檢驗壓縮何時改變模型決策。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 11,
+        "repo_age_days": 8,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.0:ApatheticMioz/glimmer-forge",
+        "audience": "both",
+        "url": "https://github.com/ApatheticMioz/glimmer-forge",
+        "name": "ApatheticMioz/glimmer-forge",
+        "stars": 44,
+        "relevance": "原生 Rust＋CUDA 引擎支援 RAM／disk KV，可參考長 context 卸載到 SSD。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 8,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.2:mavizao/napkin",
+        "audience": "both",
+        "url": "https://github.com/mavizao/napkin",
+        "name": "mavizao/napkin",
+        "stars": 57,
+        "relevance": "原生引擎同時用上 Strix Halo 的 GPU 與 XDNA 2 NPU 跑 LLM。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 5.5,
+        "repo_age_days": 16,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      }
+    ],
+    "dev_watch": [
+      {
+        "id": "discoveries.dev_watch.0:mitsuhiko/pi-compaction",
+        "audience": "both",
+        "url": "https://github.com/mitsuhiko/pi-compaction",
+        "name": "mitsuhiko/pi-compaction",
+        "stars": 3,
+        "relevance": "趕在 prompt cache 過期前用熱快取做摘要，依模型價格判斷是否划算。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 0,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": []
+      }
+    ]
+  },
+  "pulse": {
+    "hn": [
+      {
+        "id": "pulse.hn.0:hn-chatgpt-desktop-privacy-switch-bypass",
+        "audience": "work",
+        "url": "https://mooth.ai/blog/chatgpt-desktop-privacy-switch-bypass",
+        "source": "hackernews",
+        "title": "ChatGPT Desktop uploads local code with training and analytics off",
+        "score": 1235,
+        "comments": 430,
+        "takeaway": "文章指訓練與分析關閉後仍上傳本機程式碼，私有 repo 使用前要查證。"
+      },
+      {
+        "id": "pulse.hn.1:hn-grok-5",
+        "audience": "general",
+        "url": "https://spacexsi.com/news/grok-5",
+        "source": "hackernews",
+        "title": "Grok 5",
+        "score": 455,
+        "comments": 309,
+        "takeaway": "發布時正逢 SpaceX 被爆蒸餾 Claude，評估 Grok 5 要連來源爭議一起看。"
+      },
+      {
+        "id": "pulse.hn.2:hn-river-1-base",
+        "audience": "general",
+        "url": "https://river.ai/river-1-base",
+        "source": "hackernews",
+        "title": "River-1-Base: 2.66T-parameter open-weight model",
+        "score": 393,
+        "comments": 84,
+        "takeaway": "open-weight 模型規模推到 2.66T 參數，自架的記憶體與推論成本是首要門檻。"
+      },
+      {
+        "id": "pulse.hn.3:hn-performance-prompts",
+        "audience": "work",
+        "url": "https://www.brendangregg.com/blog//2026-12-29/performance-prompts.html",
+        "source": "hackernews",
+        "title": "Performance Prompts",
+        "score": 287,
+        "comments": 50,
+        "takeaway": "Brendan Gregg 談效能分析的提示詞，可對照團隊用 AI 查效能問題的做法。"
+      },
+      {
+        "id": "pulse.hn.4:hn-good-enough-local-inference-on-mac",
+        "audience": "both",
+        "url": "https://wwws.nightwatchcybersecurity.com/2026/12/31/good-enough-local-inference-on-mac/",
+        "source": "hackernews",
+        "title": "\"Good Enough\" Local Inference on Mac",
+        "score": 234,
+        "comments": 141,
+        "takeaway": "Mac 本地推論的實用門檻引發熱議，可作 on-device 部署的需求參照。"
+      },
+      {
+        "id": "pulse.hn.5:hn-picgrep",
+        "audience": "general",
+        "url": "https://github.com/sunmodza/picgrep",
+        "source": "hackernews",
+        "title": "Show HN: Picgrep – ripgrep for images: cat{2} on sofa -dog, OCR, CLIP",
+        "score": 200,
+        "comments": 39,
+        "takeaway": "用類 ripgrep 語法結合 OCR 與 CLIP 搜圖，適合參考多模態檢索的介面設計。"
+      },
+      {
+        "id": "pulse.hn.6:hn-raxis",
+        "audience": "general",
+        "url": "https://github.com/pgmesa/raxis",
+        "source": "hackernews",
+        "title": "Show HN: Raxis – I rebuilt PyTorch's core to understand how it works",
+        "score": 45,
+        "comments": 2,
+        "takeaway": "重寫 PyTorch 核心的教學型專案，可用來補齊團隊對框架底層的理解。"
+      }
+    ],
+    "lobsters": [
+      {
+        "id": "pulse.lobsters.0:lobsters-gnu-no-llm-code",
+        "audience": "general",
+        "url": "https://www.gnu.org/philosophy/tentative-no-llm-code.html",
+        "source": "lobsters",
+        "title": "Please Do Not Install Code Generated By LLMs Into GNU Packages",
+        "score": 42,
+        "takeaway": "GNU 表態勿將 LLM 生成程式碼併入套件，向上游貢獻前要確認政策。"
+      },
+      {
+        "id": "pulse.lobsters.1:phoronix-linux-sun-3-llm-resurrection",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/Linux-Sun-3-LLM-Resurrection",
+        "source": "phoronix",
+        "title": "Claude AI Brought Linux On Late 1980s Sun Microsystems Workstations Back To Life",
+        "takeaway": "Claude 讓 1980 年代末的 Sun 工作站重新跑 Linux，是舊硬體移植的實例。"
+      },
+      {
+        "id": "pulse.lobsters.2:phoronix-ur-project-pgo-lto",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/Ur-Project-PGO-LTO",
+        "source": "phoronix",
+        "title": "Ur Project Achieving Up To 54% Faster Performance With -O3, PGO + LTO Optimizations",
+        "takeaway": "-O3 加 PGO、LTO 最高快 54%，自建服務的編譯選項有檢討空間。"
+      },
+      {
+        "id": "pulse.lobsters.3:lobsters-gleam-v1-20-0",
+        "audience": "general",
+        "url": "https://gleam.run/news/banning-zerover-and-verifying-semver/",
+        "source": "lobsters",
+        "title": "Banning ZeroVer and verifying SemVer | Gleam v1.20.0",
+        "score": 100,
+        "takeaway": "Gleam 禁用 ZeroVer 並驗證 SemVer，把版本相容承諾交給工具把關。"
+      },
+      {
+        "id": "pulse.lobsters.4:lobsters-building-a-tiny-proof-checker",
+        "audience": "general",
+        "url": "https://bernsteinbear.com/blog/tiny-proof/",
+        "source": "lobsters",
+        "title": "Building a tiny proof checker",
+        "score": 21,
+        "takeaway": "從零做小型 proof checker，是理解 AI 生成程式碼形式驗證的入門材料。"
+      },
+      {
+        "id": "pulse.lobsters.5:lobsters-fossy-2026-copyright-llms",
+        "audience": "both",
+        "url": "https://www.youtube.com/watch?v=ec9bL6xDotI",
+        "source": "lobsters",
+        "title": "FOSSY 2026: Copyright is bad, actually, and maybe not all the LLMs are by Matthew Garrett",
+        "score": 6,
+        "takeaway": "Matthew Garrett 探討本地 LLM 能否延續自由軟體精神，與 GNU 立場對照看。"
+      }
+    ],
+    "chinese_community": [
+      {
+        "id": "pulse.chinese_community.0:oschina-agent-context-40k-tokens",
+        "audience": "both",
+        "url": "https://my.oschina.net/u/5783135/blog/19844775",
+        "source": "oschina",
+        "title": "AI Agent 上下文越聊越長？我給 Agent 騰出了 4 萬 Token",
+        "takeaway": "作者實測用本地規則壓縮請求，總輸入 token 少 30.7%，延遲僅 4.65 ms。"
+      },
+      {
+        "id": "pulse.chinese_community.1:ithome-181841",
+        "audience": "work",
+        "url": "https://www.ithome.com.tw/news/181841",
+        "source": "ithome",
+        "title": "【資安週報】1228～1231，政府MyData近46萬戶戶籍資料疑外洩，Cloudflare揭12月以來資安事件應變求助量暴增30倍",
+        "takeaway": "數發部研判駭客用 AI 工具繞過 MyData 身分驗證，驗證流程需重新檢測。"
+      },
+      {
+        "id": "pulse.chinese_community.2:ithome-181849",
+        "audience": "work",
+        "url": "https://www.ithome.com.tw/news/181849",
+        "source": "ithome",
+        "title": "日本政府AI代理人使用次數首度超越一般AI聊天，研議從6大面向強化治理",
+        "takeaway": "日本政府平台的 agent 使用量超越聊天，導入重心轉向代為執行與治理。"
+      },
+      {
+        "id": "pulse.chinese_community.3:oschina-504667",
+        "audience": "general",
+        "url": "https://www.oschina.net/news/504667/google-cries-thief-as-attacker-steals-code-from-two-ai-models",
+        "source": "oschina",
+        "title": "谷歌承認雲端測試環境被入侵，兩款 Gemini 模型代碼在聖誕期間被竊",
+        "takeaway": "員工憑證漏洞讓兩款 Gemini 4 模型遭複製，測試環境的權限要比照正式環境。"
+      },
+      {
+        "id": "pulse.chinese_community.4:ithome-181825",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181825",
+        "source": "ithome",
+        "title": "SpaceX被爆暗中蒸餾Claude模型逾一年，以提升Grok能力",
+        "takeaway": "規避封鎖蒸餾逾一年的指控，讓模型輸出的使用條款與偵測成為焦點。"
+      },
+      {
+        "id": "pulse.chinese_community.5:oschina-doc-888",
+        "audience": "general",
+        "url": "https://www.oschina.net/doc/888",
+        "source": "oschina",
+        "title": "AI 為什麼會編造不存在的 Python 接口？悉尼大學等實測8款模型",
+        "takeaway": "跨函式庫的衝突需求易誘發虛構 API，可納入 coding agent 的評測案例。"
+      }
+    ],
+    "ai_bloggers": [
+      {
+        "id": "pulse.ai_bloggers.0:sebastian-raschka-the-state-of-llms-2026",
+        "audience": "both",
+        "url": "https://magazine.sebastianraschka.com/p/the-state-of-llms-2026",
+        "source": "sebastian-raschka",
+        "title": "The State of LLMs 2026: What Changed, What Worked, and What’s Next",
+        "takeaway": "Raschka 年度盤點 LLM 進展，適合用來校準 2027 年的技術路線。"
+      },
+      {
+        "id": "pulse.ai_bloggers.1:latent-space-ainews-qwen-image-3-5-audio-4",
+        "audience": "general",
+        "url": "https://latent.space/p/ainews-alibaba-ships-the-3-image-model-and-the-1-tts-model-qwen-image-3-5-and-qwen-audio-4-but-no-lo/",
+        "source": "latent-space",
+        "title": "[AINews] Alibaba ships the #3 Image model (and the #1 TTS model): Qwen Image 3.5 and Qwen Audio 4... but no longer open",
+        "takeaway": "Qwen 新的影像與語音模型不再開放，依賴其開放權重的產品要備替代方案。"
+      },
+      {
+        "id": "pulse.ai_bloggers.2:latent-space-commure-healthcare-agents",
+        "audience": "work",
+        "url": "https://latent.space/p/how-ai-agents-are-transforming-healthcare-dhruv-parthasarathy-commure/",
+        "source": "latent-space",
+        "title": "How AI Agents are Transforming Healthcare | Dhruv Parthasarathy, Commure",
+        "takeaway": "Commure 的 agent 已撰寫並送出 70% 保險申訴，是流程自動化的具體指標。"
+      },
+      {
+        "id": "pulse.ai_bloggers.3:gary-marcus-2026-ending-with-a-fizzle",
+        "audience": "general",
+        "url": "https://garymarcus.substack.com/p/2026-is-ending-with-a-fizzle-rather",
+        "source": "gary-marcus",
+        "title": "2026 is ending with a fizzle rather than a bang",
+        "takeaway": "Marcus 認為數學與寫程式靠神經符號混合大進，其他面向仍不順。"
+      }
+    ]
+  },
+  "market": {
+    "ma": [],
+    "funding": [],
+    "taiwan": [
+      {
+        "id": "market.taiwan.0:eettaiwan-20261231nt21",
+        "audience": "both",
+        "url": "https://www.eettaiwan.com/20261231nt21-1q27-dram-contract-price-nand-flash-bis-export-controls/",
+        "source": "eettaiwan",
+        "title": "美強化出口管制、消費性需求不振　1Q27 DRAM合約價漲幅收斂",
+        "takeaway": "TrendForce 預估 1Q27 一般型 DRAM 合約價季增收斂至 3~8%，備料仍漲但趨緩。",
+        "companies": [
+          "TrendForce"
+        ]
+      },
+      {
+        "id": "market.taiwan.1:inside-43277",
+        "audience": "both",
+        "url": "https://www.inside.com.tw/article/43277-sk-hynix-8-layer-hbm4e-ai-memory-supply",
+        "source": "inside",
+        "title": "少堆 4 層，就能多做五成 HBM？SK 海力士提前量產 HBM4E 背後的供需算盤",
+        "takeaway": "SK 海力士提前量產 8 層 32GB HBM4E，下一代 AI 加速器的記憶體供給先走低堆疊路線。",
+        "companies": [
+          "SK hynix"
+        ]
+      },
+      {
+        "id": "market.taiwan.2:technews-tw-apple-accepts-samsung-dram-price-hike",
+        "audience": "both",
+        "url": "https://technews.tw/2026/12/31/apple-accepts-samsung-dram-price-hike-ai-costs/",
+        "source": "technews-tw",
+        "title": "傳三星行動 DRAM 漲價 30% 獲蘋果點頭，2027 年 iPhone、Mac 恐再掀漲勢",
+        "takeaway": "傳蘋果接受三星行動 DRAM 漲價 30%，跑本地模型的 Mac 採購成本恐跟著墊高。",
+        "companies": [
+          "Samsung",
+          "Apple"
+        ]
+      },
+      {
+        "id": "market.taiwan.3:mops-2408-20270101",
+        "audience": "both",
+        "url": "https://mops.twse.com.tw/mops/?companyId=2408#/web/t146sb05",
+        "source": "mops",
+        "title": "公告本公司取得機器設備",
+        "takeaway": "南亞科向 Applied Materials 購置 30.69 億元生產設備，DRAM 產能投資持續落地。",
+        "amount": "30.69 億元",
+        "companies": [
+          "南亞科"
+        ]
+      }
+    ]
+  },
+  "tech": {
+    "vendor": [
+      {
+        "id": "tech.vendor.0:lightx2v-magi2-fp8",
+        "audience": "both",
+        "url": "https://github.com/ModelTC/LightX2V/commit/3fd68abfb5ae5dfdc86b0485a0cbe8e52d2dd893",
+        "source": "lightx2v-commits",
+        "title": "feat(magi2): add FP8 conversion and inference examples (#1942)",
+        "takeaway": "MAGI-2 有了 FP8 轉換與推論範例；另有 Ascend NPU 的 W8A8 加 RainFusion 混合精度設定。"
+      }
+    ],
+    "models": [
+      {
+        "id": "tech.models.0:JonathanColetti/MAGI-2-ComfyUI-Turbo",
+        "audience": "both",
+        "url": "https://huggingface.co/JonathanColetti/MAGI-2-ComfyUI-Turbo",
+        "source": "hf-trending",
+        "title": "JonathanColetti/MAGI-2-ComfyUI-Turbo",
+        "takeaway": "以剪枝加 DMD2 蒸餾做少步數影音生成，標籤標榜 8 GB VRAM 可跑，尚無實測數字。"
+      },
+      {
+        "id": "tech.models.1:tencent/Joi-C1-Avatar",
+        "audience": "general",
+        "url": "https://huggingface.co/tencent/Joi-C1-Avatar",
+        "source": "hf-trending",
+        "title": "tencent/Joi-C1-Avatar",
+        "takeaway": "Tencent 以 MiniMax-H3 微調出音訊驅動的對嘴人像模型，授權標為 other，商用前要查。"
+      },
+      {
+        "id": "tech.models.2:arxiv-2612.48479",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.48479",
+        "source": "hf-daily-papers",
+        "title": "R-DiT: Recursive Diffusion Transformers",
+        "takeaway": "重複使用共享 Transformer block 換取深度，單一 block 在 ImageNet 256 達 FID 2.25。"
+      },
+      {
+        "id": "tech.models.3:arxiv-2612.48799",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.48799",
+        "source": "hf-daily-papers",
+        "title": "CineLong: Consistent Long-Horizon Multi-Shot Audio-Visual Generation",
+        "takeaway": "用長短期記憶檢索歷史鏡頭，訓練時注入生成誤差，改善多鏡頭長影音的角色與聲音連貫。"
+      },
+      {
+        "id": "tech.models.4:ByteDance/DreamLite2",
+        "audience": "general",
+        "url": "https://huggingface.co/ByteDance/DreamLite2",
+        "source": "hf-trending",
+        "title": "ByteDance/DreamLite2",
+        "takeaway": "ByteDance 公開文生圖權重，支援 Diffusers，授權 CC BY-NC 4.0，不可商用。"
+      },
+      {
+        "id": "tech.models.5:arxiv-2612.48633",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.48633",
+        "source": "hf-daily-papers",
+        "title": "Youtu-VL-GUI: A Compact GUI-Only Agent Toward High-Performance Computer Use",
+        "takeaway": "只靠截圖、滑鼠和鍵盤的開放電腦操作 agent，論文報告 OSWorld2.1 長流程 56.1%。"
+      }
+    ],
+    "benchmarks": [
+      {
+        "id": "tech.benchmarks.0:tau2-EH1.0-v4.1Flash",
+        "audience": "general",
+        "url": "https://taubench.com/",
+        "title": "tau2-bench: EH1.0 v4.1Flash takes #1, displacing RAFT-30B-A3B",
+        "takeaway": "前五名進榜三個新項目，GPT-5.2 與 Claude Opus 4.5 退到第 6、7 名，agent 選型要重看。",
+        "benchmark_changes": {
+          "new_top_5": [
+            "EH1.0 v4.1Flash",
+            "rapidchat",
+            "EH1.0"
+          ],
+          "rank_changes": [
+            "RAFT-30B-A3B: #1 → #3 ↓",
+            "PrincipledMachines Cortex 0.1: #2 → #5 ↓",
+            "GPT-5.2: #3 → #6 ↓",
+            "Claude Opus 4.5: #4 → #7 ↓",
+            "Gemini 3 Flash: #5 → #8 ↓",
+            "Qwen3.5-397B-A17B: #6 → #9 ↓",
+            "Gemini 3 Pro: #7 → #10 ↓"
+          ]
+        }
+      }
+    ],
+    "aidaptiv": []
+  },
+  "faithfulness": {
+    "checked": true,
+    "model": "claude-sonnet-5-6",
+    "ran_judge": true,
+    "report_date": "2027-01-01",
+    "flagged": [
+      {
+        "path": "signals.contrarian.body",
+        "type": "attribution",
+        "author": "Hacker News",
+        "verdict": "NOT_ENOUGH_INFO",
+        "quote": "NO_SUPPORTING_QUOTE"
+      }
+    ],
+    "repaired": 0,
+    "judge_claims": 1
+  }
+}
