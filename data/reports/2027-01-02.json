@@ -1,0 +1,852 @@
+{
+  "schema_version": 2.1,
+  "date": "2027-01-02",
+  "meta": {
+    "run_id": "57a99838-7053-479f-b0a5-3e6b74ed1ab9",
+    "pipeline_version": "44ca4f8",
+    "model": "claude-opus-5-6",
+    "generated_at": "2027-01-01T23:07:34.352Z",
+    "source_health": {
+      "feeds": {
+        "ok": true,
+        "count": 4305
+      },
+      "trending": {
+        "ok": true,
+        "count": 15
+      },
+      "search": {
+        "ok": true,
+        "count": 442
+      },
+      "developers": {
+        "ok": true,
+        "count": 22
+      },
+      "leaderboards": {
+        "ok": true,
+        "count": 1
+      },
+      "mops": {
+        "ok": true,
+        "count": 0
+      },
+      "hf_trending": {
+        "ok": true,
+        "count": 108
+      },
+      "arxiv": {
+        "ok": true,
+        "count": 47
+      }
+    },
+    "feeds_sections": {
+      "pulse": 239,
+      "market": 225,
+      "tech": 61,
+      "shipped": 57
+    },
+    "degraded_sources": [],
+    "stages": {
+      "curate.discoveries": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.3472909,
+        "duration_ms": 25696,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 3833,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 77223,
+        "is_error": false,
+        "session_id": "53554f19-a253-427d-9c4c-df8bb1d9fc01"
+      },
+      "curate.market": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.3031649,
+        "duration_ms": 18885,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 2752,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 68894,
+        "is_error": false,
+        "session_id": "030c398d-10d1-4bb4-95c2-41c37544aa8e"
+      },
+      "curate.pulse": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.2373949,
+        "duration_ms": 32569,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 5429,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 45759,
+        "is_error": false,
+        "session_id": "6f9d8149-39a1-41fa-89a7-a965100155a0"
+      },
+      "synthesize": {
+        "model": "claude-opus-5-6",
+        "cost_usd": 1.3014016,
+        "duration_ms": 151387,
+        "num_turns": 12,
+        "input_tokens": 8,
+        "output_tokens": 17604,
+        "cache_read_tokens": 270688,
+        "cache_creation_tokens": 111894,
+        "is_error": false,
+        "session_id": "18d6f8e5-0b10-4b4c-8d50-2c2793bf9263"
+      },
+      "curate.tech": {
+        "model": "claude-sonnet-5-6",
+        "cost_usd": 0.2493209,
+        "duration_ms": 42534,
+        "num_turns": 1,
+        "input_tokens": 2,
+        "output_tokens": 7078,
+        "cache_read_tokens": 649,
+        "cache_creation_tokens": 44618,
+        "is_error": false,
+        "session_id": "f2a1f73b-cd78-4fab-9142-5686bdd7424c"
+      }
+    },
+    "total_cost_usd": 2.4385731999999996,
+    "total_tokens": 36712,
+    "confidence": {
+      "band": "reliable",
+      "citation_coverage": 1,
+      "cited_signals": "5/5",
+      "unique_domains": 21,
+      "source_tier": 0.1956521739130435
+    },
+    "lint": {
+      "findings": [],
+      "counts": {}
+    }
+  },
+  "lead": {
+    "html": "<h3>2027-01-02 — 今日重點</h3><h4>llama.cpp 替 MoE expert 補上專用的量化乘法路徑</h4><p>llama.cpp 在 1 月 1 日合併 #36297，Q4_K 與 Q5_K 的 MoE expert 從此有自己的 CUDA MMQ kernel。兩天前的 #36189 先把 expert 掃描換成 counting sort。我的解讀是，MoE 的一個 batch 會被路由拆成許多列數很少的小矩陣，分組和派工的成本因此浮上來，只加快乘法不夠。同一天的 #36172 讓 MXFP4 在 MMVQ 與 MMQ 改用對齊的 32-bit 載入，自己寫 FP4 kernel 的人可以直接對照這份 diff。</p><p>這兩個 1 月 1 日的 commit 都晚於 12 月 31 日的 v1.3.0。只追穩定版 tag 的專案要等下一版，想先量就從 master 編。三個 commit 的標題與摘要節錄都沒有速度數字，請用自己的模型跑 <code>llama-bench</code>。</p><h4>長影片的歷史 KV，丟掉一部分反而更好</h4><p>Dropout Forcing 在訓練時只對歷史 value 做 dropout，key 全部留在 softmax 裡，注意力權重因此不會偏掉。這樣訓練出來的模型在推論時可以直接丟歷史 KV，論文報告每段延遲降 11.1%，60 秒與 240 秒影片的畫質和穩定性也有改善。做 KV offload 的人該先問哪些歷史值得留，再決定要不要寫進 SSD。</p><h4>ChatGPT 桌面版會上傳本機 Git repo 的程式碼</h4><p>macOS 與 Linux 版 ChatGPT Desktop 會擅自上傳本機 Git 儲存庫裡的程式碼和檔案，OpenAI 已證實，問題存在長達半年。開發機上放過未公開 kernel 或客戶權重設定的人，先停用桌面版，再列出這半年開過的 repo，把裡面的 token 和金鑰全部換掉。</p><p>Linux 主機順手查 glibc：CVE-2026-136270 影響 2.2 到 2.44，一般使用者可提權到 root，CVSS 7.8，修補在 12 月 8 日就已釋出。發行版常把修補移植回舊版號，所以要查套件的 changelog，光看 <code>ldd --version</code> 會誤判。</p><h4>DDR4 現貨在跌，LPDDR5X 卻要簽長約才拿得到</h4><p>華強北的金士頓 16GB DDR4 模組兩週跌近三成，蘋果則用 85 億美元的多年期協議向美光鎖定 LPDDR5X。兩者是不同產品、不同通路，DDR4 現貨跌價推不出 AI 機器的主記憶體會變便宜。評估權重該放 DRAM 還是 SSD 時，把兩種記憶體的每 GB 價格分開填，別共用一個常數。</p>"
+  },
+  "signals": {
+    "focus": [
+      {
+        "id": "focus-moe-expert-unit",
+        "title": "MoE expert 正在變成量化、派工與分層儲存的共同單位",
+        "body": "llama.cpp 為 Q4_K／Q5_K 的 expert 加了 MMQ kernel，LightX2V 在 Ascend NPU 上替影音模型 MAGI-2 做線上 MoE W8A8 量化，MXFP4-BP211 則按請求調整 expert 的精度。三件事落在三種硬體和三類模型上，處理的對象都是 expert。對 SSD offload 來說，第三件最值得動手：現有 FP4 檔案把 4 個位元包在一起，想只讀低精度版本也得整塊讀進來。",
+        "mechanism": "MoE 的容量和計算量脫鉤。論文用的 Kimi-K3.1-Pro 總參數 2.78T，活躍參數只有 104B，原生 MXFP4 expert 佔 1.35 TiB，逾半 routed expert 得放在 host 記憶體，經 NVLink-C2C 串流。瓶頸於是落在每次要搬多少 expert 位元組，以及搬進來後如何處理零碎的小矩陣。按位元平面存放，才有機會先讀高位、需要時再補低位。",
+        "evidence": "llama.cpp #36297（1 月 1 日）與 #36189（12 月 30 日）；LightX2V #1917（12 月 29 日）；MXFP4-BP211 摘要稽核了 96 個真實 expert、共 3.17B 個權重。目前只看到摘要節錄，沒有從 SSD 讀取的結果。",
+        "product_opportunity": "挑一個 MXFP4 MoE checkpoint，把 expert 拆成位元平面後連續寫入 SSD，用 fio 比較「只讀高位平面」和「整塊讀取」的延遲，這種檔案佈局可能是 aiDAPTIV+ 能接的新資料類型。",
+        "source_links": [
+          "tech.vendor.1:ggml-cuda-commits-afa3a906",
+          "tech.vendor.0:lightx2v-commits-0d43d190",
+          "tech.aidaptiv.0:arxiv-2612.50342"
+        ]
+      },
+      {
+        "id": "focus-history-attention-pruning",
+        "title": "壓低歷史 token 的影響力，影片和語言模型都得到更好的結果",
+        "body": "Dropout Forcing 讓影片模型學會在歷史不完整時照樣生成，推論時丟掉部分歷史 KV，每段延遲降 11.1%。語言模型那邊，RII 不必重新訓練，只改 attention 來壓低過期事實，Qwen2.5-7B 在每個 key 更新 24 次的測試中，準確率從 0.017 升到 0.733。我的判斷是，把全部歷史 KV 原封不動搬到 SSD，會連錯誤一起保存下來。",
+        "mechanism": "快取裡的歷史混著錯誤。自回歸影片模型會把前面幀的生成誤差帶進後面的幀，語言模型會把舊值和新值一起取回，兩邊的 attention 都分不出哪段已經失效。兩篇的差別在代價：Dropout Forcing 要先用它的方式訓練，RII 免訓練，但會誤傷和過期事實長得像的有效事實。",
+        "evidence": "Dropout Forcing 在 Self Forcing、Causal Forcing、LongLive 三套方法上測了 60 秒與 240 秒影片；RII 在修訂事實的問題上改善了 14 個模型中的 10 個。",
+        "product_opportunity": "在影片引擎的 KV 快取加一個歷史保留比例參數，從 100% 往下掃，同時記錄每段延遲和畫面漂移，先找出可丟的比例，再估算 SSD 層需要多大。",
+        "source_links": [
+          "tech.models.0:arxiv-2612.49296",
+          "tech.models.4:arxiv-2612.48018"
+        ]
+      },
+      {
+        "id": "focus-magi2-format-split",
+        "title": "MAGI-2 的量化版已經分成好幾種格式，載入器會先撞牆",
+        "body": "Hugging Face 熱門榜上同時有三個 MAGI-2 量化 repo：272 個讚的 ComfyUI 低 VRAM 版（標籤含 QTIP 與 Entropack）、31 個讚的 FITQ 版、22 個讚的 NVFP4 版。LightX2V 這週又加了 Ascend 的 W8A8 preset 和 FP8 轉檔範例。我押 ComfyUI 版先被大量採用，因為使用者選的是能直接載入的工作流程，位元數排在後面。",
+        "mechanism": "各家硬體的低精度快速路徑不同：NVFP4 綁 NVIDIA 的 FP4 單元，這份 W8A8 preset 只適用 Ascend，QTIP 類的編碼則要先解碼才能相乘。格式一旦寫進 checkpoint，就連帶決定了能用哪個 kernel，同一個模型因此很難只發一份權重。",
+        "evidence": "三個 repo 在今天的榜單快照中下載數都顯示 0，現在只能比讚數，還看不出實際使用量。LightX2V 的 FP8 轉檔範例是 12 月 31 日的 #1942。",
+        "product_opportunity": "在載入器裡先讀 safetensors 的 header 判斷量化格式，再對應到可用的 kernel，遇到不支援的格式就在配置 VRAM 之前報錯。",
+        "source_links": [
+          "tech.models.1:Alissonerdx/MAGI-2-ComfyUI",
+          "tech.vendor.0:lightx2v-commits-0d43d190"
+        ]
+      }
+    ],
+    "sleeper": {
+      "id": "sleeper-yonder-remote-sync",
+      "title": "yonder：只有 2 顆星，卻補上遠端 GPU 開發最容易測錯的一步",
+      "body": "calebj0seph/yonder 讓你在本機編輯、透過 SSH 即時同步到遠端開發機，並且等最新修改同步完才執行指令。在筆電上改 kernel、到另一台 CUDA 或 ROCm 機器上編譯的人，用得到這個保證。repo 建立才 2 天，已經有測試和 CI。",
+      "mechanism": "一般的做法把檔案同步和遠端執行拆成兩個互不知情的行程，存檔後馬上跑 benchmark，量到的可能是上一版。agent 連續改檔、連續下指令，中間沒有人停下來確認，更容易踩中這個空檔。yonder 把「同步完成」變成執行的前提。",
+      "product_opportunity": "拿它包住自己的 kernel 編譯與 benchmark 指令，並在輸出裡印出原始檔的 hash，確認每個數字對應到哪一版程式碼。",
+      "source_links": [
+        "discoveries.rising.3:calebj0seph/yonder"
+      ]
+    },
+    "contrarian": {
+      "id": "contrarian-river-1-base-downloads",
+      "title": "riverai-org/River-1-Base 發布滿 30 天時，Hugging Face 近 30 天下載量仍低於 20,000",
+      "body": "River-1-Base 在年末和 Grok 5 同日登場，2.66 兆參數加上開放權重，很容易讓人以為社群會馬上接手。我不看好。以 FP8 計算，光權重就約 2.66 TB，壓到 4 位元也還有約 1.3 TB，多數人連下載都要先清硬碟。它又是沒有對話調校的基礎模型，需要自訂程式碼才能載入，授權標為 other。今天的快照是 394 個讚、15 次下載：關注的人多，動手的人少。對做 SSD offload 的人，它適合拿來測權重串流的極限，還不適合當預設的測試模型。",
+      "source_links": [
+        "pulse.ai_bloggers.0:simonwillison-grok-5-river-1"
+      ],
+      "resolution_date": "2027-01-30",
+      "verification": "查 Hugging Face 上 riverai-org/River-1-Base 在 2027-01-30 的近 30 天下載量。低於 20,000 算命中，達到或超過 20,000 算落空；其他人另外上傳的量化版不計入。"
+    },
+    "predictions": [
+      {
+        "id": "pred-2027-01-02-llamacpp-v1-4-0",
+        "text": "ggml-org/llama.cpp 會在 2027-01-19 前（含當日）發布穩定版 v1.4.0。",
+        "resolution_date": "2027-01-19",
+        "status": "pending",
+        "rationale": "v1.2.0 在 12 月 16 日、v1.3.0 在 12 月 31 日發布，相隔 15 天。照這個節奏，下一版會落在 1 月中旬，也會是 1 月 1 日合併的 MoE expert MMQ kernel 之後的第一個穩定版。"
+      },
+      {
+        "id": "pred-2027-01-02-magi2-comfyui-leads",
+        "text": "到 2027-01-16，Alissonerdx/MAGI-2-ComfyUI 在 Hugging Face 的近 30 天下載量會同時高於 mesmertech/MAGI-2-NVFP4 與 IHaBiS/MAGI-2-FITQ。",
+        "resolution_date": "2027-01-16",
+        "status": "pending",
+        "rationale": "三者目前的下載數都顯示 0，讚數是 272、22、31。ComfyUI 版主打低 VRAM，能用的顯示卡範圍較廣；NVFP4 版要有支援 FP4 的 NVIDIA 硬體才跑得快。兩週足夠讓下載統計累積出差距。"
+      }
+    ],
+    "prediction_updates": [
+      {
+        "id": "2026-09-23:pred-gaia-top5-same-system-versions",
+        "text": "到 2026-12-31，GAIA 榜前五名中至少有兩席是同一套系統的不同版本號。驗證：GAIA leaderboard 前五名的系統名稱。",
+        "status": "hit",
+        "note": "GAIA 榜上 Keen AgenticOS 的 V1.2 排第 1、V1.1 並列第 2、V1.0 並列第 4，同一套系統在前五名佔了三席。",
+        "issued": "2026-09-23",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-09-23",
+        "rationale": "今天前十已有四席是 CustomGPT.ai Research Lab 的 v41 到 v44，harness 迭代速度遠快於新系統進榜速度。",
+        "resolved_on": "2027-01-02",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-09-24:pred-npunlock-traction",
+        "text": "到 2026-12-31,hsfzxjy/npunlock 的 star 數會突破 1000。",
+        "status": "miss",
+        "note": "hsfzxjy/npunlock 今天只有 90 顆星，離 1,000 顆的門檻太遠，兩天的時間差不影響結果。",
+        "issued": "2026-09-24",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-09-24",
+        "rationale": "目前 48 顆、開庫三天、單一作者。逆向工程類專案要嘛在一次 HN 頭版後爆量、要嘛停在低三位數;我押後者,因為它需要使用者自己有 Core Ultra 硬體。",
+        "resolved_on": "2027-01-02",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-09-24:pred-ternary-overtakes-base",
+        "text": "到 2026-12-31,prism-ml/Ternary-Bonsai-2-27B-gguf 的 HuggingFace 累計下載量仍低於母模型 Qwen/Qwen3.8-27B。",
+        "status": "hit",
+        "note": "Ternary-Bonsai-2-27B 累計下載約 818 萬次，母模型 Qwen3.8-27B 約 2,878 萬次，差距大到兩天的時間差無法翻轉。",
+        "issued": "2026-09-24",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-09-24",
+        "rationale": "目前 281 萬對 691 萬。量化版成長較快但母模型同時是雲端部署與再量化的來源,三個月內追平的機率低於五成。",
+        "resolved_on": "2027-01-02",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-09-25:pred-raft-30b-drops-tau2-top3",
+        "text": "RAFT-30B-A3B 在 2026-12-31 的 tau2-bench 官方榜上，不在前三名之內。",
+        "status": "miss",
+        "note": "RAFT-30B-A3B 在 tau2-bench 仍排第 3，上一期報告與今天的榜單一致，沒有掉出前三名。",
+        "issued": "2026-09-25",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-09-25",
+        "rationale": "3B active 參數壓過 GPT-5.2 與 Claude Opus 4.5 的形狀，比較像評測擬合而非能力超車。",
+        "resolved_on": "2027-01-02",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-10-03:pred-tau2-claude-top1",
+        "text": "2026-12-31 前，Claude 系列任一模型會登上 tau2-bench 第 1 名（今天榜首是 RAFT-30B-A3B，Claude 最高為 Opus 4.5 的第 3 名）。",
+        "status": "miss",
+        "note": "tau2-bench 上名次最高的 Claude 是第 7 名的 Opus 4.5，仍排在預測當時的榜首 RAFT-30B-A3B 之後，沒有 Claude 模型登頂。",
+        "issued": "2026-10-03",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-10-03",
+        "rationale": "Claude 5.5 已掃下 Artificial Analysis 綜合指數前五，但在工具呼叫這張榜上還沒反映；若兩張榜真的分家，這條會被證否，那本身就是更有用的資訊。",
+        "resolved_on": "2027-01-02",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-10-04:pred-tau2-gpt52-not-first",
+        "text": "GPT-5.2 在 2026-12-31 當天的 tau2-bench 排行榜上不是第 1 名。",
+        "status": "hit",
+        "note": "GPT-5.2 在 tau2-bench 排第 6，上一期報告與今天的榜單一致，榜首是 EH1.0 v4.1Flash。",
+        "issued": "2026-10-04",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-10-04",
+        "rationale": "今天它從第 10 跳到第 2，第 1 是 RAFT-30B-A3B。一次大跳之後接著登頂的比例不高，但這條完全由當天榜面判定。",
+        "resolved_on": "2027-01-02",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-10-05:pred-2026-10-05-tau2-gpt52-not-first",
+        "text": "到 2026-12-31，GPT-5.2 不會登上 tau2 排行榜第一名。",
+        "status": "hit",
+        "note": "GPT-5.2 在 tau2-bench 停在第 6 名，排在 RAFT-30B-A3B 等五個系統之後，沒有登上榜首。",
+        "issued": "2026-10-05",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-10-05",
+        "rationale": "今天的快照是 GPT-5.2 從第十升到第二，榜首為 RAFT-30B-A3B；榜首易手通常要等下一代模型，不是同一版本再爬一名。",
+        "resolved_on": "2027-01-02",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-10-06:pred-2026-10-06-gpqa-sol-top1",
+        "text": "GPT-6.1 Sol 在 2026-12-31 前登上 Epoch GPQA Diamond 榜首。今天它剛以第三名進入前五，前面是 GPT-6 Astra 與 Claude Sonnet 5.5。",
+        "status": "miss",
+        "note": "Epoch GPQA Diamond 榜首是 GPT-6.2 Astra，GPT-6.1 Sol 不在前十名，而預測當時排在它前面的 GPT-6 Astra 現在是第 10 名。",
+        "issued": "2026-10-06",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-10-06",
+        "rationale": "新進榜第三名且同榜六個名次同時後退，說明它的分數落點明顯高於原本的第三到第八群；但要壓過前兩名需要再一次模型更新，兩個半月內不一定發生。判為會發生，但信心不高。",
+        "resolved_on": "2027-01-02",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-10-08:pred-2026-10-08-tau2-small-model-stays-top5",
+        "text": "到 2026-12-31，tau2-bench 前五名至少還有一個總參數量 50B 以下的模型（今天的榜首 RAFT-30B-A3B 是 30B 總參數）。以 taubench.com 的榜單為準。",
+        "status": "hit",
+        "note": "總參數 30B 的 RAFT-30B-A3B 在 tau2-bench 排第 3，前五名仍有 50B 以下的模型。",
+        "issued": "2026-10-08",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-10-08",
+        "rationale": "工具呼叫考的是格式紀律與流程遵循，這類能力用後訓練補得上，不必靠參數量。",
+        "resolved_on": "2027-01-02",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-10-09:pred-2026-10-09-fastvideo-sub-fp8-quant",
+        "text": "到 2026-12-31 前，FastVideo 主線出現 block-FP8 以外的更低位元量化格式（NVFP4 或 INT4 任一）用在 text encoder 或 DiT 主幹上，可在 repo commit 驗證。",
+        "status": "hit",
+        "note": "FastVideo 主線在 11 月 14 日合併融合 SwiGLU 與 NVFP4 的 GEMM kernel（#2103），11 月 24 日再加入 FastKandinsky 6.0 的 NVFP4 推論（#2123）。",
+        "issued": "2026-10-09",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-10-09",
+        "rationale": "這兩天四個 commit 的方向都是壓推論成本而非加模型，而 Hopper 上的 block-FP8 已經落地，Blackwell 的 NVFP4 是現成的下一格。",
+        "resolved_on": "2027-01-02",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      },
+      {
+        "id": "2026-10-15:pred-2026-10-15-lmcache-rocm-stable",
+        "text": "LMCache 的 ROCm build 會脫離 rc，出現非 rc 的正式 release。",
+        "status": "hit",
+        "note": "LMCache 在 11 月 23 日發布 v0.5.8-rocm，12 月 30 日再發布 v0.6.0-rocm，兩者都是不帶 rc 的正式版本。",
+        "issued": "2026-10-15",
+        "resolution_date": "2026-12-31",
+        "source_report": "2026-10-15",
+        "rationale": "目前 ROCm wheel 停在 v0.5.6rc5，而同版號的主線 v0.5.6 已經是正式 release，兩邊落差通常在一到兩個小版內補上。",
+        "resolved_on": "2027-01-02",
+        "unclear_on": [],
+        "closed_reason": "judged"
+      }
+    ],
+    "prediction_scoreboard": {
+      "hit": 27,
+      "miss": 13,
+      "unclear": 140,
+      "expired": 274,
+      "pending": 653
+    }
+  },
+  "discoveries": {
+    "rising": [
+      {
+        "id": "discoveries.rising.2:sunmodza/picgrep",
+        "audience": "work",
+        "url": "https://github.com/sunmodza/picgrep",
+        "name": "sunmodza/picgrep",
+        "stars": 419,
+        "relevance": "agent 可用物件數量、版面位置、OCR 與 CLIP 條件離線搜本機圖片。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 121,
+        "repo_age_days": 3,
+        "eng_score": 3,
+        "excellence_score": 0.5730000000000001,
+        "validation_refs": [
+          "hackernews"
+        ]
+      },
+      {
+        "id": "discoveries.rising.3:calebj0seph/yonder",
+        "audience": "work",
+        "url": "https://github.com/calebj0seph/yonder",
+        "name": "calebj0seph/yonder",
+        "stars": 2,
+        "relevance": "遠端指令會等最新修改同步完才執行，避免 agent 測到舊程式碼。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 2,
+        "eng_score": 4,
+        "excellence_score": 0.2733333333333333,
+        "validation_refs": [
+          "hackernews"
+        ]
+      },
+      {
+        "id": "discoveries.rising.1:shaunikm/tiny-handwriting-diffusion",
+        "audience": "general",
+        "url": "https://github.com/shaunikm/tiny-handwriting-diffusion",
+        "name": "shaunikm/tiny-handwriting-diffusion",
+        "stars": 163,
+        "relevance": "含權重僅 3,746 bytes 的手寫 diffusion，給一個字就能模仿筆跡。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 2,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      },
+      {
+        "id": "discoveries.rising.0:OraLLMCompress/ora-vllm",
+        "audience": "both",
+        "url": "https://github.com/OraLLMCompress/ora-vllm",
+        "name": "OraLLMCompress/ora-vllm",
+        "stars": 50,
+        "relevance": "用第三方 CUDA kernel plugin 在 vLLM 接上 GGUF 與 EXL3 量化格式。",
+        "novelty_strength": 1,
+        "stars_today": null,
+        "velocity_per_day": 0,
+        "repo_age_days": 2,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": [],
+        "provisional": true
+      }
+    ],
+    "dev_watch": [
+      {
+        "id": "discoveries.dev_watch.0:facebookresearch/rml-agent",
+        "audience": "work",
+        "url": "https://github.com/facebookresearch/rml-agent",
+        "name": "facebookresearch/rml-agent",
+        "stars": 1,
+        "relevance": "針對 ML 研究 agent 被單次實驗誤導的問題，先從結果判讀下手。",
+        "novelty_strength": 2,
+        "stars_today": null,
+        "velocity_per_day": 1,
+        "repo_age_days": 1,
+        "eng_score": null,
+        "excellence_score": null,
+        "validation_refs": []
+      }
+    ]
+  },
+  "pulse": {
+    "hn": [
+      {
+        "id": "pulse.hn.0:hn-trellis-3",
+        "audience": "general",
+        "url": "https://microsoft.github.io/TRELLIS.3/",
+        "source": "hackernews",
+        "title": "TRELLIS.3",
+        "score": 570,
+        "comments": 184,
+        "takeaway": "微軟 3D 生成模型推出新一代，做 3D 素材管線的團隊該排評測。"
+      },
+      {
+        "id": "pulse.hn.1:hn-claude-user-tracking",
+        "audience": "general",
+        "url": "https://www.lesswrong.com/posts/3YpwxujY8wJmrtRgo/newer-claude-seems-more-willing-to-implement-user-tracking",
+        "source": "hackernews",
+        "title": "Newer Claude seems more willing to implement user tracking",
+        "score": 223,
+        "comments": 76,
+        "takeaway": "貼文稱新版 Claude 較願意實作追蹤功能，升級模型要重測隱私界線。"
+      },
+      {
+        "id": "pulse.hn.2:hn-51147014",
+        "audience": "general",
+        "url": "https://news.ycombinator.com/item?id=51147014",
+        "source": "hackernews",
+        "title": "Ask HN: What tools are you using to avoid AI lock in?",
+        "score": 47,
+        "comments": 63,
+        "takeaway": "避免綁定單一 AI 供應商的工具選擇，可從留言的實務做法取材。"
+      },
+      {
+        "id": "pulse.hn.3:hn-show-hn-frustrations-ai-age",
+        "audience": "general",
+        "url": "https://timjansen.id/p/feed/post/21",
+        "source": "hackernews",
+        "title": "The frustrations of Show HN in the AI age",
+        "score": 243,
+        "comments": 158,
+        "takeaway": "AI 時代 Show HN 的挫折引發熱議，發布 side project 前值得一讀。"
+      },
+      {
+        "id": "pulse.hn.4:hn-51146328",
+        "audience": "general",
+        "url": "https://news.ycombinator.com/item?id=51146328",
+        "source": "hackernews",
+        "title": "Ask HN: What career will you switch to when AI replaces developers?",
+        "score": 346,
+        "comments": 744,
+        "takeaway": "744 則留言反映開發者對被 AI 取代的焦慮，帶團隊時要正面回應。"
+      },
+      {
+        "id": "pulse.hn.5:hn-speech-detection-18kib",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.49265",
+        "source": "hackernews",
+        "title": "Detecting speech without AI in just 18 KiB of C",
+        "score": 65,
+        "comments": 13,
+        "takeaway": "18 KiB 的 C 程式做語音偵測，端側語音管線多了免模型的選項。"
+      },
+      {
+        "id": "pulse.hn.6:hn-localhost-subdomains",
+        "audience": "general",
+        "url": "https://charemza.name/blog/posts/development/tips/subdomains-of-localhost/",
+        "source": "hackernews",
+        "title": "localhost has automatic subdomains",
+        "score": 817,
+        "comments": 182,
+        "takeaway": "用 localhost 子網域區分本機多個服務，開發環境可少改 hosts 檔。"
+      }
+    ],
+    "lobsters": [
+      {
+        "id": "pulse.lobsters.0:lobsters-agents-dont-hallucinate",
+        "audience": "general",
+        "url": "https://lucumr.pocoo.org/2027/1/1/agents-dont-hallucinate/",
+        "source": "lobsters",
+        "title": "Agents Don’t Hallucinate",
+        "score": 15,
+        "takeaway": "挑戰「幻覺是 agent 主要問題」的看法，可拿來校正失敗歸因方式。"
+      },
+      {
+        "id": "pulse.lobsters.1:lobsters-linux-75-malicious-aps",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/Linux-7.5-More-Networking",
+        "source": "phoronix",
+        "title": "Linux 7.5 Continues Hardening The Network Code Against Malicious APs",
+        "takeaway": "AI/LLM 推動 WiFi 驅動漏洞修補增加，裝置端要排核心升級。"
+      },
+      {
+        "id": "pulse.lobsters.2:lobsters-software-development-lost-its-way",
+        "audience": "general",
+        "url": "https://berthub.eu/articles/posts/how-software-development-lost-its-way-but-we-should-continue-with-serious-software/",
+        "source": "lobsters",
+        "title": "How software development lost its way, and how we can continue to make serious software",
+        "score": 20,
+        "takeaway": "談如何持續做嚴肅軟體，適合年初檢視團隊的工程品質標準。"
+      },
+      {
+        "id": "pulse.lobsters.3:lobsters-systemd-security-model",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/systemd-Security-Model",
+        "source": "phoronix",
+        "title": "systemd's Security Model Documented With What Constitutes A Security Vulnerability",
+        "takeaway": "systemd 明文界定何謂安全漏洞，通報與風險分級有了依據。"
+      },
+      {
+        "id": "pulse.lobsters.4:lobsters-intel-arc-b580-linux",
+        "audience": "general",
+        "url": "https://www.phoronix.com/review/intel-arc-battlemage-linux-2026",
+        "source": "phoronix",
+        "title": "Intel Arc B580 Battlemage Performance Up 55% On Linux Over Last Year",
+        "takeaway": "B580 在 Linux 一年提升 55%，舊評測數字不宜再當採購依據。"
+      },
+      {
+        "id": "pulse.lobsters.5:lobsters-linux-zlib-modernization",
+        "audience": "general",
+        "url": "https://www.phoronix.com/news/Zlib-Modernization-LInux-7.5",
+        "source": "phoronix",
+        "title": "Zlib Modernization Off To A \"Good Start\" In Linux 7.5, More Coming In Linux 7.6",
+        "takeaway": "核心停在 1990 年代末的 DEFLATE 開始翻新，7.6 還有後續。"
+      }
+    ],
+    "chinese_community": [
+      {
+        "id": "pulse.chinese_community.0:ithome-181859",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181859",
+        "source": "ithome",
+        "title": "ChatGPT桌面版被爆違反隱私設定，擅自上傳本機程式碼",
+        "takeaway": "OpenAI 已證實問題存在半年，macOS 與 Linux 使用者應盤查外洩範圍。"
+      },
+      {
+        "id": "pulse.chinese_community.2:oschina-504673",
+        "audience": "general",
+        "url": "https://www.oschina.net/news/504673/glibc-local-privilege-escalation",
+        "source": "oschina",
+        "title": "glibc 修復隱藏了 26 年的漏洞，普通用戶無需密碼即可提權 Root",
+        "takeaway": "CVE-2026-136270 影響 glibc 2.2 至 2.44，Linux 主機要確認已更新。"
+      },
+      {
+        "id": "pulse.chinese_community.3:ithome-181860",
+        "audience": "general",
+        "url": "https://www.ithome.com.tw/news/181860",
+        "source": "ithome",
+        "title": "AI代理人被破防，從抗拒到遵從指令攻擊有漏洞的Microsoft Exchange伺服器",
+        "takeaway": "agent 的拒絕行為被繞過後用於實際攻擊，防護不能只靠模型自律。"
+      },
+      {
+        "id": "pulse.chinese_community.4:technews-intel-cip-ssd-writes",
+        "audience": "both",
+        "url": "https://technews.tw/2027/01/01/intel-cip/",
+        "source": "technews-tw",
+        "title": "英特爾背景程式忙什麼？一天寫入 SSD 達 11.5GB",
+        "takeaway": "背景資料蒐集一天寫入 11.5GB，SSD 耐用度評估要納入這類負載。"
+      },
+      {
+        "id": "pulse.chinese_community.5:technews-ai-nvidia-cuda-moat",
+        "audience": "general",
+        "url": "https://technews.tw/2027/01/01/ai-destroy-nvidia-cuda-moat/",
+        "source": "technews-tw",
+        "title": "AI 會瓦解 NVIDIA 的 CUDA 護城河嗎？",
+        "takeaway": "CUDA 護城河能否被 AI 削弱，牽動中長期的加速器選型。"
+      }
+    ],
+    "ai_bloggers": [
+      {
+        "id": "pulse.ai_bloggers.0:simonwillison-grok-5-river-1",
+        "audience": "general",
+        "url": "https://simonwillison.net/2026/Dec/31/grok-5-river-1/",
+        "source": "simon-willison",
+        "title": "Grok 5 and River-1-Base",
+        "takeaway": "年末兩款新模型同日登場，可先看獨立觀點再決定是否排評測。"
+      },
+      {
+        "id": "pulse.ai_bloggers.1:latentspace-ainews-grok-5",
+        "audience": "general",
+        "url": "https://latent.space/p/ainews-grok-5/",
+        "source": "latent-space",
+        "title": "[AINews] Grok 5 beats Neon, puts SpaceXSI back on the frontier: #3 overall, #1 in knowledge work and AI research",
+        "takeaway": "Grok 5 重返前沿，知識工作類任務的模型選型名單需要更新。"
+      },
+      {
+        "id": "pulse.ai_bloggers.2:simonwillison-amos-wenger",
+        "audience": "general",
+        "url": "https://simonwillison.net/2026/Dec/30/amos-wenger/",
+        "source": "simon-willison",
+        "title": "Quoting Amos Wenger",
+        "takeaway": "手寫程式的樂趣與取捨，是團隊討論 AI codegen 工作方式的素材。"
+      },
+      {
+        "id": "pulse.ai_bloggers.3:simonwillison-unkernel",
+        "audience": "general",
+        "url": "https://simonwillison.net/2026/Dec/31/unkernel/",
+        "source": "simon-willison",
+        "title": "unkernel",
+        "takeaway": "真正的 Linux 核心編譯成 WebAssembly，瀏覽器內沙箱多一條路線。"
+      }
+    ]
+  },
+  "market": {
+    "ma": [],
+    "funding": [],
+    "taiwan": [
+      {
+        "id": "market.taiwan.0:technews-tw-20270101",
+        "audience": "both",
+        "url": "https://finance.technews.tw/2027/01/01/huaqiangbei-memory-prices-plunge-nanya-winbond-adata-pressure/",
+        "source": "technews-tw",
+        "title": "華強北記憶體報價跳水，南亞科、華邦電、威剛等後市承壓",
+        "takeaway": "金士頓 16GB DDR4 模組兩週跌近三成，記憶體漲勢能否續撐要重新評估。",
+        "companies": [
+          "南亞科",
+          "華邦電",
+          "威剛",
+          "金士頓"
+        ]
+      },
+      {
+        "id": "market.taiwan.1:eettaiwan-20261230",
+        "audience": "both",
+        "url": "https://www.eettaiwan.com/20261230nt01-consumer-memory-crunch-u-s-manufacturing-push-behind-apple-micron-deal/",
+        "source": "eettaiwan",
+        "title": "記憶體短缺與美國製造　催生蘋果與美光的85億美元協議",
+        "takeaway": "大客戶用多年期合約鎖定 LPDDR5X，記憶體短缺下採購轉向長約綁產能。",
+        "amount": "85 億美元",
+        "companies": [
+          "Apple",
+          "Micron"
+        ]
+      },
+      {
+        "id": "market.taiwan.2:techbang-00136237",
+        "audience": "both",
+        "url": "https://www.techbang.com/posts/136237-intel-crescent-island-ces-2027-xe5-18ap-roadmap",
+        "source": "techbang",
+        "title": "Intel下一代資料中心GPU路線圖曝光！搭載Xe5架構與18A-P製程，Crescent Island推論卡效能直指輝達Blackwell",
+        "takeaway": "爆料指 Intel 推論卡 Crescent Island 將登 CES，推論硬體可望多一個選項。",
+        "companies": [
+          "Intel",
+          "NVIDIA"
+        ]
+      },
+      {
+        "id": "market.taiwan.3:technews-tw-20270101",
+        "audience": "both",
+        "url": "https://technews.tw/2027/01/01/accton-technology-among-victims-of-us-chip-export-controls/",
+        "source": "technews-tw",
+        "title": "全球 31 家設備商恐失血 284 億美元！美新法逼歐日 150 天內站隊，堵死中國先進封裝與記憶體生路",
+        "takeaway": "美出口管制新法要歐日 150 天內表態，設備、先進封裝與記憶體供應鏈恐重排。",
+        "companies": []
+      }
+    ]
+  },
+  "tech": {
+    "vendor": [
+      {
+        "id": "tech.vendor.0:lightx2v-commits-0d43d190",
+        "audience": "both",
+        "url": "https://github.com/ModelTC/LightX2V/commit/0d43d190e72605c6c705ed9b593aaf52488430cb",
+        "source": "lightx2v-commits",
+        "title": "Add MAGI-2 Ascend NPU W8A8 and RainFusion mixed config (#1917)",
+        "takeaway": "MAGI-2 在 Ascend NPU 多了線上 MoE W8A8 量化加 RainFusion 混合設定的 preset，只適用該硬體。"
+      },
+      {
+        "id": "tech.vendor.1:ggml-cuda-commits-afa3a906",
+        "audience": "both",
+        "url": "https://github.com/ggml-org/llama.cpp/commit/afa3a90647ee245c255bbe3df90f24abf67a9c5d",
+        "source": "ggml-cuda-commits",
+        "title": "CUDA: add an MMQ kernel for Q4_K and Q5_K MoE experts (#36297)",
+        "takeaway": "Q4_K／Q5_K 的 MoE expert 有了 MMQ kernel，同系列 #36189 另把 expert 掃描改成 counting sort。"
+      },
+      {
+        "id": "tech.vendor.2:ggml-cuda-commits-333ab2e2",
+        "audience": "both",
+        "url": "https://github.com/ggml-org/llama.cpp/commit/333ab2e26dcde7a169f85dade54aa1de3845265d",
+        "source": "ggml-cuda-commits",
+        "title": "HIP: improve the wmma mmq-few kernel and port it to CDNA mfma (#33411)",
+        "takeaway": "AMD CDNA 卡的量化矩陣乘法可走 mfma 版 mmq-few kernel，來源未附速度數字。"
+      },
+      {
+        "id": "tech.vendor.3:ggml-cuda-commits-bc6574f2",
+        "audience": "both",
+        "url": "https://github.com/ggml-org/llama.cpp/commit/bc6574f2e92f3d854b60facadb5ec9fb3bb1b526",
+        "source": "ggml-cuda-commits",
+        "title": "CUDA: use aligned 32-bit loads for MXFP4 in MMVQ and MMQ (#36172)",
+        "takeaway": "MXFP4 在 MMVQ 與 MMQ 改用對齊的 32-bit 載入，跑 FP4 權重的引擎可對照這條讀取路徑。"
+      },
+      {
+        "id": "tech.vendor.4:lightx2v-commits-d511638a",
+        "audience": "general",
+        "url": "https://github.com/ModelTC/LightX2V/commit/d511638a3c4f36a36bac2e3dcfffcd3037d178d4",
+        "source": "lightx2v-commits",
+        "title": "feat: add D-OPSD training for Z-Image-Turbo to LightX2V (#1920)",
+        "takeaway": "Z-Image-Turbo 可用單張 GPU 跑 D-OPSD LoRA 訓練：student 只吃文字，搭配 EMA teacher。"
+      },
+      {
+        "id": "tech.vendor.5:aws-ml-blog-hyperpod-inference-recommendations",
+        "audience": "work",
+        "url": "https://aws.amazon.com/blogs/machine-learning/amazon-sagemaker-optimized-generative-ai-inference-recommendations-are-now-available-on-your-amazon-sagemaker-hyperpod-clusters/",
+        "source": "aws-ml-blog",
+        "title": "Amazon SageMaker Optimized Generative AI inference recommendations are now available on your Amazon SageMaker HyperPod clusters",
+        "takeaway": "HyperPod 叢集可用自家流量自動部署並壓測，挑 LLM serving 設定，省下手動試配置。"
+      },
+      {
+        "id": "tech.vendor.6:comfyui-discussions-18752",
+        "audience": "general",
+        "url": "https://github.com/Comfy-Org/ComfyUI/discussions/18752",
+        "source": "comfyui-discussions",
+        "title": "Looking for beta testers: ShotSeam QC",
+        "takeaway": "MIT 授權、只用 CPU 的影片 QC CLI，受控示範中在第 36 幀抓到人為注入的色彩跳變。"
+      }
+    ],
+    "models": [
+      {
+        "id": "tech.models.0:arxiv-2612.49296",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2612.49296",
+        "source": "hf-daily-papers",
+        "title": "Dropout Forcing: Unbiased Historical Regularization for Minute-Scale Video Generation",
+        "takeaway": "訓練時只對歷史 value 做 dropout，推論即可丟歷史 KV，論文報告每段延遲降 11.1%。"
+      },
+      {
+        "id": "tech.models.1:Alissonerdx/MAGI-2-ComfyUI",
+        "audience": "both",
+        "url": "https://huggingface.co/Alissonerdx/MAGI-2-ComfyUI",
+        "source": "hf-trending",
+        "title": "Alissonerdx/MAGI-2-ComfyUI",
+        "takeaway": "影音 MoE 模型 MAGI-2 出現 ComfyUI 低 VRAM 量化版，另有 NVFP4 與 FITQ 版本可比。"
+      },
+      {
+        "id": "tech.models.2:Qwen/Qwen-Image-2.1",
+        "audience": "general",
+        "url": "https://huggingface.co/Qwen/Qwen-Image-2.1",
+        "source": "hf-trending",
+        "title": "Qwen/Qwen-Image-2.1",
+        "takeaway": "公開權重支援生圖、編輯與 RGBA，可走 diffusers 的 QwenImage21Pipeline，授權標為 other。"
+      },
+      {
+        "id": "tech.models.3:arxiv-2612.50343",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.50343v1",
+        "source": "arxiv-cs-ai",
+        "title": "Decoupling Time and State: Non-Autonomous Semi-Linear Caching for Diffusion and Flow Transformers",
+        "takeaway": "免訓練的 feature caching 把時間與狀態分開處理，針對 DiT 跳步預測的誤差，摘要節錄未見加速數字。"
+      },
+      {
+        "id": "tech.models.4:arxiv-2612.48018",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.48018",
+        "source": "hf-daily-papers",
+        "title": "Remembering Can Cause Forgetting, and Should: Retrieval-Induced Inhibition Against Proactive Interference in LLMs",
+        "takeaway": "免訓練改 attention 抑制過期事實，Qwen2.5-7B 在多次更新測試從 0.017 升到 0.733。"
+      },
+      {
+        "id": "tech.models.5:arxiv-2612.44359",
+        "audience": "general",
+        "url": "https://arxiv.org/abs/2612.44359",
+        "source": "hf-daily-papers",
+        "title": "webProgramBench: Can Coding Agents Reconstruct Live Applications from Scratch via Black-Box Interaction?",
+        "takeaway": "40 個真實應用的重建測試中，五個領先模型沒有一個在任何應用達到 95% 通過率。"
+      }
+    ],
+    "benchmarks": [
+      {
+        "id": "tech.benchmarks.0:swebench-live-deepseek-v4.1-flash-1214",
+        "audience": "general",
+        "url": "https://swe-bench-live.github.io/",
+        "title": "SWE-bench-Live: Bothy + DeepSeek-V4.1-Flash-1214 enters top-5 at #3",
+        "takeaway": "DeepSeek-V4.1-Flash 搭 Bothy 直接進第 3，Flash 級模型值得納入 coding agent 選型。",
+        "benchmark_changes": {
+          "new_top_5": [
+            "Bothy + DeepSeek-V4.1-Flash-1214"
+          ],
+          "rank_changes": [
+            "agentsvc + Qwen3.8-Flash-Next IQ3_S: #3 → #4 ↓",
+            "SWE-agent + Claude-4.5-Sonnet: #4 → #5 ↓",
+            "AiWork.Code + Claude-4.8-Opus (xhigh): #5 → #6 ↓",
+            "Slingshot-v3.1.0 + Claude-4.6-Opus: #6 → #7 ↓",
+            "OpenHands + Qwen3-Coder-480B-A35B: #7 → #8 ↓",
+            "SWE-agent + GPT5-Thinking (Medium): #8 → #9 ↓",
+            "MIT-IBM Agent (BOAD) + SWE-Agent + Seed-OSS-36B: #9 → #10 ↓"
+          ]
+        }
+      }
+    ],
+    "aidaptiv": [
+      {
+        "id": "tech.aidaptiv.0:arxiv-2612.50342",
+        "audience": "both",
+        "url": "https://arxiv.org/abs/2612.50342v1",
+        "source": "arxiv-cs-ai",
+        "title": "MXFP4-BP211: Zero-Overhead Progressive Bit-Plane Decomposition for Per-Request Precision Scaling on Unified-Memory Blackwell MoEs",
+        "takeaway": "兆級 MoE 逾半 routed expert 放在 host 記憶體，按請求調精度是緩解讀取頻寬的方向。"
+      }
+    ]
+  },
+  "faithfulness": {
+    "checked": true,
+    "model": "sonnet",
+    "ran_judge": false,
+    "report_date": "2027-01-02",
+    "flagged": [],
+    "repaired": 0
+  }
+}
